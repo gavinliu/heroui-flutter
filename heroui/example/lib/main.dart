@@ -300,7 +300,7 @@ class _Detail extends StatelessWidget {
               switch (demo) {
                 Demo.overview => _Overview(choose: choose),
                 Demo.button => const _Buttons(),
-                Demo.card => const _Cards(),
+                Demo.card => _Cards(openProfile: () => choose(Demo.form)),
                 Demo.textField => const _Fields(),
                 Demo.select => const _SelectDemo(),
                 Demo.form => const ProfileForm(),
@@ -439,22 +439,42 @@ class _ButtonsState extends State<_Buttons> {
 }
 
 class _Cards extends StatelessWidget {
-  const _Cards();
+  const _Cards({required this.openProfile});
+
+  final VoidCallback openProfile;
+
   @override
   Widget build(BuildContext context) => Column(
+    spacing: 12,
     children: [
-      for (final variant in HeroCardVariant.values)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: HeroCard(
-            variant: variant,
-            header: _Heading(variant.name),
-            footer: const Text('A card footer is optional.'),
-            child: const Text(
-              'Use the header, body, and footer to compose a surface.',
-            ),
+      HeroCard(
+        header: const _Heading('Default'),
+        footer: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: HeroButton(
+            size: HeroSize.small,
+            onPressed: openProfile,
+            child: const Text('Open profile form'),
           ),
         ),
+        child: const Text('Manage your name, email, and role.'),
+      ),
+      const HeroCard(
+        variant: HeroCardVariant.secondary,
+        header: _Heading('Secondary'),
+        footer: Text('Last updated today'),
+        child: Text('The Design workspace has three active projects.'),
+      ),
+      const HeroCard(
+        variant: HeroCardVariant.tertiary,
+        header: _Heading('Tertiary'),
+        child: Text('Your workspace is private until you invite a teammate.'),
+      ),
+      const HeroCard(
+        variant: HeroCardVariant.transparent,
+        header: _Heading('Transparent'),
+        child: Text('Profile changes apply to this workspace only.'),
+      ),
     ],
   );
 }
