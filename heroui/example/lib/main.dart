@@ -1,0 +1,642 @@
+import 'package:flutter/foundation.dart';
+// Keep the Flutter SDK import for compatibility with Flutter 3.32.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:heroui/heroui.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Keep the public gallery immediately usable by browser assistive tools.
+  if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
+  runApp(const GalleryApp());
+}
+
+enum Demo {
+  overview('Overview', Icons.space_dashboard_outlined, 'Start here'),
+  button('Button', Icons.smart_button_outlined, 'Components'),
+  card('Card', Icons.dashboard_outlined, 'Components'),
+  textField('TextField', Icons.text_fields, 'Components'),
+  select('Select', Icons.list_alt_outlined, 'Components'),
+  form('Profile form', Icons.person_outline, 'Examples');
+
+  const Demo(this.title, this.icon, this.group);
+  final String title, group;
+  final IconData icon;
+}
+
+class GalleryApp extends StatefulWidget {
+  const GalleryApp({super.key});
+  @override
+  State<GalleryApp> createState() => _GalleryAppState();
+}
+
+class _GalleryAppState extends State<GalleryApp> {
+  ThemeMode mode = ThemeMode.system;
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'HeroUI Flutter',
+    debugShowCheckedModeBanner: false,
+    themeMode: mode,
+    theme: ThemeData(useMaterial3: true, brightness: Brightness.light),
+    darkTheme: ThemeData(useMaterial3: true, brightness: Brightness.dark),
+    home: HeroTheme(
+      mode: mode,
+      child: Gallery(
+        mode: mode,
+        onMode: (value) => setState(() => mode = value),
+      ),
+    ),
+  );
+}
+
+class Gallery extends StatefulWidget {
+  const Gallery({super.key, required this.mode, required this.onMode});
+  final ThemeMode mode;
+  final ValueChanged<ThemeMode> onMode;
+  @override
+  State<Gallery> createState() => _GalleryState();
+}
+
+class _GalleryState extends State<Gallery> {
+  Demo? selected;
+  void choose(Demo demo) => setState(() => selected = demo);
+
+  @override
+  Widget build(BuildContext context) {
+    final t = HeroTheme.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 780;
+        final detail = selected ?? Demo.overview;
+        final catalog = _Catalog(selected: selected, onSelect: choose);
+        return PopScope(
+          canPop: wide || selected == null,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && selected != null) setState(() => selected = null);
+          },
+          child: Scaffold(
+            backgroundColor: t.background,
+            body: SafeArea(
+              child: Column(
+                children: [
+                  Container(
+                    height: 66,
+                    padding: EdgeInsets.symmetric(horizontal: wide ? 28 : 16),
+                    decoration: BoxDecoration(
+                      color: t.surface,
+                      border: Border(bottom: BorderSide(color: t.border)),
+                    ),
+                    child: Row(
+                      children: [
+                        if (!wide && selected != null)
+                          IconButton(
+                            tooltip: 'Back to catalog',
+                            onPressed: () => setState(() => selected = null),
+                            icon: const Icon(Icons.arrow_back),
+                          ),
+                        Container(
+                          width: 32,
+                          height: 32,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: t.foreground,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(
+                            Icons.bolt_rounded,
+                            size: 22,
+                            color: t.surface,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'HeroUI Flutter',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: t.foreground,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -.5,
+                            ),
+                          ),
+                        ),
+                        PopupMenuButton<ThemeMode>(
+                          tooltip: 'Appearance',
+                          icon: Icon(switch (widget.mode) {
+                            ThemeMode.light => Icons.light_mode_outlined,
+                            ThemeMode.dark => Icons.dark_mode_outlined,
+                            ThemeMode.system => Icons.brightness_auto_outlined,
+                          }),
+                          initialValue: widget.mode,
+                          onSelected: widget.onMode,
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(
+                              value: ThemeMode.system,
+                              child: Text('System'),
+                            ),
+                            PopupMenuItem(
+                              value: ThemeMode.light,
+                              child: Text('Light'),
+                            ),
+                            PopupMenuItem(
+                              value: ThemeMode.dark,
+                              child: Text('Dark'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: wide
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Container(
+                                width: 236,
+                                decoration: BoxDecoration(
+                                  color: t.surface,
+                                  border: Border(
+                                    right: BorderSide(color: t.border),
+                                  ),
+                                ),
+                                child: Material(
+                                  type: MaterialType.transparency,
+                                  child: catalog,
+                                ),
+                              ),
+                              Expanded(
+                                child: _Detail(
+                                  key: ValueKey(detail),
+                                  demo: detail,
+                                  choose: choose,
+                                ),
+                              ),
+                            ],
+                          )
+                        : selected == null
+                        ? catalog
+                        : _Detail(
+                            key: ValueKey(detail),
+                            demo: detail,
+                            choose: choose,
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _Catalog extends StatelessWidget {
+  const _Catalog({required this.selected, required this.onSelect});
+  final Demo? selected;
+  final ValueChanged<Demo> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = HeroTheme.of(context);
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        for (final group in ['Start here', 'Components', 'Examples']) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 14, 0, 7),
+            child: Text(
+              group.toUpperCase(),
+              style: TextStyle(
+                color: t.muted,
+                fontWeight: FontWeight.w700,
+                fontSize: 10,
+                letterSpacing: 1.3,
+              ),
+            ),
+          ),
+          for (final demo in Demo.values.where((d) => d.group == group))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: ListTile(
+                key: ValueKey('catalog-${demo.name}'),
+                dense: true,
+                selected: selected == demo,
+                selectedTileColor: t.accent.withValues(alpha: .12),
+                selectedColor: t.accent,
+                textColor: t.foreground,
+                iconColor: t.muted,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                leading: Icon(demo.icon, size: 19),
+                title: Text(demo.title),
+                onTap: () => onSelect(demo),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+class _Detail extends StatelessWidget {
+  const _Detail({super.key, required this.demo, required this.choose});
+  final Demo demo;
+  final ValueChanged<Demo> choose;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = HeroTheme.of(context);
+    return SingleChildScrollView(
+      key: const ValueKey('detail-scroll'),
+      padding: EdgeInsets.symmetric(
+        horizontal: MediaQuery.sizeOf(context).width >= 780 ? 40 : 20,
+        vertical: 28,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 830),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                demo.group.toUpperCase(),
+                style: TextStyle(
+                  color: t.muted,
+                  fontSize: 11,
+                  letterSpacing: 1.3,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                demo == Demo.overview
+                    ? 'A familiar UI, built for Flutter.'
+                    : demo.title,
+                style: TextStyle(
+                  color: t.foreground,
+                  fontSize: 36,
+                  height: 1.12,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -1.4,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(switch (demo) {
+                Demo.overview => 'Explore the HeroUI v3 design language through adaptive Flutter components, semantic themes, and a working form.',
+                Demo.button => 'Express action hierarchy with variants, size, focus and a loading state.',
+                Demo.card =>
+                  'Group content and actions on a consistent surface.',
+                Demo.textField => 'Label inputs, guide users and expose validation alongside their text.',
+                Demo.select => 'Choose one value with an anchored menu or a touch-friendly sheet.',
+                Demo.form =>
+                  'A working example that combines all four components.',
+              }, style: TextStyle(color: t.muted, height: 1.5, fontSize: 15)),
+              const SizedBox(height: 26),
+              switch (demo) {
+                Demo.overview => _Overview(choose: choose),
+                Demo.button => const _Buttons(),
+                Demo.card => const _Cards(),
+                Demo.textField => const _Fields(),
+                Demo.select => const _SelectDemo(),
+                Demo.form => const ProfileForm(),
+              },
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Overview extends StatelessWidget {
+  const _Overview({required this.choose});
+  final ValueChanged<Demo> choose;
+  @override
+  Widget build(BuildContext context) {
+    final t = HeroTheme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        HeroCard(
+          header: const _Heading('The first four'),
+          footer: Align(
+            alignment: Alignment.centerLeft,
+            child: HeroButton(
+              onPressed: () => choose(Demo.form),
+              child: const Text('Try the profile form'),
+            ),
+          ),
+          child: Wrap(
+            spacing: 9,
+            runSpacing: 9,
+            children: [
+              for (final item in [
+                Demo.button,
+                Demo.card,
+                Demo.textField,
+                Demo.select,
+              ])
+                HeroButton(
+                  variant: HeroButtonVariant.secondary,
+                  onPressed: () => choose(item),
+                  child: Text(item.title),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        HeroTheme(
+          light: t.copyWith(accent: const Color(0xff7845c4)),
+          dark: t.copyWith(accent: const Color(0xff7845c4)),
+          child: HeroCard(
+            header: const _Heading('Scoped themes'),
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                HeroButton(
+                  onPressed: () => choose(Demo.button),
+                  child: const Text('Local accent'),
+                ),
+                const Text(
+                  'This card overrides the accent without changing the rest of the gallery.',
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
+  );
+}
+
+class _Buttons extends StatefulWidget {
+  const _Buttons();
+  @override
+  State<_Buttons> createState() => _ButtonsState();
+}
+
+class _ButtonsState extends State<_Buttons> {
+  String last = 'No action yet';
+  @override
+  Widget build(BuildContext context) => HeroCard(
+    header: const _Heading('Variants and states'),
+    footer: Semantics(liveRegion: true, child: Text(last)),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final variant in HeroButtonVariant.values)
+              HeroButton(
+                variant: variant,
+                onPressed: () =>
+                    setState(() => last = 'Pressed: ${variant.name}'),
+                child: Text(variant.name),
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            HeroButton(
+              size: HeroSize.small,
+              onPressed: () => setState(() => last = 'Pressed: small'),
+              child: const Text('Small'),
+            ),
+            HeroButton(
+              size: HeroSize.large,
+              onPressed: () => setState(() => last = 'Pressed: large'),
+              child: const Text('Large'),
+            ),
+            const HeroButton(child: Text('Disabled')),
+            const HeroButton(isLoading: true, child: Text('Saving')),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+class _Cards extends StatelessWidget {
+  const _Cards();
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      for (final variant in HeroCardVariant.values)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: HeroCard(
+            variant: variant,
+            header: _Heading(variant.name),
+            footer: const Text('A card footer is optional.'),
+            child: const Text(
+              'Use the header, body, and footer to compose a surface.',
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
+class _Fields extends StatelessWidget {
+  const _Fields();
+  @override
+  Widget build(BuildContext context) => const HeroCard(
+    header: _Heading('Input states'),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        HeroTextField(
+          label: 'Project name',
+          placeholder: 'My project',
+          description: 'Name your workspace.',
+        ),
+        SizedBox(height: 16),
+        HeroTextField(
+          label: 'Email',
+          initialValue: 'not-an-email',
+          errorText: 'Enter a valid email address.',
+          variant: HeroFieldVariant.secondary,
+        ),
+        SizedBox(height: 16),
+        HeroTextField(
+          label: 'Disabled field',
+          initialValue: 'Unavailable',
+          enabled: false,
+        ),
+        SizedBox(height: 16),
+        HeroTextField(
+          label: 'Read-only field',
+          initialValue: 'HeroUI Flutter',
+          readOnly: true,
+        ),
+      ],
+    ),
+  );
+}
+
+const roles = [
+  HeroSelectOption('design', 'Designer'),
+  HeroSelectOption('engineering', 'Engineer'),
+  HeroSelectOption('product', 'Product manager'),
+  HeroSelectOption('unavailable', 'Unavailable', enabled: false),
+];
+
+class _SelectDemo extends StatefulWidget {
+  const _SelectDemo();
+  @override
+  State<_SelectDemo> createState() => _SelectDemoState();
+}
+
+class _SelectDemoState extends State<_SelectDemo> {
+  final selected = <HeroSelectPresentation, String>{};
+  @override
+  Widget build(BuildContext context) => HeroCard(
+    header: const _Heading('Adaptive presentation'),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final mode in HeroSelectPresentation.values) ...[
+          HeroSelect<String>(
+            label: switch (mode) {
+              HeroSelectPresentation.adaptive => 'Adaptive role',
+              HeroSelectPresentation.popover => 'Always popover',
+              HeroSelectPresentation.bottomSheet => 'Always bottom sheet',
+            },
+            presentation: mode,
+            options: roles,
+            value: selected[mode],
+            onChanged: (value) => setState(() => selected[mode] = value),
+          ),
+          const SizedBox(height: 14),
+        ],
+        const HeroSelect<String>(
+          label: 'Disabled select',
+          options: roles,
+          value: null,
+          onChanged: null,
+        ),
+      ],
+    ),
+  );
+}
+
+class ProfileForm extends StatefulWidget {
+  const ProfileForm({super.key});
+  @override
+  State<ProfileForm> createState() => _ProfileFormState();
+}
+
+class _ProfileFormState extends State<ProfileForm> {
+  final form = GlobalKey<FormState>();
+  String? role, roleError, result;
+  String name = '';
+  void submit() {
+    final valid = form.currentState!.validate();
+    setState(() {
+      roleError = role == null ? 'Choose a role.' : null;
+      result = null;
+    });
+    if (valid && role != null) {
+      form.currentState!.save();
+      setState(
+        () => result =
+            'Profile saved for $name · ${roles.firstWhere((option) => option.value == role).label}',
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = HeroTheme.of(context);
+    return Form(
+      key: form,
+      child: HeroCard(
+        header: const _Heading('Create your profile'),
+        footer: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            HeroButton(
+              fullWidth: true,
+              onPressed: submit,
+              child: const Text('Save profile'),
+            ),
+            if (result != null) ...[
+              const SizedBox(height: 12),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  result!,
+                  style: TextStyle(
+                    color: t.foreground,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            HeroTextField(
+              label: 'Name',
+              placeholder: 'Alex Rivera',
+              requiredField: true,
+              onSaved: (value) => name = value!.trim(),
+              validator: (value) => value == null || value.trim().isEmpty
+                  ? 'Enter your name.'
+                  : null,
+            ),
+            const SizedBox(height: 16),
+            HeroTextField(
+              label: 'Email',
+              placeholder: 'alex@example.com',
+              requiredField: true,
+              keyboardType: TextInputType.emailAddress,
+              validator: (value) =>
+                  RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                      .hasMatch(value?.trim() ?? '')
+                  ? null
+                  : 'Enter a valid email address.',
+            ),
+            const SizedBox(height: 16),
+            HeroSelect<String>(
+              label: 'Role',
+              options: roles,
+              value: role,
+              requiredField: true,
+              errorText: roleError,
+              onChanged: (value) => setState(() {
+                role = value;
+                roleError = null;
+                result = null;
+              }),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
