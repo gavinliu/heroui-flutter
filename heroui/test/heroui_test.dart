@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 // Keep the SDK import for Flutter versions before the package split.
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 // Keep the Flutter SDK import for compatibility with Flutter 3.32.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -146,6 +147,63 @@ void main() {
     final tertiary = DefaultTextStyle.of(tester.element(find.text('Tertiary')));
     expect(secondary.style.color, isNot(tertiary.style.color));
   });
+
+  testWidgets(
+    'Button paint preserves platform size',
+    (tester) async {
+      final capture = find.byKey(const ValueKey('button-height'));
+      const primaryKey = ValueKey('primary');
+      await tester.pumpWidget(
+        material(
+          RepaintBoundary(
+            key: const ValueKey('button-height'),
+            child: Center(
+              child: SizedBox(
+                width: 160,
+                child: HeroButton(
+                  key: primaryKey,
+                  fullWidth: true,
+                  onPressed: () {},
+                  child: const Text('Go'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final button = tester.getRect(find.byKey(primaryKey));
+      final origin = tester.getTopLeft(capture);
+      final desktop = defaultTargetPlatform == TargetPlatform.macOS;
+      final accentRows = await tester.runAsync(() async {
+        final image = await tester
+            .renderObject<RenderRepaintBoundary>(capture)
+            .toImage();
+        try {
+          final data = (await image.toByteData())!;
+          final x = (button.center.dx - origin.dx + 40).floor();
+          var rows = 0;
+          for (
+            var y = (button.top - origin.dy).floor();
+            y < (button.bottom - origin.dy).ceil();
+            y++
+          ) {
+            if (data.getUint32((y * image.width + x) * 4) == 0x006feeff) {
+              rows++;
+            }
+          }
+          return rows;
+        } finally {
+          image.dispose();
+        }
+      });
+      expect(accentRows, desktop ? 36 : 48);
+      expect(button.height, greaterThanOrEqualTo(desktop ? 36 : 48));
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.macOS,
+    }),
+  );
 
   testWidgets('Card slots and TextField validation work in CupertinoApp', (
     tester,

@@ -3,8 +3,10 @@ import 'dart:ui' show Tristate;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:heroui_example/main.dart' as gallery;
+import 'package:heroui_example/main.dart' show GalleryApp;
 import 'package:integration_test/integration_test.dart';
+
+import 'editor_keys.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -12,7 +14,7 @@ void main() {
   testWidgets('gallery email editing clears its validation feedback', (
     tester,
   ) async {
-    gallery.main();
+    await tester.pumpWidget(const GalleryApp());
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('catalog-textField')));
     await tester.pumpAndSettle();
@@ -48,7 +50,7 @@ void main() {
     } else {
       await tester.tap(find.text('Project name'));
       await tester.pump();
-      await _sendEditorKey(tester, LogicalKeyboardKey.tab, 'insertTab:');
+      await sendEditorKey(tester, LogicalKeyboardKey.tab, 'insertTab:');
       await tester.pumpAndSettle();
       // On wide layouts the catalog can add controls to the traversal order.
       for (var attempt = 0; attempt < 10 && !emailHasFocus(); attempt++) {
@@ -64,8 +66,10 @@ void main() {
     expect(find.text('alex@example.com'), findsOneWidget);
     expect(error, findsNothing);
 
-    if (!mobile) {
-      await _sendEditorKey(
+    // Web receives editor Backspace through the browser's inputs. The
+    // release smoke run exercises that path using real browser events.
+    if (!mobile && !kIsWeb) {
+      await sendEditorKey(
         tester,
         LogicalKeyboardKey.backspace,
         'deleteBackward:',
@@ -74,27 +78,4 @@ void main() {
       expect(find.text('alex@example.co'), findsOneWidget);
     }
   });
-}
-
-Future<void> _sendEditorKey(
-  WidgetTester tester,
-  LogicalKeyboardKey key,
-  String macSelector,
-) async {
-  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
-    // The macOS embedder forwards editing keys as text input selectors.
-    final channel = SystemChannels.textInput;
-    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-      channel.name,
-      channel.codec.encodeMethodCall(
-        MethodCall('TextInputClient.performSelectors', [
-          -1,
-          [macSelector],
-        ]),
-      ),
-      null,
-    );
-  } else {
-    await tester.sendKeyEvent(key);
-  }
 }

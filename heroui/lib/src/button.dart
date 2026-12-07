@@ -102,6 +102,7 @@ class HeroButton extends StatelessWidget {
           focusNode: focusNode,
           onPressed: isLoading ? null : onPressed,
           style: ButtonStyle(
+            visualDensity: VisualDensity.standard,
             minimumSize: WidgetStatePropertyAll(Size(0, height)),
             padding: WidgetStatePropertyAll(
               EdgeInsets.symmetric(horizontal: padding, vertical: 8),

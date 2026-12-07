@@ -614,6 +614,7 @@ class _ProfileFormState extends State<ProfileForm> {
     return Form(
       key: form,
       child: HeroCard(
+        variant: HeroCardVariant.secondary,
         header: const _Heading('Create your profile'),
         footer: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heroui/heroui.dart';
-import 'package:heroui_example/main.dart' as gallery;
+import 'package:heroui_example/main.dart' show GalleryApp;
 import 'package:integration_test/integration_test.dart';
 
 Finder selectLabeled(String label) => find.byWidgetPredicate(
@@ -16,7 +16,7 @@ Finder visibleValue(Finder select, String value) =>
     find.descendant(of: select, matching: find.text(value));
 
 Future<void> openSelectDemo(WidgetTester tester) async {
-  gallery.main();
+  await tester.pumpWidget(const GalleryApp());
   await tester.pumpAndSettle();
   final demo = find.byKey(const ValueKey('catalog-select'));
   await tester.ensureVisible(demo);
@@ -26,10 +26,13 @@ Future<void> openSelectDemo(WidgetTester tester) async {
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  final mobile =
-      defaultTargetPlatform == TargetPlatform.android ||
-      defaultTargetPlatform == TargetPlatform.iOS;
-  final mac = defaultTargetPlatform == TargetPlatform.macOS;
+  const expectedWidth = int.fromEnvironment('GALLERY_EXPECTED_WIDTH');
+  final narrowTouchWeb = kIsWeb && expectedWidth > 0 && expectedWidth < 600;
+  final touch =
+      narrowTouchWeb ||
+      (!kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS));
 
   testWidgets('touch chooses a role and dismisses its adaptive sheet', (
     tester,
@@ -69,9 +72,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(visibleValue(popover, 'Designer'), findsOneWidget);
     expect(visibleValue(adaptive, 'Engineer'), findsOneWidget);
-  }, skip: !mobile);
+  }, skip: !touch);
 
-  testWidgets('Tab, Escape and arrows operate the adaptive macOS popover', (
+  testWidgets('Tab, Escape and arrows operate the adaptive desktop popover', (
     tester,
   ) async {
     await openSelectDemo(tester);
@@ -106,5 +109,5 @@ void main() {
     await tester.pumpAndSettle();
     expect(visibleValue(adaptive, 'Engineer'), findsOneWidget);
     expect(hasTriggerFocus(), isTrue);
-  }, skip: !mac);
+  }, skip: touch);
 }
