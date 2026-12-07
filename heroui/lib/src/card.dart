@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'theme.dart';
 
-enum HeroCardVariant { defaultSurface, secondary, transparent }
+enum HeroCardVariant { defaultSurface, secondary, transparent, tertiary }
 
 class HeroCard extends StatelessWidget {
   const HeroCard({
@@ -13,7 +13,7 @@ class HeroCard extends StatelessWidget {
     required this.child,
     this.footer,
     this.variant = HeroCardVariant.defaultSurface,
-    this.padding = const EdgeInsets.all(20),
+    this.padding = const EdgeInsets.all(16),
   });
   final Widget? header, footer;
   final Widget child;
@@ -23,14 +23,31 @@ class HeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = HeroTheme.of(context);
+    final raised =
+        variant != HeroCardVariant.transparent &&
+        HeroTheme.brightnessOf(context) == Brightness.light;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: switch (variant) {
           HeroCardVariant.defaultSurface => t.surface,
-          HeroCardVariant.secondary => t.background,
-          HeroCardVariant.transparent => Colors.transparent,
+          HeroCardVariant.secondary => t.surfaceSecondary,
+          HeroCardVariant.tertiary => t.surfaceTertiary,
+          HeroCardVariant.transparent => null,
         },
-        border: Border.all(color: t.border),
+        boxShadow: raised
+            ? const [
+                BoxShadow(
+                  color: Color(0x0a000000),
+                  offset: Offset(0, 2),
+                  blurRadius: 4,
+                ),
+                BoxShadow(
+                  color: Color(0x0f000000),
+                  offset: Offset(0, 1),
+                  blurRadius: 2,
+                ),
+              ]
+            : null,
         borderRadius: BorderRadius.circular(t.surfaceRadius),
       ),
       child: Padding(
@@ -43,7 +60,7 @@ class HeroCard extends StatelessWidget {
             children: [
               if (header != null) ...[header!, const SizedBox(height: 12)],
               child,
-              if (footer != null) ...[const SizedBox(height: 16), footer!],
+              if (footer != null) ...[const SizedBox(height: 12), footer!],
             ],
           ),
         ),

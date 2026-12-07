@@ -273,16 +273,59 @@ void main() {
     HeroSelectOption(3, 'Unavailable', enabled: false),
   ];
 
-  for (final presentation in [
-    HeroSelectPresentation.popover,
-    HeroSelectPresentation.bottomSheet,
+  for (final (platform, opensSheet) in [
+    (TargetPlatform.android, true),
+    (TargetPlatform.iOS, true),
+    (TargetPlatform.macOS, false),
   ]) {
-    testWidgets('$presentation reports a typed choice and restores focus', (
+    testWidgets('$platform adapts and dismissal preserves the choice', (
+      tester,
+    ) async {
+      final focus = FocusNode();
+      addTearDown(focus.dispose);
+      final changes = <int>[];
+      await tester.pumpWidget(
+        material(
+          HeroSelect(
+            label: 'Count',
+            options: options,
+            value: 1,
+            focusNode: focus,
+            onChanged: changes.add,
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('One'));
+      await tester.pumpAndSettle();
+      expect(find.text('Two'), findsOneWidget);
+      final close = find.byTooltip('Close options');
+      expect(close, opensSheet ? findsOneWidget : findsNothing);
+
+      if (opensSheet) {
+        await tester.tap(close);
+      } else {
+        await tester.tapAt(const Offset(8, 8));
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Two'), findsNothing);
+      expect(find.text('One'), findsOneWidget);
+      expect(changes, isEmpty);
+      expect(focus.hasFocus, isTrue);
+    }, variant: TargetPlatformVariant({platform}));
+  }
+
+  for (final (platform, presentation) in [
+    (TargetPlatform.android, HeroSelectPresentation.popover),
+    (TargetPlatform.macOS, HeroSelectPresentation.bottomSheet),
+  ]) {
+    testWidgets('$platform honors $presentation and reports a typed choice', (
       tester,
     ) async {
       final focus = FocusNode();
       addTearDown(focus.dispose);
       int? selected;
+      final changes = <int>[];
       await tester.pumpWidget(
         material(
           StatefulBuilder(
@@ -292,7 +335,10 @@ void main() {
               value: selected,
               focusNode: focus,
               presentation: presentation,
-              onChanged: (int value) => setState(() => selected = value),
+              onChanged: (int value) {
+                changes.add(value);
+                setState(() => selected = value);
+              },
             ),
           ),
         ),
@@ -307,16 +353,61 @@ void main() {
       );
       await tester.tap(find.text('Unavailable'));
       await tester.pumpAndSettle();
-      expect(selected, isNull);
+      expect(changes, isEmpty);
       await tester.tap(find.text('Two'));
       await tester.pumpAndSettle();
-      expect(selected, 2);
+      expect(changes, [2]);
       expect(focus.hasFocus, isTrue);
       expect(find.text('Two'), findsOneWidget);
-    });
+
+      await tester.tap(find.text('Two'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.check));
+      await tester.pumpAndSettle();
+      expect(changes, [2]);
+    }, variant: TargetPlatformVariant({platform}));
   }
 
-  testWidgets('popover supports Escape and keyboard selection', (tester) async {
+  testWidgets(
+    'wide popover keeps its selection mark aligned with the trigger',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topCenter,
+              child: SizedBox(
+                width: 640,
+                child: HeroSelect(
+                  label: 'Count',
+                  options: options,
+                  value: 2,
+                  presentation: HeroSelectPresentation.popover,
+                  onChanged: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final trigger = tester.getRect(find.widgetWithText(TextButton, 'Two'));
+      expect(trigger.height, 48);
+      await tester.tap(find.text('Two'));
+      await tester.pumpAndSettle();
+
+      final checkmark = tester.getRect(find.byIcon(Icons.check));
+      expect(
+        checkmark.right,
+        inInclusiveRange(trigger.right - 22, trigger.right),
+      );
+      expect(checkmark.top, greaterThan(trigger.bottom));
+    },
+    variant: TargetPlatformVariant({TargetPlatform.macOS}),
+  );
+
+  testWidgets('macOS Select supports Tab, Escape and keyboard selection', (
+    tester,
+  ) async {
     final focus = FocusNode();
     addTearDown(focus.dispose);
     int? selected;
@@ -328,20 +419,21 @@ void main() {
             options: options,
             value: selected,
             focusNode: focus,
-            presentation: HeroSelectPresentation.popover,
             onChanged: (int value) => setState(() => selected = value),
           ),
         ),
       ),
     );
-    focus.requestFocus();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
+    expect(focus.hasFocus, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(find.text('One'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.text('One'), findsNothing);
+    expect(selected, isNull);
     expect(focus.hasFocus, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
@@ -349,6 +441,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
-    expect(selected, isNotNull);
-  });
+    expect(selected, 2);
+    expect(focus.hasFocus, isTrue);
+  }, variant: TargetPlatformVariant({TargetPlatform.macOS}));
 }
