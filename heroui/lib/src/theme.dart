@@ -14,13 +14,21 @@ class HeroTokens {
     required this.accent,
     required this.accentForeground,
     required this.danger,
+    Color? neutral,
+    Color? surfaceSecondary,
+    Color? surfaceTertiary,
     this.controlRadius = 12,
     this.surfaceRadius = 20,
-  });
+  }) : _neutral = neutral,
+       _surfaceSecondary = surfaceSecondary,
+       _surfaceTertiary = surfaceTertiary;
 
   static const light = HeroTokens(
     background: Color(0xfff7f7f8),
     surface: Colors.white,
+    surfaceSecondary: Color(0xffefeff0),
+    surfaceTertiary: Color(0xffeaeaeb),
+    neutral: Color(0xffebebec),
     foreground: Color(0xff18181b),
     muted: Color(0xff62626b),
     border: Color(0xffdedee3),
@@ -31,6 +39,9 @@ class HeroTokens {
   static const dark = HeroTokens(
     background: Color(0xff111113),
     surface: Color(0xff202023),
+    surfaceSecondary: Color(0xff232325),
+    surfaceTertiary: Color(0xff262728),
+    neutral: Color(0xff27272a),
     foreground: Color(0xfffafafa),
     muted: Color(0xffa5a5ae),
     border: Color(0xff3a3a41),
@@ -48,6 +59,16 @@ class HeroTokens {
       accentForeground,
       danger;
   final double controlRadius, surfaceRadius;
+  final Color? _neutral, _surfaceSecondary, _surfaceTertiary;
+
+  /// Fill for secondary surfaces.
+  Color get surfaceSecondary => _surfaceSecondary ?? background;
+
+  /// Fill for tertiary surfaces.
+  Color get surfaceTertiary => _surfaceTertiary ?? neutral;
+
+  /// Neutral fill shared by controls with a subdued visual emphasis.
+  Color get neutral => _neutral ?? background;
 
   HeroTokens copyWith({
     Color? background,
@@ -58,6 +79,9 @@ class HeroTokens {
     Color? accent,
     Color? accentForeground,
     Color? danger,
+    Color? neutral,
+    Color? surfaceSecondary,
+    Color? surfaceTertiary,
     double? controlRadius,
     double? surfaceRadius,
   }) => HeroTokens(
@@ -69,6 +93,9 @@ class HeroTokens {
     accent: accent ?? this.accent,
     accentForeground: accentForeground ?? this.accentForeground,
     danger: danger ?? this.danger,
+    neutral: neutral ?? _neutral,
+    surfaceSecondary: surfaceSecondary ?? _surfaceSecondary,
+    surfaceTertiary: surfaceTertiary ?? _surfaceTertiary,
     controlRadius: controlRadius ?? this.controlRadius,
     surfaceRadius: surfaceRadius ?? this.surfaceRadius,
   );

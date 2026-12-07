@@ -33,7 +33,7 @@ Select defaults to a sheet on Android/iOS, and a popover on macOS or Web. On Web
 
 ## Run the gallery
 
-From this directory:
+From this directory, verify the package and start the gallery in Chrome.
 
 ```sh
 flutter pub get
@@ -44,7 +44,7 @@ flutter pub get
 flutter run -d chrome
 ```
 
-The example includes Android, iOS, macOS and Web projects. This iteration targets Chrome verification only; the presence of native projects does not establish native runtime acceptance. The wide gallery keeps the catalog visible beside the selected demo; narrow windows use a list and a detail screen. The form is local only and never submits data to a backend.
+Use `flutter devices` to choose an Android, iOS, or macOS target. The gallery uses list-to-detail navigation on Android and iOS and a persistent sidebar on macOS. On Web, the sidebar appears at 780 logical pixels and above. The Profile form saves its demonstration state within the gallery. See the verified environments and Flutter integration commands in [First milestone acceptance](example/ACCEPTANCE.md).
 
 ## References
 

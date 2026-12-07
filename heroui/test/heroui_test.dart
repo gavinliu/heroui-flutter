@@ -1,9 +1,13 @@
+import 'dart:ui' as ui;
+
 // Keep the SDK import for Flutter versions before the package split.
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 // Keep the Flutter SDK import for compatibility with Flutter 3.32.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heroui/heroui.dart';
@@ -86,6 +90,121 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
 
+  testWidgets('secondary and tertiary share a rounded neutral fill', (
+    tester,
+  ) async {
+    final capture = find.byKey(const ValueKey('button-paint'));
+    const secondaryKey = ValueKey('secondary');
+    const tertiaryKey = ValueKey('tertiary');
+    await tester.pumpWidget(
+      material(
+        RepaintBoundary(
+          key: const ValueKey('button-paint'),
+          child: ColoredBox(
+            color: Colors.white,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                HeroButton(
+                  key: secondaryKey,
+                  onPressed: () {},
+                  variant: HeroButtonVariant.secondary,
+                  child: const Text('Secondary'),
+                ),
+                HeroButton(
+                  key: tertiaryKey,
+                  onPressed: () {},
+                  variant: HeroButtonVariant.tertiary,
+                  child: const Text('Tertiary'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final image = await tester.runAsync(
+      () => tester.renderObject<RenderRepaintBoundary>(capture).toImage(),
+    );
+    addTearDown(image!.dispose);
+    final rgba = await tester.runAsync(
+      () => image.toByteData(format: ui.ImageByteFormat.rawStraightRgba),
+    );
+    int pixel(Key key, double x, double y) {
+      final origin =
+          tester.getTopLeft(find.byKey(key)) - tester.getTopLeft(capture);
+      final offset =
+          ((origin.dy + y).round() * image.width + (origin.dx + x).round()) * 4;
+      return rgba!.getUint32(offset);
+    }
+
+    expect(pixel(secondaryKey, 8, 24), 0xebebecff);
+    expect(pixel(tertiaryKey, 8, 24), 0xebebecff);
+    expect(pixel(secondaryKey, 4, 7), 0xffffffff);
+    final secondary = DefaultTextStyle.of(
+      tester.element(find.text('Secondary')),
+    );
+    final tertiary = DefaultTextStyle.of(tester.element(find.text('Tertiary')));
+    expect(secondary.style.color, isNot(tertiary.style.color));
+  });
+
+  testWidgets(
+    'Button paint preserves platform size',
+    (tester) async {
+      final capture = find.byKey(const ValueKey('button-height'));
+      const primaryKey = ValueKey('primary');
+      await tester.pumpWidget(
+        material(
+          RepaintBoundary(
+            key: const ValueKey('button-height'),
+            child: Center(
+              child: SizedBox(
+                width: 160,
+                child: HeroButton(
+                  key: primaryKey,
+                  fullWidth: true,
+                  onPressed: () {},
+                  child: const Text('Go'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final button = tester.getRect(find.byKey(primaryKey));
+      final origin = tester.getTopLeft(capture);
+      final desktop = defaultTargetPlatform == TargetPlatform.macOS;
+      final accentRows = await tester.runAsync(() async {
+        final image = await tester
+            .renderObject<RenderRepaintBoundary>(capture)
+            .toImage();
+        try {
+          final data = (await image.toByteData())!;
+          final x = (button.center.dx - origin.dx + 40).floor();
+          var rows = 0;
+          for (
+            var y = (button.top - origin.dy).floor();
+            y < (button.bottom - origin.dy).ceil();
+            y++
+          ) {
+            if (data.getUint32((y * image.width + x) * 4) == 0x006feeff) {
+              rows++;
+            }
+          }
+          return rows;
+        } finally {
+          image.dispose();
+        }
+      });
+      expect(accentRows, desktop ? 36 : 48);
+      expect(button.height, greaterThanOrEqualTo(desktop ? 36 : 48));
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.macOS,
+    }),
+  );
+
   testWidgets('Card slots and TextField validation work in CupertinoApp', (
     tester,
   ) async {
@@ -137,22 +256,134 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('TextField displays a label above its accessible input', (
+    tester,
+  ) async {
+    await tester.pumpWidget(material(const HeroTextField(label: 'Workspace')));
+
+    final label = find.text('Workspace');
+    final input = find.byType(TextField);
+    expect(
+      tester.getBottomLeft(label).dy,
+      lessThan(tester.getTopLeft(input).dy),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Workspace')),
+      // Keep the matcher available on Flutter 3.32.
+      // ignore: deprecated_member_use
+      containsSemantics(label: 'Workspace', isTextField: true),
+    );
+    await tester.tap(label);
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isTrue);
+  });
+
+  testWidgets(
+    'disabled TextField ignores taps and Tab skips to editable input',
+    (tester) async {
+      final blockedFocus = FocusNode();
+      final editableFocus = FocusNode();
+      addTearDown(blockedFocus.dispose);
+      addTearDown(editableFocus.dispose);
+      final blockedChanges = <String>[];
+      final changes = <String>[];
+      await tester.pumpWidget(
+        material(
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              HeroTextField(
+                label: 'Locked',
+                enabled: false,
+                initialValue: 'Unavailable',
+                focusNode: blockedFocus,
+                onChanged: blockedChanges.add,
+              ),
+              HeroTextField(
+                label: 'Workspace',
+                focusNode: editableFocus,
+                onChanged: changes.add,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Unavailable'), warnIfMissed: false);
+      await tester.pump();
+      expect(blockedFocus.hasFocus, isFalse);
+      expect(tester.testTextInput.isVisible, isFalse);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(editableFocus.hasFocus, isTrue);
+      tester.testTextInput.enterText('Studio');
+      await tester.pump();
+      expect(changes, ['Studio']);
+      expect(blockedChanges, isEmpty);
+      expect(find.text('Unavailable'), findsOneWidget);
+    },
+  );
+
   const options = [
     HeroSelectOption(1, 'One'),
     HeroSelectOption(2, 'Two'),
     HeroSelectOption(3, 'Unavailable', enabled: false),
   ];
 
-  for (final presentation in [
-    HeroSelectPresentation.popover,
-    HeroSelectPresentation.bottomSheet,
+  for (final (platform, opensSheet) in [
+    (TargetPlatform.android, true),
+    (TargetPlatform.iOS, true),
+    (TargetPlatform.macOS, false),
   ]) {
-    testWidgets('$presentation reports a typed choice and restores focus', (
+    testWidgets('$platform adapts and dismissal preserves the choice', (
+      tester,
+    ) async {
+      final focus = FocusNode();
+      addTearDown(focus.dispose);
+      final changes = <int>[];
+      await tester.pumpWidget(
+        material(
+          HeroSelect(
+            label: 'Count',
+            options: options,
+            value: 1,
+            focusNode: focus,
+            onChanged: changes.add,
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('One'));
+      await tester.pumpAndSettle();
+      expect(find.text('Two'), findsOneWidget);
+      final close = find.byTooltip('Close options');
+      expect(close, opensSheet ? findsOneWidget : findsNothing);
+
+      if (opensSheet) {
+        await tester.tap(close);
+      } else {
+        await tester.tapAt(const Offset(8, 8));
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Two'), findsNothing);
+      expect(find.text('One'), findsOneWidget);
+      expect(changes, isEmpty);
+      expect(focus.hasFocus, isTrue);
+    }, variant: TargetPlatformVariant({platform}));
+  }
+
+  for (final (platform, presentation) in [
+    (TargetPlatform.android, HeroSelectPresentation.popover),
+    (TargetPlatform.macOS, HeroSelectPresentation.bottomSheet),
+  ]) {
+    testWidgets('$platform honors $presentation and reports a typed choice', (
       tester,
     ) async {
       final focus = FocusNode();
       addTearDown(focus.dispose);
       int? selected;
+      final changes = <int>[];
       await tester.pumpWidget(
         material(
           StatefulBuilder(
@@ -162,7 +393,10 @@ void main() {
               value: selected,
               focusNode: focus,
               presentation: presentation,
-              onChanged: (int value) => setState(() => selected = value),
+              onChanged: (int value) {
+                changes.add(value);
+                setState(() => selected = value);
+              },
             ),
           ),
         ),
@@ -177,16 +411,61 @@ void main() {
       );
       await tester.tap(find.text('Unavailable'));
       await tester.pumpAndSettle();
-      expect(selected, isNull);
+      expect(changes, isEmpty);
       await tester.tap(find.text('Two'));
       await tester.pumpAndSettle();
-      expect(selected, 2);
+      expect(changes, [2]);
       expect(focus.hasFocus, isTrue);
       expect(find.text('Two'), findsOneWidget);
-    });
+
+      await tester.tap(find.text('Two'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.check));
+      await tester.pumpAndSettle();
+      expect(changes, [2]);
+    }, variant: TargetPlatformVariant({platform}));
   }
 
-  testWidgets('popover supports Escape and keyboard selection', (tester) async {
+  testWidgets(
+    'wide popover keeps its selection mark aligned with the trigger',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topCenter,
+              child: SizedBox(
+                width: 640,
+                child: HeroSelect(
+                  label: 'Count',
+                  options: options,
+                  value: 2,
+                  presentation: HeroSelectPresentation.popover,
+                  onChanged: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final trigger = tester.getRect(find.widgetWithText(TextButton, 'Two'));
+      expect(trigger.height, 48);
+      await tester.tap(find.text('Two'));
+      await tester.pumpAndSettle();
+
+      final checkmark = tester.getRect(find.byIcon(Icons.check));
+      expect(
+        checkmark.right,
+        inInclusiveRange(trigger.right - 22, trigger.right),
+      );
+      expect(checkmark.top, greaterThan(trigger.bottom));
+    },
+    variant: TargetPlatformVariant({TargetPlatform.macOS}),
+  );
+
+  testWidgets('macOS Select supports Tab, Escape and keyboard selection', (
+    tester,
+  ) async {
     final focus = FocusNode();
     addTearDown(focus.dispose);
     int? selected;
@@ -198,20 +477,21 @@ void main() {
             options: options,
             value: selected,
             focusNode: focus,
-            presentation: HeroSelectPresentation.popover,
             onChanged: (int value) => setState(() => selected = value),
           ),
         ),
       ),
     );
-    focus.requestFocus();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
+    expect(focus.hasFocus, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(find.text('One'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.text('One'), findsNothing);
+    expect(selected, isNull);
     expect(focus.hasFocus, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
@@ -219,6 +499,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
-    expect(selected, isNotNull);
-  });
+    expect(selected, 2);
+    expect(focus.hasFocus, isTrue);
+  }, variant: TargetPlatformVariant({TargetPlatform.macOS}));
 }

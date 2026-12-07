@@ -2,11 +2,12 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'field_label.dart';
 import 'theme.dart';
 
 enum HeroFieldVariant { primary, secondary }
 
-class HeroTextField extends StatelessWidget {
+class HeroTextField extends StatefulWidget {
   const HeroTextField({
     super.key,
     required this.label,
@@ -40,49 +41,119 @@ class HeroTextField extends StatelessWidget {
   final HeroFieldVariant variant;
 
   @override
+  State<HeroTextField> createState() => _HeroTextFieldState();
+}
+
+class _HeroTextFieldState extends State<HeroTextField> {
+  final _localFocusNode = FocusNode();
+  final _states = WidgetStatesController();
+  bool _hasValidationError = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _states.addListener(_updateValidationState);
+  }
+
+  @override
+  void dispose() {
+    _states.dispose();
+    _localFocusNode.dispose();
+    super.dispose();
+  }
+
+  void _updateValidationState() {
+    if (_states.value.contains(WidgetState.error) == _hasValidationError) {
+      return;
+    }
+    // TextFormField can publish error state while building its decoration.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final hasError = _states.value.contains(WidgetState.error);
+      if (hasError == _hasValidationError) return;
+      setState(() => _hasValidationError = hasError);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = HeroTheme.of(context);
+    final focusNode = widget.focusNode ?? _localFocusNode;
+    final hasError = widget.errorText != null || _hasValidationError;
+    final labelColor = !widget.enabled
+        ? t.muted
+        : hasError
+        ? t.danger
+        : t.foreground;
+    final primary = widget.variant == HeroFieldVariant.primary;
     OutlineInputBorder outline(Color color, [double width = 1]) =>
         OutlineInputBorder(
           borderRadius: BorderRadius.circular(t.controlRadius),
           borderSide: BorderSide(color: color, width: width),
         );
+    final restingBorder = outline(t.border);
     return HeroControlScope(
-      child: TextFormField(
-        controller: controller,
-        initialValue: initialValue,
-        focusNode: focusNode,
-        onChanged: onChanged,
-        onSaved: onSaved,
-        validator: validator,
-        forceErrorText: errorText,
-        enabled: enabled,
-        readOnly: readOnly,
-        obscureText: obscureText,
-        keyboardType: keyboardType,
-        textInputAction: textInputAction,
-        style: TextStyle(color: enabled ? t.foreground : t.muted, fontSize: 15),
-        decoration: InputDecoration(
-          labelText: requiredField ? '$label *' : label,
-          hintText: placeholder,
-          helperText: description,
-          errorMaxLines: 3,
-          floatingLabelBehavior: FloatingLabelBehavior.always,
-          filled: true,
-          fillColor: variant == HeroFieldVariant.primary
-              ? t.background
-              : t.surface,
-          border: outline(t.border),
-          enabledBorder: outline(t.border),
-          disabledBorder: outline(t.border.withValues(alpha: .55)),
-          focusedBorder: outline(t.accent, 2),
-          errorBorder: outline(t.danger),
-          focusedErrorBorder: outline(t.danger, 2),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 16,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ExcludeSemantics(
+            child: TextFieldTapRegion(
+              child: GestureDetector(
+                onTap: widget.enabled ? focusNode.requestFocus : null,
+                child: HeroFieldLabel(
+                  label: widget.label,
+                  color: labelColor,
+                  requiredField: widget.requiredField,
+                ),
+              ),
+            ),
           ),
-        ),
+          Semantics(
+            label: widget.requiredField ? '${widget.label} *' : widget.label,
+            child: TextFormField(
+              controller: widget.controller,
+              initialValue: widget.initialValue,
+              focusNode: focusNode,
+              statesController: _states,
+              onChanged: widget.onChanged,
+              onSaved: widget.onSaved,
+              validator: widget.validator,
+              forceErrorText: widget.errorText,
+              enabled: widget.enabled,
+              readOnly: widget.readOnly,
+              obscureText: widget.obscureText,
+              keyboardType: widget.keyboardType,
+              textInputAction: widget.textInputAction,
+              style: TextStyle(
+                color: widget.enabled ? t.foreground : t.muted,
+                fontSize: 15,
+                height: 20 / 15,
+              ),
+              decoration: InputDecoration(
+                hintText: widget.placeholder,
+                hintStyle: TextStyle(color: t.muted),
+                helperText: widget.description,
+                helperStyle: TextStyle(color: t.muted, fontSize: 13),
+                errorStyle: TextStyle(color: t.danger, fontSize: 13),
+                errorMaxLines: 3,
+                filled: true,
+                fillColor: primary && widget.enabled ? t.surface : t.neutral,
+                border: restingBorder,
+                enabledBorder: restingBorder,
+                disabledBorder: outline(Colors.transparent),
+                focusedBorder: outline(t.accent, 2),
+                errorBorder: outline(t.danger),
+                focusedErrorBorder: outline(t.danger, 2),
+                hoverColor: t.foreground.withValues(alpha: .04),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 14,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

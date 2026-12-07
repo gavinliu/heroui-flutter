@@ -58,6 +58,8 @@ class Gallery extends StatefulWidget {
   State<Gallery> createState() => _GalleryState();
 }
 
+const _wideGalleryWidth = 780.0;
+
 class _GalleryState extends State<Gallery> {
   Demo? selected;
   void choose(Demo demo) => setState(() => selected = demo);
@@ -67,13 +69,30 @@ class _GalleryState extends State<Gallery> {
     final t = HeroTheme.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 780;
-        final detail = selected ?? Demo.overview;
+        final width = constraints.maxWidth;
+        final fitsWideGallery = width >= _wideGalleryWidth;
+        final usesSidebar = kIsWeb
+            ? fitsWideGallery
+            : switch (defaultTargetPlatform) {
+                TargetPlatform.android || TargetPlatform.iOS => false,
+                TargetPlatform.macOS => true,
+                _ => fitsWideGallery,
+              };
+        final spacious = usesSidebar && fitsWideGallery;
+        final demo = selected ?? Demo.overview;
+        final detail = _Detail(
+          key: ValueKey(demo),
+          demo: demo,
+          choose: choose,
+          horizontalPadding: spacious ? 40 : 20,
+        );
         final catalog = _Catalog(selected: selected, onSelect: choose);
         return PopScope(
-          canPop: wide || selected == null,
+          canPop: usesSidebar || selected == null,
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop && selected != null) setState(() => selected = null);
+            if (!didPop && !usesSidebar && selected != null) {
+              setState(() => selected = null);
+            }
           },
           child: Scaffold(
             backgroundColor: t.background,
@@ -82,14 +101,16 @@ class _GalleryState extends State<Gallery> {
                 children: [
                   Container(
                     height: 66,
-                    padding: EdgeInsets.symmetric(horizontal: wide ? 28 : 16),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: spacious ? 28 : 16,
+                    ),
                     decoration: BoxDecoration(
                       color: t.surface,
                       border: Border(bottom: BorderSide(color: t.border)),
                     ),
                     child: Row(
                       children: [
-                        if (!wide && selected != null)
+                        if (!usesSidebar && selected != null)
                           IconButton(
                             tooltip: 'Back to catalog',
                             onPressed: () => setState(() => selected = null),
@@ -150,12 +171,14 @@ class _GalleryState extends State<Gallery> {
                     ),
                   ),
                   Expanded(
-                    child: wide
+                    child: usesSidebar
                         ? Row(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Container(
-                                width: 236,
+                                width: spacious
+                                    ? 236
+                                    : (width * .32).clamp(156, 210),
                                 decoration: BoxDecoration(
                                   color: t.surface,
                                   border: Border(
@@ -167,22 +190,12 @@ class _GalleryState extends State<Gallery> {
                                   child: catalog,
                                 ),
                               ),
-                              Expanded(
-                                child: _Detail(
-                                  key: ValueKey(detail),
-                                  demo: detail,
-                                  choose: choose,
-                                ),
-                              ),
+                              Expanded(child: detail),
                             ],
                           )
                         : selected == null
                         ? catalog
-                        : _Detail(
-                            key: ValueKey(detail),
-                            demo: detail,
-                            choose: choose,
-                          ),
+                        : detail,
                   ),
                 ],
               ),
@@ -244,9 +257,15 @@ class _Catalog extends StatelessWidget {
 }
 
 class _Detail extends StatelessWidget {
-  const _Detail({super.key, required this.demo, required this.choose});
+  const _Detail({
+    super.key,
+    required this.demo,
+    required this.choose,
+    required this.horizontalPadding,
+  });
   final Demo demo;
   final ValueChanged<Demo> choose;
+  final double horizontalPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -254,7 +273,7 @@ class _Detail extends StatelessWidget {
     return SingleChildScrollView(
       key: const ValueKey('detail-scroll'),
       padding: EdgeInsets.symmetric(
-        horizontal: MediaQuery.sizeOf(context).width >= 780 ? 40 : 20,
+        horizontal: horizontalPadding,
         vertical: 28,
       ),
       child: Center(
@@ -300,7 +319,7 @@ class _Detail extends StatelessWidget {
               switch (demo) {
                 Demo.overview => _Overview(choose: choose),
                 Demo.button => const _Buttons(),
-                Demo.card => const _Cards(),
+                Demo.card => _Cards(openProfile: () => choose(Demo.form)),
                 Demo.textField => const _Fields(),
                 Demo.select => const _SelectDemo(),
                 Demo.form => const ProfileForm(),
@@ -439,54 +458,94 @@ class _ButtonsState extends State<_Buttons> {
 }
 
 class _Cards extends StatelessWidget {
-  const _Cards();
+  const _Cards({required this.openProfile});
+
+  final VoidCallback openProfile;
+
   @override
   Widget build(BuildContext context) => Column(
+    spacing: 12,
     children: [
-      for (final variant in HeroCardVariant.values)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: HeroCard(
-            variant: variant,
-            header: _Heading(variant.name),
-            footer: const Text('A card footer is optional.'),
-            child: const Text(
-              'Use the header, body, and footer to compose a surface.',
-            ),
+      HeroCard(
+        header: const _Heading('Default'),
+        footer: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: HeroButton(
+            size: HeroSize.small,
+            onPressed: openProfile,
+            child: const Text('Open profile form'),
           ),
         ),
+        child: const Text('Manage your name, email, and role.'),
+      ),
+      const HeroCard(
+        variant: HeroCardVariant.secondary,
+        header: _Heading('Secondary'),
+        footer: Text('Last updated today'),
+        child: Text('The Design workspace has three active projects.'),
+      ),
+      const HeroCard(
+        variant: HeroCardVariant.tertiary,
+        header: _Heading('Tertiary'),
+        child: Text('Your workspace is private until you invite a teammate.'),
+      ),
+      const HeroCard(
+        variant: HeroCardVariant.transparent,
+        header: _Heading('Transparent'),
+        child: Text('Profile changes apply to this workspace only.'),
+      ),
     ],
   );
 }
 
-class _Fields extends StatelessWidget {
+final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+String? _validateEmail(String? value) =>
+    _emailPattern.hasMatch(value?.trim() ?? '')
+    ? null
+    : 'Enter a valid email address.';
+
+class _Fields extends StatefulWidget {
   const _Fields();
   @override
-  Widget build(BuildContext context) => const HeroCard(
-    header: _Heading('Input states'),
+  State<_Fields> createState() => _FieldsState();
+}
+
+class _FieldsState extends State<_Fields> {
+  static const _initialEmail = 'not-an-email';
+  String? _emailError = _validateEmail(_initialEmail);
+
+  @override
+  Widget build(BuildContext context) => HeroCard(
+    variant: HeroCardVariant.transparent,
+    header: const _Heading('Input states'),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        HeroTextField(
+        const HeroTextField(
           label: 'Project name',
           placeholder: 'My project',
           description: 'Name your workspace.',
         ),
-        SizedBox(height: 16),
+        const SizedBox(height: 16),
         HeroTextField(
           label: 'Email',
-          initialValue: 'not-an-email',
-          errorText: 'Enter a valid email address.',
+          initialValue: _initialEmail,
+          keyboardType: TextInputType.emailAddress,
+          requiredField: true,
+          errorText: _emailError,
+          onChanged: (value) =>
+              setState(() => _emailError = _validateEmail(value)),
           variant: HeroFieldVariant.secondary,
         ),
-        SizedBox(height: 16),
-        HeroTextField(
+        const SizedBox(height: 16),
+        const HeroTextField(
           label: 'Disabled field',
           initialValue: 'Unavailable',
           enabled: false,
         ),
-        SizedBox(height: 16),
-        HeroTextField(
+        const SizedBox(height: 16),
+        const HeroTextField(
           label: 'Read-only field',
           initialValue: 'HeroUI Flutter',
           readOnly: true,
@@ -513,6 +572,7 @@ class _SelectDemoState extends State<_SelectDemo> {
   final selected = <HeroSelectPresentation, String>{};
   @override
   Widget build(BuildContext context) => HeroCard(
+    variant: HeroCardVariant.transparent,
     header: const _Heading('Adaptive presentation'),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -573,6 +633,7 @@ class _ProfileFormState extends State<ProfileForm> {
     return Form(
       key: form,
       child: HeroCard(
+        variant: HeroCardVariant.secondary,
         header: const _Heading('Create your profile'),
         footer: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -615,11 +676,7 @@ class _ProfileFormState extends State<ProfileForm> {
               placeholder: 'alex@example.com',
               requiredField: true,
               keyboardType: TextInputType.emailAddress,
-              validator: (value) =>
-                  RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-                      .hasMatch(value?.trim() ?? '')
-                  ? null
-                  : 'Enter a valid email address.',
+              validator: _validateEmail,
             ),
             const SizedBox(height: 16),
             HeroSelect<String>(
