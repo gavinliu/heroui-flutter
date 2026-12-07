@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +21,13 @@ void main() {
     final email = find.bySemanticsLabel('Email *');
     final error = find.text('Enter a valid email address.');
     expect(error, findsOneWidget);
+    bool emailHasFocus() =>
+        tester
+            .getSemantics(email)
+            .getSemanticsData()
+            .flagsCollection
+            .isFocused ==
+        Tristate.isTrue;
 
     final mobile =
         !kIsWeb &&
@@ -39,7 +48,13 @@ void main() {
     } else {
       await tester.tap(find.text('Project name'));
       await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await _sendEditorKey(tester, LogicalKeyboardKey.tab, 'insertTab:');
+      await tester.pumpAndSettle();
+      // On wide layouts the catalog can add controls to the traversal order.
+      for (var attempt = 0; attempt < 10 && !emailHasFocus(); attempt++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+      }
     }
     await tester.pumpAndSettle();
     expect(tester.getSemantics(email), isSemantics(isFocused: true));
@@ -50,9 +65,36 @@ void main() {
     expect(error, findsNothing);
 
     if (!mobile) {
-      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await _sendEditorKey(
+        tester,
+        LogicalKeyboardKey.backspace,
+        'deleteBackward:',
+      );
       await tester.pumpAndSettle();
       expect(find.text('alex@example.co'), findsOneWidget);
     }
   });
+}
+
+Future<void> _sendEditorKey(
+  WidgetTester tester,
+  LogicalKeyboardKey key,
+  String macSelector,
+) async {
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
+    // The macOS embedder forwards editing keys as text input selectors.
+    final channel = SystemChannels.textInput;
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      channel.name,
+      channel.codec.encodeMethodCall(
+        MethodCall('TextInputClient.performSelectors', [
+          -1,
+          [macSelector],
+        ]),
+      ),
+      null,
+    );
+  } else {
+    await tester.sendKeyEvent(key);
+  }
 }
