@@ -459,34 +459,54 @@ class _Cards extends StatelessWidget {
   );
 }
 
-class _Fields extends StatelessWidget {
+final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+String? _validateEmail(String? value) =>
+    _emailPattern.hasMatch(value?.trim() ?? '')
+    ? null
+    : 'Enter a valid email address.';
+
+class _Fields extends StatefulWidget {
   const _Fields();
   @override
-  Widget build(BuildContext context) => const HeroCard(
-    header: _Heading('Input states'),
+  State<_Fields> createState() => _FieldsState();
+}
+
+class _FieldsState extends State<_Fields> {
+  static const _initialEmail = 'not-an-email';
+  String? _emailError = _validateEmail(_initialEmail);
+
+  @override
+  Widget build(BuildContext context) => HeroCard(
+    variant: HeroCardVariant.transparent,
+    header: const _Heading('Input states'),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        HeroTextField(
+        const HeroTextField(
           label: 'Project name',
           placeholder: 'My project',
           description: 'Name your workspace.',
         ),
-        SizedBox(height: 16),
+        const SizedBox(height: 16),
         HeroTextField(
           label: 'Email',
-          initialValue: 'not-an-email',
-          errorText: 'Enter a valid email address.',
+          initialValue: _initialEmail,
+          keyboardType: TextInputType.emailAddress,
+          requiredField: true,
+          errorText: _emailError,
+          onChanged: (value) =>
+              setState(() => _emailError = _validateEmail(value)),
           variant: HeroFieldVariant.secondary,
         ),
-        SizedBox(height: 16),
-        HeroTextField(
+        const SizedBox(height: 16),
+        const HeroTextField(
           label: 'Disabled field',
           initialValue: 'Unavailable',
           enabled: false,
         ),
-        SizedBox(height: 16),
-        HeroTextField(
+        const SizedBox(height: 16),
+        const HeroTextField(
           label: 'Read-only field',
           initialValue: 'HeroUI Flutter',
           readOnly: true,
@@ -615,11 +635,7 @@ class _ProfileFormState extends State<ProfileForm> {
               placeholder: 'alex@example.com',
               requiredField: true,
               keyboardType: TextInputType.emailAddress,
-              validator: (value) =>
-                  RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-                      .hasMatch(value?.trim() ?? '')
-                  ? null
-                  : 'Enter a valid email address.',
+              validator: _validateEmail,
             ),
             const SizedBox(height: 16),
             HeroSelect<String>(

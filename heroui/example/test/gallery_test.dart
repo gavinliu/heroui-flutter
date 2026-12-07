@@ -5,6 +5,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:heroui_example/main.dart';
 
 void main() {
+  testWidgets('catalog email clears its validation error when corrected', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const GalleryApp());
+    await tester.tap(find.byKey(const ValueKey('catalog-textField')));
+    await tester.pumpAndSettle();
+
+    final error = find.text('Enter a valid email address.');
+    expect(error, findsOneWidget);
+    await tester.enterText(find.text('not-an-email'), 'alex@example.com');
+    await tester.pumpAndSettle();
+
+    expect(find.text('alex@example.com'), findsOneWidget);
+    expect(error, findsNothing);
+  });
+
   testWidgets('wide gallery validates and submits the composed form', (
     tester,
   ) async {

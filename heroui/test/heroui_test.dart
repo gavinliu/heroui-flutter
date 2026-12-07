@@ -198,6 +198,75 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('TextField displays a label above its accessible input', (
+    tester,
+  ) async {
+    await tester.pumpWidget(material(const HeroTextField(label: 'Workspace')));
+
+    final label = find.text('Workspace');
+    final input = find.byType(TextField);
+    expect(
+      tester.getBottomLeft(label).dy,
+      lessThan(tester.getTopLeft(input).dy),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Workspace')),
+      // Keep the matcher available on Flutter 3.32.
+      // ignore: deprecated_member_use
+      containsSemantics(label: 'Workspace', isTextField: true),
+    );
+    await tester.tap(label);
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isTrue);
+  });
+
+  testWidgets(
+    'disabled TextField ignores taps and Tab skips to editable input',
+    (tester) async {
+      final blockedFocus = FocusNode();
+      final editableFocus = FocusNode();
+      addTearDown(blockedFocus.dispose);
+      addTearDown(editableFocus.dispose);
+      final blockedChanges = <String>[];
+      final changes = <String>[];
+      await tester.pumpWidget(
+        material(
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              HeroTextField(
+                label: 'Locked',
+                enabled: false,
+                initialValue: 'Unavailable',
+                focusNode: blockedFocus,
+                onChanged: blockedChanges.add,
+              ),
+              HeroTextField(
+                label: 'Workspace',
+                focusNode: editableFocus,
+                onChanged: changes.add,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Unavailable'), warnIfMissed: false);
+      await tester.pump();
+      expect(blockedFocus.hasFocus, isFalse);
+      expect(tester.testTextInput.isVisible, isFalse);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(editableFocus.hasFocus, isTrue);
+      tester.testTextInput.enterText('Studio');
+      await tester.pump();
+      expect(changes, ['Studio']);
+      expect(blockedChanges, isEmpty);
+      expect(find.text('Unavailable'), findsOneWidget);
+    },
+  );
+
   const options = [
     HeroSelectOption(1, 'One'),
     HeroSelectOption(2, 'Two'),
