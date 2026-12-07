@@ -533,6 +533,7 @@ class _SelectDemoState extends State<_SelectDemo> {
   final selected = <HeroSelectPresentation, String>{};
   @override
   Widget build(BuildContext context) => HeroCard(
+    variant: HeroCardVariant.transparent,
     header: const _Heading('Adaptive presentation'),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
