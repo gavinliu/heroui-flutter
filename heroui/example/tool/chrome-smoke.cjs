@@ -18,9 +18,22 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
       const use = (locator) => touch ? locator.tap() : locator.click();
       const accessible = (name) => page.getByRole('button', { name, exact: true });
       const visible = (text) => page.getByText(text, { exact: true }).first();
-      const enter = async (input, value) => {
+      const enter = async (input, label, value) => {
         await use(input);
-        await page.keyboard.type(value);
+        await page.waitForFunction((expected) => {
+          let focus = document.activeElement;
+          while (focus?.shadowRoot?.activeElement) focus = focus.shadowRoot.activeElement;
+          return focus?.matches('input, textarea, [contenteditable=true]') &&
+            focus.getAttribute('aria-label')?.startsWith(expected) &&
+            focus.style.fontSize !== '';
+        }, label);
+        if (touch) await page.keyboard.insertText(value);
+        else await page.keyboard.type(value);
+        await page.waitForFunction((expected) => {
+          let focus = document.activeElement;
+          while (focus?.shadowRoot?.activeElement) focus = focus.shadowRoot.activeElement;
+          return focus?.value === expected || focus?.textContent === expected;
+        }, value);
       };
       await page.goto(base);
       await use(accessible('Profile form'));
@@ -33,8 +46,8 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
       await visible('Enter your name.').waitFor();
       await visible('Choose a role.').waitFor();
       const fields = page.getByRole('textbox');
-      await enter(fields.nth(0), 'Alex Rivera');
-      await enter(fields.nth(1), 'alex@example.com');
+      await enter(fields.nth(0), 'Name *', 'Alex Rivera');
+      await enter(fields.nth(1), 'Email *', 'alex@example.com');
       const trigger = page.getByRole('button', { name: /Role.*Select an option|Select an option/ }).first();
       const close = accessible('Close options');
       if (touch) {
