@@ -2,9 +2,9 @@ name: HeroUI Flutter gallery
 on:
   push:
     branches: [master]
-    paths: ['heroui/**', '.github/workflows/pages.yml']
+    paths: ['heroui/**', '.github/workflows/pages.yml', '.flutter-version']
   pull_request:
-    paths: ['heroui/**', '.github/workflows/pages.yml']
+    paths: ['heroui/**', '.github/workflows/pages.yml', '.flutter-version']
   workflow_dispatch:
 
 permissions:
@@ -20,8 +20,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install pinned Flutter SDK
         run: |
-          git clone --depth 1 --branch 3.50.2 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
-          git -C "$RUNNER_TEMP/flutter" rev-parse HEAD | grep -Fx 7ba05ddf9b7af365a5d690bd7c42718d74a17a75
+          flutter_version="$(cat .flutter-version)"
+          git clone --depth 1 --branch "$flutter_version" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          git -C "$RUNNER_TEMP/flutter" rev-parse HEAD | grep -Fx c197ca5199e9ee5661e865596c9c07294dfab51c
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
       - name: Verify package
         working-directory: heroui

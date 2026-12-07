@@ -23,9 +23,11 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
         await page.waitForFunction((expected) => {
           let focus = document.activeElement;
           while (focus?.shadowRoot?.activeElement) focus = focus.shadowRoot.activeElement;
+          // Flutter can focus the semantics input before attaching its editor.
+          // The gallery's fields enable autocorrect when the editor attaches.
           return focus?.matches('input, textarea, [contenteditable=true]') &&
             focus.getAttribute('aria-label')?.startsWith(expected) &&
-            focus.style.fontSize !== '';
+            focus.getAttribute('autocorrect') === 'on';
         }, label);
         if (touch) await page.keyboard.insertText(value);
         else await page.keyboard.type(value);
