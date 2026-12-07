@@ -1,9 +1,12 @@
+import 'dart:ui' as ui;
+
 // Keep the SDK import for Flutter versions before the package split.
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
 // Keep the Flutter SDK import for compatibility with Flutter 3.32.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heroui/heroui.dart';
@@ -84,6 +87,64 @@ void main() {
     await tester.tap(find.text('Busy'));
     expect(presses, 2);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
+  });
+
+  testWidgets('secondary and tertiary share a rounded neutral fill', (
+    tester,
+  ) async {
+    final capture = find.byKey(const ValueKey('button-paint'));
+    const secondaryKey = ValueKey('secondary');
+    const tertiaryKey = ValueKey('tertiary');
+    await tester.pumpWidget(
+      material(
+        RepaintBoundary(
+          key: const ValueKey('button-paint'),
+          child: ColoredBox(
+            color: Colors.white,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                HeroButton(
+                  key: secondaryKey,
+                  onPressed: () {},
+                  variant: HeroButtonVariant.secondary,
+                  child: const Text('Secondary'),
+                ),
+                HeroButton(
+                  key: tertiaryKey,
+                  onPressed: () {},
+                  variant: HeroButtonVariant.tertiary,
+                  child: const Text('Tertiary'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final image = await tester.runAsync(
+      () => tester.renderObject<RenderRepaintBoundary>(capture).toImage(),
+    );
+    addTearDown(image!.dispose);
+    final rgba = await tester.runAsync(
+      () => image.toByteData(format: ui.ImageByteFormat.rawStraightRgba),
+    );
+    int pixel(Key key, double x, double y) {
+      final origin =
+          tester.getTopLeft(find.byKey(key)) - tester.getTopLeft(capture);
+      final offset =
+          ((origin.dy + y).round() * image.width + (origin.dx + x).round()) * 4;
+      return rgba!.getUint32(offset);
+    }
+
+    expect(pixel(secondaryKey, 8, 24), 0xebebecff);
+    expect(pixel(tertiaryKey, 8, 24), 0xebebecff);
+    expect(pixel(secondaryKey, 4, 7), 0xffffffff);
+    final secondary = DefaultTextStyle.of(
+      tester.element(find.text('Secondary')),
+    );
+    final tertiary = DefaultTextStyle.of(tester.element(find.text('Tertiary')));
+    expect(secondary.style.color, isNot(tertiary.style.color));
   });
 
   testWidgets('Card slots and TextField validation work in CupertinoApp', (

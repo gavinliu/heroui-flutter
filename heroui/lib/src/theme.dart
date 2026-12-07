@@ -14,13 +14,15 @@ class HeroTokens {
     required this.accent,
     required this.accentForeground,
     required this.danger,
+    Color? neutral,
     this.controlRadius = 12,
     this.surfaceRadius = 20,
-  });
+  }) : _neutral = neutral;
 
   static const light = HeroTokens(
     background: Color(0xfff7f7f8),
     surface: Colors.white,
+    neutral: Color(0xffebebec),
     foreground: Color(0xff18181b),
     muted: Color(0xff62626b),
     border: Color(0xffdedee3),
@@ -31,6 +33,7 @@ class HeroTokens {
   static const dark = HeroTokens(
     background: Color(0xff111113),
     surface: Color(0xff202023),
+    neutral: Color(0xff27272a),
     foreground: Color(0xfffafafa),
     muted: Color(0xffa5a5ae),
     border: Color(0xff3a3a41),
@@ -48,6 +51,10 @@ class HeroTokens {
       accentForeground,
       danger;
   final double controlRadius, surfaceRadius;
+  final Color? _neutral;
+
+  /// Neutral fill shared by controls with a subdued visual emphasis.
+  Color get neutral => _neutral ?? background;
 
   HeroTokens copyWith({
     Color? background,
@@ -58,6 +65,7 @@ class HeroTokens {
     Color? accent,
     Color? accentForeground,
     Color? danger,
+    Color? neutral,
     double? controlRadius,
     double? surfaceRadius,
   }) => HeroTokens(
@@ -69,6 +77,7 @@ class HeroTokens {
     accent: accent ?? this.accent,
     accentForeground: accentForeground ?? this.accentForeground,
     danger: danger ?? this.danger,
+    neutral: neutral ?? _neutral,
     controlRadius: controlRadius ?? this.controlRadius,
     surfaceRadius: surfaceRadius ?? this.surfaceRadius,
   );
