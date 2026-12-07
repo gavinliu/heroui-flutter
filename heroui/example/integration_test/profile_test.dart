@@ -7,10 +7,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heroui/heroui.dart';
-import 'package:heroui_example/main.dart' show GalleryApp, ProfileForm;
+import 'package:heroui_example/main.dart' show Demo, GalleryApp, ProfileForm;
 import 'package:integration_test/integration_test.dart';
 
 import 'editor_keys.dart';
+import 'gallery_navigation.dart';
+import 'software_keyboard.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -20,21 +22,12 @@ void main() {
     (tester) async {
       await tester.pumpWidget(const GalleryApp());
       await tester.pumpAndSettle();
-      final width =
-          tester.view.physicalSize.width / tester.view.devicePixelRatio;
-      const expectedWidth = int.fromEnvironment('GALLERY_EXPECTED_WIDTH');
-      if (expectedWidth > 0) expect(width, expectedWidth);
-      final wide = width >= 780;
-      final mobile =
-          !kIsWeb &&
-          (defaultTargetPlatform == TargetPlatform.android ||
-              defaultTargetPlatform == TargetPlatform.iOS);
-      final usesSheet = mobile || (kIsWeb && width < 600);
+      final usesSheet =
+          isNativeMobile || (kIsWeb && galleryLogicalWidth(tester) < 600);
       final entry = find.byKey(const ValueKey('catalog-form'));
       final back = find.byTooltip('Back to catalog');
       await _tap(tester, entry);
-      expect(entry, wide ? findsOneWidget : findsNothing);
-      expect(back, wide ? findsNothing : findsOneWidget);
+      final usesSidebar = expectDemoNavigation(tester, Demo.form);
 
       final save = find.text('Save profile');
       Finder textbox(String label) => find.descendant(
@@ -50,7 +43,7 @@ void main() {
       final roleError = find.text('Choose a role.');
       final success = find.text('Profile saved for Morgan Lee · Engineer');
       await _setAppearance(tester, 'Light', Brightness.light);
-      await _edit(tester, email, 'bad-email', expectKeyboard: mobile);
+      await _edit(tester, email, 'bad-email', expectKeyboard: isNativeMobile);
       await _tap(tester, save);
       expect(nameError, findsOneWidget);
       expect(emailError, findsOneWidget);
@@ -124,12 +117,13 @@ void main() {
       expect(engineer, findsOneWidget);
       expect(success.hitTestable(), findsOneWidget);
 
-      if (wide) {
+      if (usesSidebar) {
         await _tap(tester, find.byKey(const ValueKey('catalog-select')));
         expect(find.text('Adaptive role'), findsOneWidget);
         expect(entry, findsOneWidget);
       } else {
         if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+          // Dispatch the same Flutter callback used for a platform Back event.
           await tester.binding.handlePopRoute();
           await tester.pumpAndSettle();
         } else {
@@ -181,18 +175,7 @@ Future<void> _edit(
 }) async {
   await _tap(tester, textbox);
   expect(_isFocused(tester, textbox), isTrue);
-  if (expectKeyboard) {
-    for (
-      var step = 0;
-      step < 30 && tester.view.viewInsets.bottom == 0;
-      step++
-    ) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    final keyboardInset = tester.view.viewInsets.bottom;
-    expect(keyboardInset, greaterThan(0), reason: 'System keyboard opened');
-    debugPrint('Profile system keyboard inset: $keyboardInset physical pixels');
-  }
+  if (expectKeyboard) await expectSoftwareKeyboard(tester);
   tester.testTextInput.enterText(value);
   await tester.testTextInput.receiveAction(TextInputAction.done);
   await tester.pumpAndSettle();

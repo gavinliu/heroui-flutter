@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'field_label.dart';
 import 'theme.dart';
 import 'touch_input.dart' if (dart.library.js_interop) 'touch_input_web.dart';
 
@@ -187,29 +188,14 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Text.rich(
-                      TextSpan(
-                        text: widget.label,
-                        children: [
-                          if (widget.requiredField)
-                            TextSpan(
-                              text: ' *',
-                              style: TextStyle(color: t.danger),
-                            ),
-                        ],
-                      ),
-                      style: TextStyle(
-                        color: invalid
-                            ? t.danger
-                            : enabled
-                            ? t.foreground
-                            : t.muted,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
+                  HeroFieldLabel(
+                    label: widget.label,
+                    color: invalid
+                        ? t.danger
+                        : enabled
+                        ? t.foreground
+                        : t.muted,
+                    requiredField: widget.requiredField,
                   ),
                   MenuAnchor(
                     controller: _menu,
@@ -325,18 +311,23 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
                                       ? t.foreground
                                       : t.muted,
                                 ),
-                                side: WidgetStateProperty.resolveWith(
-                                  (states) => BorderSide(
+                                side: WidgetStateProperty.resolveWith((states) {
+                                  final focused = states.contains(
+                                    WidgetState.focused,
+                                  );
+                                  return BorderSide(
                                     color: invalid
                                         ? t.danger
-                                        : states.contains(WidgetState.focused)
+                                        : focused
                                         ? t.accent
-                                        : Colors.transparent,
-                                    width: states.contains(WidgetState.focused)
-                                        ? 2
-                                        : 1,
-                                  ),
-                                ),
+                                        : enabled
+                                        ? t.border
+                                        : t.border.withValues(
+                                            alpha: t.border.a * .55,
+                                          ),
+                                    width: focused ? 2 : 1,
+                                  );
+                                }),
                               ),
                               child: Row(
                                 children: [

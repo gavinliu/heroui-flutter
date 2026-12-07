@@ -3,8 +3,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heroui/heroui.dart';
-import 'package:heroui_example/main.dart' show GalleryApp;
+import 'package:heroui_example/main.dart' show Demo, GalleryApp;
 import 'package:integration_test/integration_test.dart';
+
+import 'gallery_navigation.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -17,16 +19,11 @@ void main() {
 
     final catalogCard = find.byKey(const ValueKey('catalog-card'));
     final back = find.byTooltip('Back to catalog');
-    final width = tester.view.physicalSize.width / tester.view.devicePixelRatio;
-    const expectedWidth = int.fromEnvironment('GALLERY_EXPECTED_WIDTH');
-    if (expectedWidth > 0) expect(width, expectedWidth);
-    final wide = width >= 780;
     await tester.tap(catalogCard);
     await tester.pumpAndSettle();
-    expect(back, wide ? findsNothing : findsOneWidget);
-    expect(catalogCard, wide ? findsOneWidget : findsNothing);
+    final usesSidebar = expectDemoNavigation(tester, Demo.card);
 
-    if (!wide) {
+    if (!usesSidebar) {
       await tester.tap(back);
       await tester.pumpAndSettle();
       await tester.tap(catalogCard);

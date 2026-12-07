@@ -8,8 +8,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:heroui_example/main.dart' show GalleryApp;
+import 'package:heroui_example/main.dart' show Demo, GalleryApp;
 import 'package:integration_test/integration_test.dart';
+
+import 'gallery_navigation.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -25,13 +27,9 @@ void main() {
 
       final card = find.byKey(const ValueKey('catalog-card'));
       final back = find.byTooltip('Back to catalog');
-      final width =
-          tester.view.physicalSize.width / tester.view.devicePixelRatio;
-      final wide = width >= 780;
       await tester.tap(find.byKey(const ValueKey('catalog-button')));
       await _frame(tester);
-      expect(card, wide ? findsOneWidget : findsNothing);
-      expect(back, wide ? findsNothing : findsOneWidget);
+      final usesSidebar = expectDemoNavigation(tester, Demo.button);
 
       for (final label in [
         'primary',
@@ -66,7 +64,7 @@ void main() {
         expect(await _readPixel(boundary, point), resting);
       }
 
-      if (wide) {
+      if (usesSidebar) {
         for (var step = 0; step < 20 && !_isFocused(tester, primary); step++) {
           await tester.sendKeyEvent(LogicalKeyboardKey.tab);
           await _frame(tester);
@@ -112,7 +110,7 @@ void main() {
       expect(find.byIcon(Icons.brightness_auto_outlined), findsOneWidget);
       expect(status, findsOneWidget);
 
-      await tester.tap(wide ? card : back);
+      await tester.tap(usesSidebar ? card : back);
       await tester.pumpAndSettle();
       expect(card, findsOneWidget);
       expect(status, findsNothing);

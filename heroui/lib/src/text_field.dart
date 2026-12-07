@@ -2,6 +2,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'field_label.dart';
 import 'theme.dart';
 
 enum HeroFieldVariant { primary, secondary }
@@ -90,7 +91,7 @@ class _HeroTextFieldState extends State<HeroTextField> {
           borderRadius: BorderRadius.circular(t.controlRadius),
           borderSide: BorderSide(color: color, width: width),
         );
-    final restingBorder = outline(Colors.transparent);
+    final restingBorder = outline(t.border);
     return HeroControlScope(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -100,27 +101,14 @@ class _HeroTextFieldState extends State<HeroTextField> {
             child: TextFieldTapRegion(
               child: GestureDetector(
                 onTap: widget.enabled ? focusNode.requestFocus : null,
-                child: Text.rich(
-                  TextSpan(
-                    text: widget.label,
-                    children: [
-                      if (widget.requiredField)
-                        TextSpan(
-                          text: ' *',
-                          style: TextStyle(color: t.danger),
-                        ),
-                    ],
-                  ),
-                  style: TextStyle(
-                    color: labelColor,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                  ),
+                child: HeroFieldLabel(
+                  label: widget.label,
+                  color: labelColor,
+                  requiredField: widget.requiredField,
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 6),
           Semantics(
             label: widget.requiredField ? '${widget.label} *' : widget.label,
             child: TextFormField(
@@ -153,7 +141,7 @@ class _HeroTextFieldState extends State<HeroTextField> {
                 fillColor: primary && widget.enabled ? t.surface : t.neutral,
                 border: restingBorder,
                 enabledBorder: restingBorder,
-                disabledBorder: restingBorder,
+                disabledBorder: outline(Colors.transparent),
                 focusedBorder: outline(t.accent, 2),
                 errorBorder: outline(t.danger),
                 focusedErrorBorder: outline(t.danger, 2),

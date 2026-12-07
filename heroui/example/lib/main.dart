@@ -58,6 +58,8 @@ class Gallery extends StatefulWidget {
   State<Gallery> createState() => _GalleryState();
 }
 
+const _wideGalleryWidth = 780.0;
+
 class _GalleryState extends State<Gallery> {
   Demo? selected;
   void choose(Demo demo) => setState(() => selected = demo);
@@ -67,13 +69,30 @@ class _GalleryState extends State<Gallery> {
     final t = HeroTheme.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 780;
-        final detail = selected ?? Demo.overview;
+        final width = constraints.maxWidth;
+        final fitsWideGallery = width >= _wideGalleryWidth;
+        final usesSidebar = kIsWeb
+            ? fitsWideGallery
+            : switch (defaultTargetPlatform) {
+                TargetPlatform.android || TargetPlatform.iOS => false,
+                TargetPlatform.macOS => true,
+                _ => fitsWideGallery,
+              };
+        final spacious = usesSidebar && fitsWideGallery;
+        final demo = selected ?? Demo.overview;
+        final detail = _Detail(
+          key: ValueKey(demo),
+          demo: demo,
+          choose: choose,
+          horizontalPadding: spacious ? 40 : 20,
+        );
         final catalog = _Catalog(selected: selected, onSelect: choose);
         return PopScope(
-          canPop: wide || selected == null,
+          canPop: usesSidebar || selected == null,
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop && selected != null) setState(() => selected = null);
+            if (!didPop && !usesSidebar && selected != null) {
+              setState(() => selected = null);
+            }
           },
           child: Scaffold(
             backgroundColor: t.background,
@@ -82,14 +101,16 @@ class _GalleryState extends State<Gallery> {
                 children: [
                   Container(
                     height: 66,
-                    padding: EdgeInsets.symmetric(horizontal: wide ? 28 : 16),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: spacious ? 28 : 16,
+                    ),
                     decoration: BoxDecoration(
                       color: t.surface,
                       border: Border(bottom: BorderSide(color: t.border)),
                     ),
                     child: Row(
                       children: [
-                        if (!wide && selected != null)
+                        if (!usesSidebar && selected != null)
                           IconButton(
                             tooltip: 'Back to catalog',
                             onPressed: () => setState(() => selected = null),
@@ -150,12 +171,14 @@ class _GalleryState extends State<Gallery> {
                     ),
                   ),
                   Expanded(
-                    child: wide
+                    child: usesSidebar
                         ? Row(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Container(
-                                width: 236,
+                                width: spacious
+                                    ? 236
+                                    : (width * .32).clamp(156, 210),
                                 decoration: BoxDecoration(
                                   color: t.surface,
                                   border: Border(
@@ -167,22 +190,12 @@ class _GalleryState extends State<Gallery> {
                                   child: catalog,
                                 ),
                               ),
-                              Expanded(
-                                child: _Detail(
-                                  key: ValueKey(detail),
-                                  demo: detail,
-                                  choose: choose,
-                                ),
-                              ),
+                              Expanded(child: detail),
                             ],
                           )
                         : selected == null
                         ? catalog
-                        : _Detail(
-                            key: ValueKey(detail),
-                            demo: detail,
-                            choose: choose,
-                          ),
+                        : detail,
                   ),
                 ],
               ),
@@ -244,9 +257,15 @@ class _Catalog extends StatelessWidget {
 }
 
 class _Detail extends StatelessWidget {
-  const _Detail({super.key, required this.demo, required this.choose});
+  const _Detail({
+    super.key,
+    required this.demo,
+    required this.choose,
+    required this.horizontalPadding,
+  });
   final Demo demo;
   final ValueChanged<Demo> choose;
+  final double horizontalPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -254,7 +273,7 @@ class _Detail extends StatelessWidget {
     return SingleChildScrollView(
       key: const ValueKey('detail-scroll'),
       padding: EdgeInsets.symmetric(
-        horizontal: MediaQuery.sizeOf(context).width >= 780 ? 40 : 20,
+        horizontal: horizontalPadding,
         vertical: 28,
       ),
       child: Center(

@@ -91,6 +91,97 @@ void main() {
     }
   });
 
+  testWidgets('Resting fields have visible outlines inside the default Card', (
+    tester,
+  ) async {
+    const editor = ValueKey('card-editor');
+    const picker = ValueKey('card-picker');
+    const paint = ValueKey('field-paint');
+    final capture = find.byKey(paint);
+    const scopedBorder = Color(0xffa678be);
+    for (final (mode, light, expectedBorder, expectedSurface) in [
+      (ThemeMode.light, null, 0xdedee3ff, 0xffffffff),
+      (ThemeMode.dark, null, 0x3a3a41ff, 0x202023ff),
+      (
+        ThemeMode.light,
+        HeroTokens.light.copyWith(border: scopedBorder),
+        0xa678beff,
+        0xffffffff,
+      ),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HeroTheme(
+              mode: mode,
+              light: light,
+              child: Center(
+                child: SizedBox(
+                  width: 280,
+                  child: RepaintBoundary(
+                    key: paint,
+                    child: HeroCard(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 12,
+                        children: [
+                          const HeroTextField(key: editor, label: 'Name'),
+                          HeroSelect<String>(
+                            key: picker,
+                            label: 'Role',
+                            value: null,
+                            options: const [
+                              HeroSelectOption('engineer', 'Engineer'),
+                            ],
+                            onChanged: (_) {},
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final topLeft = tester.getTopLeft(capture);
+      final edges = [
+        for (final key in [editor, picker])
+          tester.getRect(find.byKey(key)).bottomCenter - topLeft,
+      ];
+      final boundary = tester.renderObject<RenderRepaintBoundary>(capture);
+      final samples = await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        try {
+          final rgba = (await image.toByteData(
+            format: ui.ImageByteFormat.rawStraightRgba,
+          ))!;
+          int pixel(Offset point) => rgba.getUint32(
+            (point.dy.floor() * image.width + point.dx.floor()) * 4,
+          );
+          return [
+            for (final edge in edges)
+              (
+                pixel(edge + const Offset(0, -4)),
+                pixel(edge + const Offset(0, -1)),
+                pixel(edge + const Offset(0, 2)),
+              ),
+          ];
+        } finally {
+          image.dispose();
+        }
+      });
+      expect(
+        samples,
+        everyElement((expectedSurface, expectedBorder, expectedSurface)),
+        reason: 'Each control separates its fill from the $mode Card surface',
+      );
+    }
+  });
+
   testWidgets('Card composes slots with scoped colors and caller padding', (
     tester,
   ) async {

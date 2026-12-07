@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 // Keep the Flutter SDK import for compatibility with Flutter 3.32.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -92,7 +93,49 @@ void main() {
       find.text('Profile saved for Alex Rivera · Engineer'),
       findsOneWidget,
     );
-  });
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
+
+  for (final (platform, width, hasSidebar) in [
+    (TargetPlatform.macOS, 600.0, true),
+    (TargetPlatform.android, 960.0, false),
+    (TargetPlatform.iOS, 960.0, false),
+  ]) {
+    testWidgets(
+      '${platform.name} gallery navigation at $width logical pixels',
+      (tester) async {
+        tester.view.physicalSize = Size(width, 750);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(const GalleryApp());
+
+        final catalogCard = find.byKey(const ValueKey('catalog-card'));
+        final back = find.byTooltip('Back to catalog');
+        await tester.tap(catalogCard);
+        await tester.pumpAndSettle();
+
+        final cardAction = find.text('Open profile form');
+        expect(cardAction.hitTestable(), findsOneWidget);
+        if (hasSidebar) {
+          expect(catalogCard.hitTestable(), findsOneWidget);
+          expect(back, findsNothing);
+          expect(
+            tester.getRect(catalogCard).right,
+            lessThan(tester.getRect(cardAction).left),
+          );
+        } else {
+          expect(catalogCard, findsNothing);
+          await tester.tap(back);
+          await tester.pumpAndSettle();
+          expect(catalogCard.hitTestable(), findsOneWidget);
+          expect(cardAction, findsNothing);
+        }
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant({platform}),
+      skip: kIsWeb,
+    );
+  }
 
   testWidgets('narrow catalog navigates back and changes theme', (
     tester,

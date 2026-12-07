@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heroui/heroui.dart';
-import 'package:heroui_example/main.dart' show GalleryApp;
+import 'package:heroui_example/main.dart' show Demo, GalleryApp;
 import 'package:integration_test/integration_test.dart';
+
+import 'gallery_navigation.dart';
 
 Finder selectLabeled(String label) => find.byWidgetPredicate(
   (widget) => widget is HeroSelect<String> && widget.label == label,
@@ -22,17 +24,14 @@ Future<void> openSelectDemo(WidgetTester tester) async {
   await tester.ensureVisible(demo);
   await tester.tap(demo);
   await tester.pumpAndSettle();
+  expectDemoNavigation(tester, Demo.select);
 }
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  const expectedWidth = int.fromEnvironment('GALLERY_EXPECTED_WIDTH');
-  final narrowTouchWeb = kIsWeb && expectedWidth > 0 && expectedWidth < 600;
-  final touch =
-      narrowTouchWeb ||
-      (!kIsWeb &&
-          (defaultTargetPlatform == TargetPlatform.android ||
-              defaultTargetPlatform == TargetPlatform.iOS));
+  final narrowTouchWeb =
+      kIsWeb && expectedGalleryWidth > 0 && expectedGalleryWidth < 600;
+  final touch = narrowTouchWeb || isNativeMobile;
 
   testWidgets('touch chooses a role and dismisses its adaptive sheet', (
     tester,
