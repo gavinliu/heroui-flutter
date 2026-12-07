@@ -174,6 +174,7 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
         .firstOrNull
         ?.label;
     final enabled = widget.onChanged != null;
+    final invalid = widget.errorText != null;
     final firstEnabled = widget.options.where((o) => o.enabled).firstOrNull;
     return HeroControlScope(
       child: Builder(
@@ -188,17 +189,32 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
-                    child: Text(
-                      widget.requiredField ? '${widget.label} *' : widget.label,
+                    child: Text.rich(
+                      TextSpan(
+                        text: widget.label,
+                        children: [
+                          if (widget.requiredField)
+                            TextSpan(
+                              text: ' *',
+                              style: TextStyle(color: t.danger),
+                            ),
+                        ],
+                      ),
                       style: TextStyle(
-                        color: t.foreground,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                        color: invalid
+                            ? t.danger
+                            : enabled
+                            ? t.foreground
+                            : t.muted,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ),
                   MenuAnchor(
                     controller: _menu,
+                    crossAxisUnconstrained: false,
+                    alignmentOffset: const Offset(0, 4),
                     childFocusNode: _focus,
                     onOpen: () => setState(() => _open = true),
                     onClose: () {
@@ -208,16 +224,16 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
                       }
                     },
                     style: MenuStyle(
+                      visualDensity: VisualDensity.standard,
                       backgroundColor: WidgetStatePropertyAll(t.surface),
                       surfaceTintColor: const WidgetStatePropertyAll(
                         Colors.transparent,
                       ),
-                      minimumSize: WidgetStatePropertyAll(
-                        Size(width.clamp(0, 420).toDouble(), 0),
-                      ),
+                      minimumSize: WidgetStatePropertyAll(Size(width, 0)),
+                      padding: const WidgetStatePropertyAll(EdgeInsets.all(4)),
+                      side: WidgetStatePropertyAll(BorderSide(color: t.border)),
                       shape: WidgetStatePropertyAll(
                         RoundedRectangleBorder(
-                          side: BorderSide(color: t.border),
                           borderRadius: BorderRadius.circular(t.controlRadius),
                         ),
                       ),
@@ -225,6 +241,15 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
                     menuChildren: [
                       for (final option in widget.options)
                         MenuItemButton(
+                          style: ButtonStyle(
+                            shape: WidgetStatePropertyAll(
+                              RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  t.controlRadius / 2,
+                                ),
+                              ),
+                            ),
+                          ),
                           focusNode: identical(option, firstEnabled)
                               ? _firstOption
                               : null,
@@ -267,8 +292,9 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
                                   ? () => _activate(context)
                                   : null,
                               style: ButtonStyle(
+                                visualDensity: VisualDensity.standard,
                                 minimumSize: const WidgetStatePropertyAll(
-                                  Size(double.infinity, 46),
+                                  Size(double.infinity, 48),
                                 ),
                                 padding: const WidgetStatePropertyAll(
                                   EdgeInsets.symmetric(
@@ -283,8 +309,16 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
                                     ),
                                   ),
                                 ),
+                                textStyle: const WidgetStatePropertyAll(
+                                  TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w400,
+                                  ),
+                                ),
                                 backgroundColor: WidgetStatePropertyAll(
-                                  t.background,
+                                  enabled
+                                      ? t.surface
+                                      : t.surface.withValues(alpha: .55),
                                 ),
                                 foregroundColor: WidgetStatePropertyAll(
                                   enabled && label != null
@@ -293,11 +327,11 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
                                 ),
                                 side: WidgetStateProperty.resolveWith(
                                   (states) => BorderSide(
-                                    color: widget.errorText != null
+                                    color: invalid
                                         ? t.danger
                                         : states.contains(WidgetState.focused)
                                         ? t.accent
-                                        : t.border,
+                                        : Colors.transparent,
                                     width: states.contains(WidgetState.focused)
                                         ? 2
                                         : 1,
@@ -317,6 +351,7 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
                                     _open
                                         ? Icons.expand_less
                                         : Icons.expand_more,
+                                    color: t.muted,
                                     size: 20,
                                   ),
                                 ],
@@ -331,14 +366,12 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: Semantics(
-                        liveRegion: widget.errorText != null,
+                        liveRegion: invalid,
                         child: Text(
                           widget.errorText ?? widget.description!,
                           style: TextStyle(
-                            color: widget.errorText != null
-                                ? t.danger
-                                : t.muted,
-                            fontSize: 12,
+                            color: invalid ? t.danger : t.muted,
+                            fontSize: 13,
                           ),
                         ),
                       ),
