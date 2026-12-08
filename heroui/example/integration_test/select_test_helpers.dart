@@ -11,8 +11,15 @@ Finder selectLabeled(String label) => find.byWidgetPredicate(
 
 // Limit the value to the trigger: an anchored popup shares the Select subtree
 // and may render the same label again as an option.
-Finder selectTrigger(Finder select) =>
-    find.descendant(of: select, matching: find.byType(TextButton));
+Finder selectTrigger(Finder select) => find.descendant(
+  of: select,
+  matching: find.byElementPredicate(
+    (element) =>
+        element.widget is TextButton &&
+        element.findAncestorWidgetOfExactType<MenuItemButton>() == null,
+    description: 'the Select trigger, not its menu options',
+  ),
+);
 
 Finder visibleValue(Finder select, String value) =>
     find.descendant(of: selectTrigger(select), matching: find.text(value));
