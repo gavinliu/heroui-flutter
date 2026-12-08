@@ -14,6 +14,60 @@ Widget _host(Widget child) => MaterialApp(
 );
 
 void main() {
+  testWidgets(
+    'boolean semantic focus reaches attached nodes only when enabled',
+    (tester) async {
+      final checkbox = FocusNode(), toggle = FocusNode();
+      addTearDown(checkbox.dispose);
+      addTearDown(toggle.dispose);
+      await tester.pumpWidget(
+        _host(
+          Column(
+            children: [
+              HeroCheckbox(
+                value: false,
+                semanticLabel: 'Approval',
+                focusNode: checkbox,
+                onChanged: (_) {},
+              ),
+              HeroSwitch(
+                value: true,
+                semanticLabel: 'Updates',
+                focusNode: toggle,
+                onChanged: (_) {},
+              ),
+              const HeroCheckbox(
+                value: false,
+                onChanged: null,
+                semanticLabel: 'Unavailable',
+              ),
+            ],
+          ),
+        ),
+      );
+      for (final (label, focus) in [
+        ('Approval', checkbox),
+        ('Updates', toggle),
+      ]) {
+        final node = tester.getSemantics(find.bySemanticsLabel(label));
+        expect(
+          node.getSemanticsData().hasAction(ui.SemanticsAction.focus),
+          isTrue,
+        );
+        node.owner!.performAction(node.id, ui.SemanticsAction.focus);
+        await tester.pump();
+        expect(focus.hasPrimaryFocus, isTrue);
+      }
+      final disabled = tester.getSemantics(
+        find.bySemanticsLabel('Unavailable'),
+      );
+      expect(
+        disabled.getSemanticsData().hasAction(ui.SemanticsAction.focus),
+        isFalse,
+      );
+    },
+  );
+
   testWidgets('checkbox requests the opposite value without owning state', (
     tester,
   ) async {
@@ -44,6 +98,7 @@ void main() {
         hasEnabledState: true,
         isEnabled: true,
         isFocusable: true,
+        hasFocusAction: true,
         textDirection: TextDirection.ltr,
       ),
     );
@@ -59,6 +114,7 @@ void main() {
         hasEnabledState: true,
         isEnabled: true,
         isFocusable: true,
+        hasFocusAction: true,
         textDirection: TextDirection.ltr,
       ),
     );
@@ -101,6 +157,7 @@ void main() {
         hasEnabledState: true,
         isEnabled: true,
         isFocusable: true,
+        hasFocusAction: true,
         isFocused: true,
         textDirection: TextDirection.ltr,
       ),

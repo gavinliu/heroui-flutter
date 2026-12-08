@@ -197,6 +197,21 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
       else await page.keyboard.press('Escape');
       await group.waitFor({ state: 'hidden' });
       await adaptive.and(accessible('Color')).waitFor();
+      if (!touch) {
+        const roleTrigger = await selectControl('Adaptive role').boundingBox();
+        assert.ok(roleTrigger, 'Adjacent Select trigger is laid out');
+        await use(adaptive);
+        await group.waitFor();
+        // The role trigger is outside the anchored panel. Its very first
+        // physical click must open its Select, even if the open route filters
+        // the underlying controls from the browser accessibility tree.
+        await page.mouse.click(roleTrigger.x + roleTrigger.width / 2,
+          roleTrigger.y + roleTrigger.height / 2);
+        await visible('Designer').waitFor();
+        await group.waitFor({ state: 'hidden' });
+        await page.keyboard.press('Escape');
+        await visible('Designer').waitFor({ state: 'hidden' });
+      }
       await openAppearance('Dark');
       await use(dialog);
       await group.waitFor();
@@ -304,6 +319,48 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
       await afterFeedbackFrame();
       await capture('control-field-checked-dark');
       console.log('PASS ' + viewport.width + ' Popover presentations and ControlField activation');
+      await chooseCatalogEntry('Slider');
+      // Flutter Web labels the semantics container; its native range input
+      // carries the slider role and the formatted value.
+      const slider = (name) => page.locator(`[aria-label="${name}"]`).getByRole('slider');
+      const volume = slider('Volume');
+      const lower = slider('Minimum comfort temperature');
+      const upper = slider('Maximum comfort temperature');
+      const expectSliderValue = (control, value) =>
+        control.and(page.locator(`[aria-valuetext="${value}"]`)).waitFor();
+      await expectSliderValue(volume, '45%');
+      await expectSliderValue(lower, '18.5 °C');
+      await expectSliderValue(upper, '23.5 °C');
+      if (touch) {
+        // The accessibility nodes track the real canvas thumbs. Tap the
+        // track next to each thumb, so this checks coordinate-based touch.
+        const tapPastThumb = async (control, dx) => {
+          const box = await control.boundingBox();
+          assert.ok(box, 'Slider thumb has a rendered position');
+          await page.touchscreen.tap(box.x + box.width / 2 + dx, box.y + box.height / 2);
+        };
+        await tapPastThumb(volume, 14);
+        await expectSliderValue(volume, '50%');
+        await tapPastThumb(lower, -14);
+        await expectSliderValue(lower, '18.0 °C');
+        await expectSliderValue(upper, '23.5 °C');
+        await tapPastThumb(upper, 14);
+      } else {
+        await tabTo(volume, 'Volume');
+        await page.keyboard.press('ArrowRight');
+        await expectSliderValue(volume, '50%');
+        await tabTo(lower, 'Minimum comfort temperature');
+        await page.keyboard.press('ArrowLeft');
+        await expectSliderValue(lower, '18.0 °C');
+        await expectSliderValue(upper, '23.5 °C');
+        await tabTo(upper, 'Maximum comfort temperature');
+        await page.keyboard.press('ArrowRight');
+      }
+      await expectSliderValue(upper, '24.0 °C');
+      await expectSliderValue(lower, '18.0 °C');
+      await capture('sliders-adjusted');
+      console.log('PASS ' + viewport.width + ' single slider and both range endpoints');
+
       await chooseCatalogEntry('Tabs');
       await openAppearance('Light');
       const activity = page.getByRole('tab', { name: 'Activity', exact: true });
@@ -339,8 +396,34 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
         await feedback.waitFor();
         await afterFeedbackFrame();
         await capture('code-toast-' + kind + '-' + appearanceMode.toLowerCase());
-        await use(dismissVerification);
-        await feedback.waitFor({ state: 'hidden' });
+        if (!touch && kind === 'dialog') {
+          await page.keyboard.press('Alt+Shift+KeyN');
+          const acknowledgement = accessible('Dismiss acknowledgement');
+          await acknowledgement.waitFor();
+          await feedback.waitFor({ state: 'hidden' });
+          await page.keyboard.press('Alt+Shift+KeyX');
+          await acknowledgement.waitFor({ state: 'hidden' });
+          const editorStillFocused = await page.evaluate(() => {
+            let element = document.activeElement;
+            while (element?.shadowRoot?.activeElement) element = element.shadowRoot.activeElement;
+            return element?.getAttribute('name') === 'one-time-code' && element.value === '123456';
+          });
+          assert.ok(editorStillFocused, 'Toast keyboard commands leave the dialog editor focused');
+          // Verify continued native editing without another pointer focus.
+          await page.keyboard.press('Backspace');
+          await page.waitForFunction(() => {
+            let element = document.activeElement;
+            while (element?.shadowRoot?.activeElement) element = element.shadowRoot.activeElement;
+            return element?.getAttribute('name') === 'one-time-code' && element.value === '12345';
+          });
+          await page.keyboard.insertText('6');
+          await dismissVerification.waitFor();
+          await page.keyboard.press('Alt+Shift+KeyX');
+          await dismissVerification.waitFor({ state: 'hidden' });
+        } else {
+          await use(dismissVerification);
+          await feedback.waitFor({ state: 'hidden' });
+        }
         await editor.waitFor();
         await use(accessible('Close verification ' + kind));
         await launch.waitFor();

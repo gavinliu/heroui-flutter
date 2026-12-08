@@ -259,6 +259,7 @@ class _HeroTabsState<T extends Object> extends State<HeroTabs<T>> {
       focused: enabled && node.hasFocus,
       label: item.label,
       onTap: enabled ? activate : null,
+      onFocus: enabled ? node.requestFocus : null,
       controlsNodes: selected ? {_panelId} : null,
       child: FocusableActionDetector(
         focusNode: node,

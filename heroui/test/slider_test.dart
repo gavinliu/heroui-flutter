@@ -20,6 +20,41 @@ Future<void> key(WidgetTester tester, LogicalKeyboardKey key) async {
 }
 
 void main() {
+  testWidgets('focus action selects the specific keyboard slider thumb', (
+    tester,
+  ) async {
+    final results = <RangeValues>[];
+    await tester.pumpWidget(
+      host(
+        HeroRangeSlider(
+          values: const RangeValues(2, 7),
+          min: 0,
+          max: 10,
+          step: 1,
+          lowerSemanticLabel: 'Lower',
+          upperSemanticLabel: 'Upper',
+          onChanged: results.add,
+        ),
+      ),
+    );
+    for (final label in ['Lower', 'Upper']) {
+      final node = tester.getSemantics(find.bySemanticsLabel(label));
+      expect(node.getSemanticsData().hasAction(SemanticsAction.focus), isTrue);
+      node.owner!.performAction(node.id, SemanticsAction.focus);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .getSemantics(find.bySemanticsLabel(label))
+            .getSemanticsData()
+            .hasFlag(SemanticsFlag.isFocused),
+        isTrue,
+        reason: label,
+      );
+      await key(tester, LogicalKeyboardKey.arrowRight);
+    }
+    expect(results, [const RangeValues(3, 7), const RangeValues(2, 8)]);
+  });
+
   testWidgets(
     'single slider publishes decimal steps, but caller controls value',
     (tester) async {

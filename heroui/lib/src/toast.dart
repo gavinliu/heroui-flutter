@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'button.dart';
 import 'pressable_feedback.dart';
@@ -27,6 +28,11 @@ enum HeroToastPlacement { top, bottom }
 ///
 /// The toast layer paints above all routes in [child], has no modal barrier,
 /// and does not request focus when a notification appears.
+///
+/// While focus is in this host, Alt+Shift+N runs the first visible toast
+/// action and Alt+Shift+X dismisses the first visible closable toast. The
+/// commands also work from a focused dialog or sheet without leaving its focus
+/// scope or changing Tab order.
 class HeroToastHost extends StatefulWidget {
   const HeroToastHost({
     super.key,
@@ -56,22 +62,33 @@ class HeroToastHost extends StatefulWidget {
     );
   }
 
-  static HeroToastController? maybeOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_ToastScope>()?.controller;
+  static HeroToastController? maybeOf(BuildContext context) {
+    final queue = context
+        .dependOnInheritedWidgetOfExactType<_ToastScope>()
+        ?.queue;
+    if (queue == null) return null;
+    return HeroToastController._(
+      queue,
+      HeroTheme.of(context),
+      HeroTheme.brightnessOf(context),
+    );
+  }
 
   @override
   State<HeroToastHost> createState() => _HeroToastHostState();
 }
 
 /// Shows and dismisses notifications for a single [HeroToastHost].
+///
+/// Obtain a handle with [HeroToastHost.of] from the caller's themed subtree.
+/// The handle snapshots its HeroUI tokens and brightness for new messages;
+/// the notifications and their queue remain owned by the shared host.
 class HeroToastController {
-  HeroToastController._(this._notify, this._maxVisible, this._maxQueued);
+  HeroToastController._(this._queue, this._tokens, this._brightness);
 
-  VoidCallback? _notify;
-  int _maxVisible;
-  int _maxQueued;
-  int _nextId = 0;
-  final List<_ToastEntry> _entries = <_ToastEntry>[];
+  final _ToastQueue _queue;
+  final HeroTokens _tokens;
+  final Brightness _brightness;
 
   /// Enqueues a message and returns its ID. A null [duration] is persistent.
   ///
@@ -89,29 +106,59 @@ class HeroToastController {
     bool showCloseButton = true,
     String dismissLabel = 'Dismiss notification',
   }) {
-    if (_notify == null) {
-      throw StateError('The HeroToastHost is no longer mounted.');
-    }
     assert(duration == null || !duration.isNegative);
     assert((actionLabel == null) == (onAction == null));
-    final entry = _ToastEntry(
-      ++_nextId,
-      title,
-      description,
-      variant,
-      duration,
-      actionLabel,
-      onAction,
-      showCloseButton,
-      dismissLabel,
+    return _queue.show(
+      (id) => _ToastEntry(
+        id,
+        title,
+        description,
+        variant,
+        duration,
+        actionLabel,
+        onAction,
+        showCloseButton,
+        dismissLabel,
+        _tokens,
+        _brightness,
+      ),
     );
-    _entries.add(entry);
-    _reconcile();
-    _notify!();
-    return entry.id;
   }
 
   /// Dismisses a displayed or queued notification. Unknown IDs are ignored.
+  void dismiss(int id) => _queue.dismiss(id);
+
+  /// Dismisses all displayed and waiting notifications for this host.
+  void dismissAll() => _queue.dismissAll();
+}
+
+class _ToastQueue {
+  _ToastQueue(this._notify, this._maxVisible, this._maxQueued);
+
+  VoidCallback? _notify;
+  int _maxVisible;
+  int _maxQueued;
+  int _nextId = 0;
+  final List<_ToastEntry> _entries = <_ToastEntry>[];
+
+  int show(_ToastEntry Function(int) create) {
+    final notify = _notify;
+    if (notify == null) {
+      throw StateError('The HeroToastHost is no longer mounted.');
+    }
+    final entry = create(++_nextId);
+    _entries.add(entry);
+    _reconcile();
+    notify();
+    return entry.id;
+  }
+
+  void activate(_ToastEntry entry) {
+    if (!entry.visible || entry.onAction == null) return;
+    dismiss(entry.id);
+    entry.onAction!.call();
+  }
+
   void dismiss(int id) {
     final index = _entries.indexWhere((entry) => entry.id == id);
     if (index == -1) return;
@@ -163,6 +210,8 @@ class _ToastEntry {
     this.onAction,
     this.showCloseButton,
     this.dismissLabel,
+    this.tokens,
+    this.brightness,
   );
 
   final int id;
@@ -173,6 +222,8 @@ class _ToastEntry {
   final VoidCallback? onAction;
   final bool showCloseButton;
   final String dismissLabel;
+  final HeroTokens tokens;
+  final Brightness brightness;
   final Set<_ToastHold> holds = {};
   Duration? remaining;
   bool visible = false;
@@ -209,21 +260,20 @@ class _ToastEntry {
 }
 
 class _ToastScope extends InheritedWidget {
-  const _ToastScope({required this.controller, required super.child});
-  final HeroToastController controller;
+  const _ToastScope({required this.queue, required super.child});
+  final _ToastQueue queue;
 
   @override
-  bool updateShouldNotify(_ToastScope oldWidget) =>
-      controller != oldWidget.controller;
+  bool updateShouldNotify(_ToastScope oldWidget) => queue != oldWidget.queue;
 }
 
 class _HeroToastHostState extends State<HeroToastHost> {
-  late final HeroToastController _controller;
+  late final _ToastQueue _queue;
 
   @override
   void initState() {
     super.initState();
-    _controller = HeroToastController._(
+    _queue = _ToastQueue(
       () => setState(() {}),
       widget.maxVisible,
       widget.maxQueued,
@@ -233,7 +283,7 @@ class _HeroToastHostState extends State<HeroToastHost> {
   @override
   void didUpdateWidget(HeroToastHost oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _controller
+    _queue
       .._maxVisible = widget.maxVisible
       .._maxQueued = widget.maxQueued
       .._reconcile();
@@ -241,7 +291,7 @@ class _HeroToastHostState extends State<HeroToastHost> {
 
   @override
   void dispose() {
-    _controller
+    _queue
       .._notify = null
       .._clear();
     super.dispose();
@@ -249,44 +299,99 @@ class _HeroToastHostState extends State<HeroToastHost> {
 
   @override
   Widget build(BuildContext context) {
-    final toasts = _controller._entries.take(widget.maxVisible);
+    final toasts = _queue._entries.take(widget.maxVisible);
+    final firstAction = toasts
+        .where((entry) => entry.onAction != null)
+        .firstOrNull;
+    final firstDismissible = toasts
+        .where((entry) => entry.showCloseButton)
+        .firstOrNull;
     final bottom = widget.placement == HeroToastPlacement.bottom;
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
     return _ToastScope(
-      controller: _controller,
-      child: Stack(
-        fit: StackFit.passthrough,
-        children: [
-          widget.child,
-          if (toasts.isNotEmpty)
+      queue: _queue,
+      child: CallbackShortcuts(
+        bindings: <ShortcutActivator, VoidCallback>{
+          if (firstAction != null)
+            const SingleActivator(
+              LogicalKeyboardKey.keyN,
+              alt: true,
+              shift: true,
+              includeRepeats: false,
+            ): () =>
+                _queue.activate(firstAction),
+          if (firstDismissible != null)
+            const SingleActivator(
+              LogicalKeyboardKey.keyX,
+              alt: true,
+              shift: true,
+              includeRepeats: false,
+            ): () =>
+                _queue.dismiss(firstDismissible.id),
+        },
+        child: Stack(
+          fit: StackFit.passthrough,
+          children: [
+            // Preserve separate semantics subtrees, including while the last
+            // toast is dismissed. On Web, reparenting a route's semantics can
+            // detach its active text editing element and blur the editor.
+            Semantics(
+              container: true,
+              explicitChildNodes: true,
+              child: widget.child,
+            ),
             Positioned.fill(
-              child: SafeArea(
-                minimum: const EdgeInsets.all(12),
-                child: Padding(
-                  padding: EdgeInsets.only(bottom: keyboardInset),
-                  child: Align(
-                    alignment: bottom
-                        ? Alignment.bottomCenter
-                        : Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 440),
-                      child: SingleChildScrollView(
-                        primary: false,
-                        hitTestBehavior: HitTestBehavior.deferToChild,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (final entry in toasts)
-                              Padding(
-                                key: ValueKey(entry.id),
-                                padding: const EdgeInsets.only(bottom: 8),
-                                child: _ToastCard(
-                                  entry: entry,
-                                  dismiss: () => _controller.dismiss(entry.id),
-                                ),
-                              ),
-                          ],
+              child: IgnorePointer(
+                ignoring: toasts.isEmpty,
+                child: SafeArea(
+                  minimum: const EdgeInsets.all(12),
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: keyboardInset),
+                    child: Align(
+                      alignment: bottom
+                          ? Alignment.bottomCenter
+                          : Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 440),
+                        child: SingleChildScrollView(
+                          primary: false,
+                          hitTestBehavior: HitTestBehavior.deferToChild,
+                          child: Semantics(
+                            container: true,
+                            explicitChildNodes: true,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                for (final entry in toasts)
+                                  Padding(
+                                    key: ValueKey(entry.id),
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: HeroTheme(
+                                      mode: entry.brightness == Brightness.dark
+                                          ? ThemeMode.dark
+                                          : ThemeMode.light,
+                                      light: entry.tokens,
+                                      dark: entry.tokens,
+                                      child: _ToastCard(
+                                        entry: entry,
+                                        activate: () => _queue.activate(entry),
+                                        dismiss: () => _queue.dismiss(entry.id),
+                                        keyboardHint: [
+                                          if (identical(entry, firstAction))
+                                            'Alt+Shift+N: ${entry.actionLabel}',
+                                          if (identical(
+                                            entry,
+                                            firstDismissible,
+                                          ))
+                                            'Alt+Shift+X: ${entry.dismissLabel}',
+                                        ].join('. '),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -294,16 +399,24 @@ class _HeroToastHostState extends State<HeroToastHost> {
                 ),
               ),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
 class _ToastCard extends StatefulWidget {
-  const _ToastCard({required this.entry, required this.dismiss});
+  const _ToastCard({
+    required this.entry,
+    required this.activate,
+    required this.dismiss,
+    required this.keyboardHint,
+  });
   final _ToastEntry entry;
+  final VoidCallback activate;
   final VoidCallback dismiss;
+  final String keyboardHint;
 
   @override
   State<_ToastCard> createState() => _ToastCardState();
@@ -402,6 +515,9 @@ class _ToastCardState extends State<_ToastCard> {
                             Semantics(
                               container: true,
                               liveRegion: true,
+                              hint: widget.keyboardHint.isEmpty
+                                  ? null
+                                  : widget.keyboardHint,
                               label: entry.description == null
                                   ? entry.title
                                   : '${entry.title}\n${entry.description}',
@@ -433,10 +549,7 @@ class _ToastCardState extends State<_ToastCard> {
                                   variant: HeroButtonVariant.secondary,
                                   onPressed: entry.onAction == null
                                       ? null
-                                      : () {
-                                          widget.dismiss();
-                                          entry.onAction?.call();
-                                        },
+                                      : widget.activate,
                                   child: Text(label),
                                 ),
                               ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'route_focus.dart';
 import 'theme.dart';
 
 /// Builds sheet content. Use the supplied controller for the primary vertical
@@ -160,16 +161,7 @@ class _HeroSheetRoute<T> extends PopupRoute<T> {
   @override
   bool didPop(T? result) {
     final popped = super.didPop(result);
-    final node = returnFocus;
-    if (popped && node != null) {
-      completed.then((_) {
-        if (origin?.isCurrent == true &&
-            node.context?.mounted == true &&
-            node.canRequestFocus) {
-          node.requestFocus();
-        }
-      });
-    }
+    if (popped) restoreOverlayTriggerFocus(completed, origin, returnFocus);
     return popped;
   }
 

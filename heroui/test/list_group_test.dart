@@ -15,6 +15,52 @@ Widget host(Widget child, {double width = 300}) => MaterialApp(
 );
 
 void main() {
+  testWidgets('named row and its trailing button expose independent actions', (
+    tester,
+  ) async {
+    var rowPresses = 0, archives = 0;
+    final archiveFocus = FocusNode();
+    addTearDown(archiveFocus.dispose);
+    await tester.pumpWidget(
+      host(
+        HeroListGroup(
+          children: [
+            HeroListGroupItem(
+              title: const Text('Visible draft title'),
+              semanticLabel: 'Open draft',
+              onPressed: () => rowPresses++,
+              trailing: HeroButton(
+                semanticLabel: 'Archive draft',
+                focusNode: archiveFocus,
+                child: const Icon(Icons.archive),
+                onPressed: () => archives++,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('Visible draft title'), findsNothing);
+    for (final label in ['Open draft', 'Archive draft']) {
+      final finder = find.bySemanticsLabel(label);
+      expect(finder, findsOneWidget);
+      final node = tester.getSemantics(finder);
+      expect(node.getSemanticsData().hasAction(ui.SemanticsAction.tap), isTrue);
+      node.owner!.performAction(node.id, ui.SemanticsAction.tap);
+      await tester.pump();
+    }
+    expect(rowPresses, 1);
+    expect(archives, 1);
+    await tester.tap(find.bySemanticsLabel('Archive draft'));
+    expect(rowPresses, 1);
+    expect(archives, 2);
+    archiveFocus.requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(rowPresses, 1);
+    expect(archives, 3);
+  });
+
   testWidgets('an actionable row responds to touch, Enter and Space', (
     tester,
   ) async {

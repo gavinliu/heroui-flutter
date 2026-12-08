@@ -270,6 +270,7 @@ class _HeroSliderControlState extends State<_HeroSliderControl> {
         focusable: enabled ? true : null,
         focused: enabled ? focus.hasFocus : null,
         label: widget.semanticLabels[thumb],
+        onFocus: enabled ? focus.requestFocus : null,
         value: format(current),
         increasedValue: canIncrease ? format(scale.at(index + 1)) : null,
         decreasedValue: canDecrease ? format(scale.at(index - 1)) : null,

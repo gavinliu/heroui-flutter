@@ -198,58 +198,60 @@ class _HeroInputOtpState extends State<HeroInputOtp> {
                       },
                     ),
                   ),
-                  Semantics(
-                    label: widget.semanticLabel,
-                    hint: '${widget.length} characters',
-                    child: TextSelectionTheme(
-                      data: TextSelectionThemeData(
-                        selectionColor: Colors.transparent,
-                        selectionHandleColor: tokens.accent,
-                      ),
-                      // Observe the position without entering the gesture
-                      // arena. EditableText still handles selection gestures,
-                      // long press, context menus, and assistive technology.
-                      child: Listener(
-                        onPointerDown: (event) {
-                          _tapX = event.buttons == kPrimaryButton
-                              ? event.localPosition.dx
-                              : null;
-                        },
-                        onPointerCancel: (_) => _tapX = null,
-                        child: TextField(
-                          onTap: positionTapCaret,
-                          controller: _controller,
-                          focusNode: _focusNode,
-                          enabled: widget.enabled,
-                          autofocus: widget.autofocus,
-                          keyboardType:
-                              widget.characterSet ==
-                                  HeroInputOtpCharacterSet.digits
-                              ? TextInputType.number
-                              : TextInputType.text,
-                          textInputAction: TextInputAction.done,
-                          autofillHints: const [AutofillHints.oneTimeCode],
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          showCursor: false,
-                          style: const TextStyle(color: Colors.transparent),
-                          decoration: const InputDecoration.collapsed(
-                            hintText: '',
-                          ),
-                          inputFormatters: [
-                            FilteringTextInputFormatter.allow(allowed),
-                            LengthLimitingTextInputFormatter(
-                              widget.length,
-                              maxLengthEnforcement:
-                                  MaxLengthEnforcement.enforced,
-                            ),
-                          ],
-                          onChanged: (value) {
-                            widget.onChanged?.call(value);
-                            if (value.length == widget.length) {
-                              widget.onComplete?.call(value);
-                            }
+                  HeroControlScope(
+                    child: Semantics(
+                      label: widget.semanticLabel,
+                      hint: '${widget.length} characters',
+                      child: TextSelectionTheme(
+                        data: TextSelectionThemeData(
+                          selectionColor: Colors.transparent,
+                          selectionHandleColor: tokens.accent,
+                        ),
+                        // Observe the position without entering the gesture
+                        // arena. EditableText still handles selection gestures,
+                        // long press, context menus, and assistive technology.
+                        child: Listener(
+                          onPointerDown: (event) {
+                            _tapX = event.buttons == kPrimaryButton
+                                ? event.localPosition.dx
+                                : null;
                           },
+                          onPointerCancel: (_) => _tapX = null,
+                          child: TextField(
+                            onTap: positionTapCaret,
+                            controller: _controller,
+                            focusNode: _focusNode,
+                            enabled: widget.enabled,
+                            autofocus: widget.autofocus,
+                            keyboardType:
+                                widget.characterSet ==
+                                    HeroInputOtpCharacterSet.digits
+                                ? TextInputType.number
+                                : TextInputType.text,
+                            textInputAction: TextInputAction.done,
+                            autofillHints: const [AutofillHints.oneTimeCode],
+                            autocorrect: false,
+                            enableSuggestions: false,
+                            showCursor: false,
+                            style: const TextStyle(color: Colors.transparent),
+                            decoration: const InputDecoration.collapsed(
+                              hintText: '',
+                            ),
+                            inputFormatters: [
+                              FilteringTextInputFormatter.allow(allowed),
+                              LengthLimitingTextInputFormatter(
+                                widget.length,
+                                maxLengthEnforcement:
+                                    MaxLengthEnforcement.enforced,
+                              ),
+                            ],
+                            onChanged: (value) {
+                              widget.onChanged?.call(value);
+                              if (value.length == widget.length) {
+                                widget.onComplete?.call(value);
+                              }
+                            },
+                          ),
                         ),
                       ),
                     ),

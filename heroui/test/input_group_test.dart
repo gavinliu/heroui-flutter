@@ -5,6 +5,46 @@ import 'package:heroui/heroui.dart' show HeroInput, HeroPressableFeedback;
 import 'package:heroui/src/input_group.dart';
 
 void main() {
+  testWidgets('showing and hiding an accessory keeps the uncontrolled draft', (
+    tester,
+  ) async {
+    final accessoryShown = ValueNotifier(false);
+    final focus = FocusNode();
+    addTearDown(accessoryShown.dispose);
+    addTearDown(focus.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ValueListenableBuilder<bool>(
+            valueListenable: accessoryShown,
+            builder: (context, showAccessory, child) => HeroInputGroup(
+              focusNode: focus,
+              trailing: showAccessory ? const Icon(Icons.info_outline) : null,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final editor = find.byType(EditableText);
+    final accessory = find.byIcon(Icons.info_outline);
+    await tester.enterText(editor, 'Draft text');
+    const selection = TextSelection(baseOffset: 1, extentOffset: 4);
+    final originalController = tester.widget<EditableText>(editor).controller;
+    originalController.selection = selection;
+    await tester.pump();
+    for (final shown in [true, false]) {
+      accessoryShown.value = shown;
+      await tester.pumpAndSettle();
+      expect(accessory, shown ? findsOneWidget : findsNothing);
+      final current = tester.widget<EditableText>(editor);
+      expect(current.controller.text, 'Draft text');
+      expect(current.controller.selection, selection);
+      expect(current.controller, same(originalController));
+      expect(focus.hasFocus, isTrue);
+    }
+  });
+
   testWidgets(
     'decorative leading content and a trailing action share an editor',
     (tester) async {

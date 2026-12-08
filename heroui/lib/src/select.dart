@@ -304,6 +304,8 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
       },
     );
 
+    final sheet = !dialog && _usesSheet(context);
+    final anchored = !dialog && !sheet;
     if (dialog) {
       route = HeroDialog.route<T>(
         context,
@@ -312,7 +314,7 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
         useRootNavigator: true,
         closeLabel: 'Close options',
       );
-    } else if (_usesSheet(context)) {
+    } else if (sheet) {
       route = HeroBottomSheet.route<T>(
         context,
         detents: const [0.5, 0.65, 0.9],
@@ -332,6 +334,8 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
       route = HeroPopover.route<T>(
         context,
         presentation: HeroPopoverPresentation.anchored,
+        consumeOutsideTaps: false,
+        returnFocus: _focus,
         semanticLabel: semanticLabel,
         anchor: () => HeroPopover.anchorRectOf(_anchor.currentContext),
         constraints: BoxConstraints.tightFor(width: trigger?.width ?? 240),
@@ -358,7 +362,8 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
       if (mounted && identical(_modalRoute, route)) {
         _modalRoute = null;
         final focus = _focus;
-        if (_enabled &&
+        if (!anchored &&
+            _enabled &&
             focus.context?.mounted == true &&
             focus.canRequestFocus &&
             triggerRoute?.isCurrent != false &&

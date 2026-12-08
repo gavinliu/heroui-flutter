@@ -108,3 +108,11 @@ From `heroui/example`, run `flutter test integration_test/gallery_test.dart -d <
 | Chrome wide keyboard/pointer | Headless Chromium 156.0.8078.4, 1280×900 | Pass: keyboard popover and focus return, composed Profile, Menu, Tabs, code/Toast and LinkButton |
 | Chrome narrow touch | Same Chromium, 390×844 with touch | Pass: shared sheet, grouped actions, composed Profile, code/Toast and LinkButton |
 | Flutter rendering and pinned Native comparison | 52 release-Chromium captures across both widths; Native v1.1.1 source | Flutter screenshots retained by the workflow; Native comparison is source-based, not a pixel diff |
+
+## Follow-up to the review of `964ae1e`
+
+- InputGroup preserves an uncontrolled draft, selection and focus as accessories appear or disappear; InputOTP works under a pure Cupertino host.
+- Checkbox, Switch, Tabs and both Slider thumbs handle accessibility focus. An explicitly named ListGroup row preserves separate inline controls.
+- Anchored Select passes the outside click to the underlying control. One click can switch Selects; standalone Popover is still modal. The sheet and Popover share guarded focus restoration.
+- Toasts keep their caller's scoped appearance. Alt+Shift+N runs the first visible action and Alt+Shift+X dismisses the first closable notification without moving focus out of the active dialog. Chrome also checks continued editing after the final Toast is dismissed, not just visual focus.
+- The Chrome regression now adjusts the single slider and both independently labeled range thumbs at 1280×900 by keyboard and at 390×844 by touch. The previous table documents the original acceptance run; the PR check reruns release Chrome and both package SDK gates for the review fix.

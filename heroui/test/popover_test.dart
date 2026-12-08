@@ -222,6 +222,45 @@ void main() {
     },
   );
 
+  testWidgets('standalone anchored Popover still consumes outside clicks', (
+    tester,
+  ) async {
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
+    var backgroundActions = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              TextButton(
+                onPressed: () => backgroundActions++,
+                child: const Text('Background action'),
+              ),
+              HeroPopover(
+                focusNode: focus,
+                triggerBuilder: (context, open, node) => HeroButton(
+                  focusNode: node,
+                  onPressed: open,
+                  child: const Text('Open anchored panel'),
+                ),
+                builder: (_, _) => const Text('Anchored details'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open anchored panel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Anchored details'), findsOneWidget);
+    await tester.tapAt(tester.getCenter(find.text('Background action')));
+    await tester.pumpAndSettle();
+    expect(backgroundActions, 0);
+    expect(find.text('Anchored details'), findsNothing);
+    expect(focus.hasPrimaryFocus, isTrue);
+  });
+
   testWidgets('route owner can remove only its covered popover', (
     tester,
   ) async {

@@ -22,6 +22,32 @@ const _items = [
 Widget _host(Widget child) => MaterialApp(home: Scaffold(body: child));
 
 void main() {
+  testWidgets('semantics focus targets the tab without selecting it', (
+    tester,
+  ) async {
+    final requests = <String>[];
+    await tester.pumpWidget(
+      _host(HeroTabs(items: _items, value: 'a', onChanged: requests.add)),
+    );
+    final activity = tester.getSemantics(find.bySemanticsLabel('Activity'));
+    expect(
+      activity.getSemanticsData().hasAction(SemanticsAction.focus),
+      isTrue,
+    );
+    activity.owner!.performAction(activity.id, SemanticsAction.focus);
+    await tester.pump();
+    expect(
+      activity.getSemanticsData().hasFlag(SemanticsFlag.isFocused),
+      isTrue,
+    );
+    expect(requests, isEmpty);
+    final disabled = tester.getSemantics(find.bySemanticsLabel('Archive'));
+    expect(
+      disabled.getSemanticsData().hasAction(SemanticsAction.focus),
+      isFalse,
+    );
+  });
+
   testWidgets('tab activation requests a value without changing the panel', (
     tester,
   ) async {

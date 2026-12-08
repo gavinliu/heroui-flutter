@@ -1,8 +1,9 @@
 import 'dart:ui' show PointerDeviceKind, SemanticsFlag;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:heroui/src/toast.dart';
+import 'package:heroui/heroui.dart';
 
 void main() {
   testWidgets('rapid notifications respect the cap and promote FIFO', (
@@ -168,6 +169,158 @@ void main() {
     expect(input.hasPrimaryFocus, isTrue);
   });
 
+  testWidgets('queued notifications keep each caller theme', (tester) async {
+    late HeroToastController lightToast, darkToast;
+    const lightForeground = Color(0xff123456);
+    const darkForeground = Color(0xffabcdef);
+    const lightOverlay = Color(0xffced2d4);
+    const darkOverlay = Color(0xff193856);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) =>
+            HeroToastHost(maxVisible: 1, child: child!),
+        home: Scaffold(
+          body: Column(
+            children: [
+              HeroTheme(
+                mode: ThemeMode.light,
+                light: HeroTokens.light.copyWith(
+                  foreground: lightForeground,
+                  overlay: lightOverlay,
+                ),
+                child: Builder(
+                  builder: (context) {
+                    lightToast = HeroToastHost.of(context);
+                    return const SizedBox();
+                  },
+                ),
+              ),
+              HeroTheme(
+                mode: ThemeMode.dark,
+                dark: HeroTokens.dark.copyWith(
+                  foreground: darkForeground,
+                  overlay: darkOverlay,
+                ),
+                child: Builder(
+                  builder: (context) {
+                    darkToast = HeroToastHost.of(context);
+                    return const SizedBox();
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final first = lightToast.show('Light scope', duration: null);
+    darkToast.show(
+      'Dark scope',
+      duration: null,
+      variant: HeroToastVariant.success,
+    );
+    await tester.pump();
+    expect(
+      tester.widget<Text>(find.text('Light scope')).style?.color,
+      lightForeground,
+    );
+    expect(find.text('Dark scope'), findsNothing);
+    expect(
+      find.byWidgetPredicate((w) => w is Material && w.color == lightOverlay),
+      findsOneWidget,
+    );
+
+    darkToast.dismiss(first); // Both callers share the same queue.
+    await tester.pump();
+    expect(
+      tester.widget<Text>(find.text('Dark scope')).style?.color,
+      darkForeground,
+    );
+    expect(
+      find.byWidgetPredicate((w) => w is Material && w.color == darkOverlay),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<Icon>(find.byIcon(Icons.check_circle_outline)).color,
+      const Color(0xff74df94),
+    );
+  });
+
+  for (final sheet in [false, true]) {
+    testWidgets(
+      'toast keyboard commands preserve focus in the ${sheet ? 'sheet' : 'dialog'}',
+      (tester) async {
+        final input = FocusNode();
+        addTearDown(input.dispose);
+        var undo = 0;
+        var pageActions = 0;
+        final toast = await _host(
+          tester,
+          screen: Builder(
+            builder: (context) => Column(
+              children: [
+                TextButton(
+                  onPressed: () => pageActions++,
+                  child: const Text('Background action'),
+                ),
+                TextButton(
+                  onPressed: () {
+                    final editor = TextField(focusNode: input, autofocus: true);
+                    if (sheet) {
+                      HeroBottomSheet.show<void>(
+                        context,
+                        builder: (_, _) => editor,
+                      );
+                    } else {
+                      HeroDialog.show<void>(
+                        context,
+                        title: const Text('Editing dialog'),
+                        body: editor,
+                        initialFocus: input,
+                      );
+                    }
+                  },
+                  child: const Text('Open editor'),
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.tap(find.text('Open editor'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(TextField));
+        await tester.pumpAndSettle();
+        expect(input.hasPrimaryFocus, isTrue);
+        toast.show('Notice', duration: null);
+        toast.show(
+          'Undo message',
+          duration: null,
+          actionLabel: 'Undo',
+          onAction: () => undo++,
+        );
+        toast.show('Protected', duration: null, showCloseButton: false);
+        await tester.pump();
+        expect(input.hasPrimaryFocus, isTrue);
+
+        await _sendToastCommand(tester, LogicalKeyboardKey.keyN);
+        await tester.pumpAndSettle();
+        expect(undo, 1);
+        expect(find.text('Undo message'), findsNothing);
+        expect(find.text('Notice'), findsOneWidget);
+        expect(input.hasPrimaryFocus, isTrue);
+
+        await _sendToastCommand(tester, LogicalKeyboardKey.keyX);
+        await tester.pumpAndSettle();
+        expect(find.text('Notice'), findsNothing);
+        expect(find.text('Protected'), findsOneWidget);
+        expect(find.byType(TextField), findsOneWidget);
+        expect(input.hasPrimaryFocus, isTrue);
+        expect(pageActions, 0);
+      },
+    );
+  }
+
   testWidgets('bottom stack stays within safe bounds on a narrow screen', (
     tester,
   ) async {
@@ -238,4 +391,15 @@ Future<HeroToastController> _host(
     ),
   );
   return toast;
+}
+
+Future<void> _sendToastCommand(
+  WidgetTester tester,
+  LogicalKeyboardKey key,
+) async {
+  await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+  await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+  await tester.sendKeyEvent(key);
+  await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+  await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
 }

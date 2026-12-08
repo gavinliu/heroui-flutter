@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 
 import 'bottom_sheet.dart';
+import 'route_focus.dart';
 import 'theme.dart';
 
 /// Choose once when opening the popover. Resizing does not change its route.
@@ -69,6 +70,9 @@ class HeroPopover extends StatefulWidget {
   /// Keep this route to remove it without popping a newer route. Pop it with a
   /// typed result only when it is current. [returnFocus] is restored on normal
   /// dismissal if the originating route is current and the node still exists.
+  /// Anchored routes consume outside taps by default. Set [consumeOutsideTaps]
+  /// to false to dismiss without preventing the underlying control's click.
+  /// A pass-through tap leaves focus on an underlying control that takes it.
   static PopupRoute<T> route<T>(
     BuildContext context, {
     required HeroPopoverRouteBuilder builder,
@@ -78,6 +82,7 @@ class HeroPopover extends StatefulWidget {
     HeroPopoverAlignment alignment = HeroPopoverAlignment.start,
     BoxConstraints constraints = const BoxConstraints(maxWidth: 360),
     bool isDismissible = true,
+    bool consumeOutsideTaps = true,
     FocusNode? returnFocus,
     String? semanticLabel,
     List<double> detents = const [0.5, 0.9],
@@ -113,6 +118,8 @@ class HeroPopover extends StatefulWidget {
         : const Duration(milliseconds: 150);
     return _HeroPopoverRoute<T>(
       dismissible: isDismissible,
+      consumeOutsideTaps: consumeOutsideTaps,
+      originFocusScope: consumeOutsideTaps ? null : FocusScope.of(context),
       label: label,
       duration: duration,
       origin: ModalRoute.of(context),
@@ -232,6 +239,8 @@ class _HeroPopoverRoute<T> extends PopupRoute<T> {
   _HeroPopoverRoute({
     required this.builder,
     required bool dismissible,
+    required this.consumeOutsideTaps,
+    required this.originFocusScope,
     required String label,
     required Duration duration,
     required this.origin,
@@ -239,12 +248,17 @@ class _HeroPopoverRoute<T> extends PopupRoute<T> {
   }) : barrierDismissible = dismissible,
        barrierLabel = label,
        transitionDuration = duration,
+       _previousFocus = originFocusScope?.focusedChild,
        super(
          requestFocus: true,
          traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
        );
 
   final WidgetBuilder builder;
+  final bool consumeOutsideTaps;
+  final FocusScopeNode? originFocusScope;
+  final FocusNode? _previousFocus;
+  bool _dismissedByOutsideTap = false;
   final ModalRoute<dynamic>? origin;
   final FocusNode? returnFocus;
 
@@ -260,18 +274,22 @@ class _HeroPopoverRoute<T> extends PopupRoute<T> {
   @override
   bool didPop(T? result) {
     final popped = super.didPop(result);
-    final node = returnFocus;
-    if (popped && node != null) {
-      completed.then((_) {
-        if (origin?.isCurrent == true &&
-            node.context?.mounted == true &&
-            node.canRequestFocus) {
-          node.requestFocus();
-        }
-      });
+    if (popped) {
+      restoreOverlayTriggerFocus(
+        completed,
+        origin,
+        returnFocus,
+        shouldRestore: () =>
+            !_dismissedByOutsideTap ||
+            identical(originFocusScope?.focusedChild, _previousFocus),
+      );
     }
     return popped;
   }
+
+  @override
+  Widget buildModalBarrier() =>
+      consumeOutsideTaps ? super.buildModalBarrier() : const SizedBox.shrink();
 
   @override
   Widget buildPage(
@@ -279,6 +297,22 @@ class _HeroPopoverRoute<T> extends PopupRoute<T> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) => builder(context);
+
+  void dismissOnOutsideTap() {
+    final owner = navigator;
+    if (!barrierDismissible || owner == null) return;
+    _dismissedByOutsideTap = true;
+    // Let the underlying click complete before mutating the Navigator:
+    // navigation during pointer dispatch can cancel the active gesture.
+    Future.microtask(() {
+      if (!owner.mounted || !isActive) return;
+      if (isCurrent) {
+        owner.pop<T>();
+      } else {
+        owner.removeRoute(this);
+      }
+    });
+  }
 
   @override
   Widget buildTransitions(
@@ -352,24 +386,36 @@ class _AnchoredPanelState extends State<_AnchoredPanel> {
         direction: Directionality.of(context),
         constraints: widget.constraints,
       ),
-      child: Semantics(
-        scopesRoute: true,
-        namesRoute: true,
-        label: widget.semanticLabel ?? 'Popover',
-        explicitChildNodes: true,
-        child: Material(
-          color: tokens.overlay,
-          elevation: 8,
-          shadowColor: Colors.black38,
-          borderRadius: BorderRadius.circular(tokens.surfaceRadius),
-          clipBehavior: Clip.antiAlias,
-          child: DefaultTextStyle.merge(
-            style: TextStyle(color: tokens.foreground),
-            child: Builder(builder: (context) => widget.builder(context, null)),
+      child: TapRegion(
+        onTapUpOutside: _dismissOutside,
+        child: Semantics(
+          scopesRoute: true,
+          namesRoute: true,
+          label: widget.semanticLabel ?? 'Popover',
+          explicitChildNodes: true,
+          child: Material(
+            color: tokens.overlay,
+            elevation: 8,
+            shadowColor: Colors.black38,
+            borderRadius: BorderRadius.circular(tokens.surfaceRadius),
+            clipBehavior: Clip.antiAlias,
+            child: DefaultTextStyle.merge(
+              style: TextStyle(color: tokens.foreground),
+              child: Builder(
+                builder: (context) => widget.builder(context, null),
+              ),
+            ),
           ),
         ),
       ),
     );
+  }
+
+  void _dismissOutside(PointerUpEvent event) {
+    final route = ModalRoute.of(context);
+    if (route is _HeroPopoverRoute && !route.consumeOutsideTaps) {
+      route.dismissOnOutsideTap();
+    }
   }
 }
 

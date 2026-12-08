@@ -19,12 +19,19 @@ class _OverlayFeedbackDemoState extends State<OverlayFeedbackDemo> {
   }
 
   void _verified(BuildContext context) {
-    HeroToastHost.of(context).show(
+    final notifications = HeroToastHost.of(context);
+    notifications.show(
       'Verification code accepted',
       description: 'The editor remains active while this notice is shown.',
       variant: HeroToastVariant.success,
       duration: null,
       dismissLabel: 'Dismiss verification notification',
+      actionLabel: 'Acknowledge',
+      onAction: () => notifications.show(
+        'Verification acknowledged',
+        duration: null,
+        dismissLabel: 'Dismiss acknowledgement',
+      ),
     );
   }
 
@@ -83,6 +90,10 @@ class _OverlayFeedbackDemoState extends State<OverlayFeedbackDemo> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const HeroLabel(label: 'Code entry in overlays'),
+        const HeroDescription(
+          'Keyboard: Alt+Shift+N runs the first visible notification action; '
+          'Alt+Shift+X dismisses the first closable notification.',
+        ),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,

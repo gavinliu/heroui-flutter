@@ -32,7 +32,7 @@ class HeroListGroup extends StatelessWidget {
 
 /// A single full-width action or non-interactive row.
 ///
-/// Leading and trailing widgets are part of the row, not separate actions.
+/// Leading and trailing widgets may provide independent actions.
 /// Titles and descriptions can wrap rather than forcing a fixed row height.
 class HeroListGroupItem extends StatelessWidget {
   const HeroListGroupItem({
@@ -62,6 +62,31 @@ class HeroListGroupItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = HeroTheme.of(context);
     const padding = EdgeInsets.all(16);
+    final mainContent = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DefaultTextStyle.merge(
+          style: TextStyle(
+            color: tokens.foreground,
+            fontSize: 16,
+            fontWeight: FontWeight.w500,
+            height: 1.5,
+          ),
+          child: title,
+        ),
+        if (description case final description?)
+          DefaultTextStyle.merge(
+            style: TextStyle(
+              color: tokens.muted,
+              fontSize: 14,
+              fontWeight: FontWeight.w400,
+              height: 1.4,
+            ),
+            child: description,
+          ),
+      ],
+    );
     final content = Opacity(
       opacity: isDisabled ? .55 : 1,
       child: IconTheme.merge(
@@ -73,31 +98,13 @@ class HeroListGroupItem extends StatelessWidget {
               const SizedBox(width: 12),
             ],
             Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  DefaultTextStyle.merge(
-                    style: TextStyle(
-                      color: tokens.foreground,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
-                      height: 1.5,
+              child: semanticLabel == null
+                  ? mainContent
+                  : Semantics(
+                      label: semanticLabel,
+                      excludeSemantics: true,
+                      child: mainContent,
                     ),
-                    child: title,
-                  ),
-                  if (description case final description?)
-                    DefaultTextStyle.merge(
-                      style: TextStyle(
-                        color: tokens.muted,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w400,
-                        height: 1.4,
-                      ),
-                      child: description,
-                    ),
-                ],
-              ),
             ),
             if (trailing case final trailing?) ...[
               const SizedBox(width: 12),
@@ -109,22 +116,12 @@ class HeroListGroupItem extends StatelessWidget {
     );
 
     if (onPressed == null && !isDisabled) {
-      return Padding(
-        padding: padding,
-        child: semanticLabel == null
-            ? content
-            : Semantics(
-                label: semanticLabel,
-                excludeSemantics: true,
-                child: content,
-              ),
-      );
+      return Padding(padding: padding, child: content);
     }
 
     return HeroPressableFeedback(
       onPressed: isDisabled ? null : onPressed,
       focusNode: focusNode,
-      semanticLabel: semanticLabel,
       feedback: HeroFeedback.none,
       style: ButtonStyle(
         padding: const WidgetStatePropertyAll(padding),

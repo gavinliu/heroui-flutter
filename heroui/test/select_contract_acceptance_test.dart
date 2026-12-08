@@ -183,6 +183,83 @@ void main() {
     }),
   );
 
+  testWidgets('one outside click switches between anchored Selects', (
+    tester,
+  ) async {
+    final right = FocusNode();
+    final outside = FocusNode();
+    addTearDown(right.dispose);
+    addTearDown(outside.dispose);
+    var clicks = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 240,
+                child: HeroSelect<_Shape>(
+                  label: 'First',
+                  options: _options,
+                  value: _Shape.circle,
+                  presentation: HeroSelectPresentation.popover,
+                  onChanged: (_) {},
+                ),
+              ),
+              SizedBox(
+                width: 240,
+                child: HeroSelect<int>(
+                  label: 'Second',
+                  options: const [
+                    HeroSelectOption(1, 'One'),
+                    HeroSelectOption(2, 'Two'),
+                  ],
+                  value: 1,
+                  focusNode: right,
+                  presentation: HeroSelectPresentation.popover,
+                  onChanged: (_) {},
+                ),
+              ),
+              TextButton(
+                focusNode: outside,
+                onPressed: () {
+                  clicks++;
+                  outside.requestFocus();
+                },
+                child: const Text('Outside action'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Circle'), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(find.text('Square'), findsOneWidget);
+
+    await tester.tap(find.text('One'), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(find.text('Square'), findsNothing);
+    expect(find.text('Two'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Two'), findsNothing);
+    expect(right.hasPrimaryFocus, isTrue);
+
+    await tester.tap(find.text('One'), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.text('Outside action'),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(clicks, 1);
+    expect(outside.hasPrimaryFocus, isTrue);
+    expect(find.text('Two'), findsNothing);
+  });
+
   testWidgets('popover arrow navigation skips a disabled option', (
     tester,
   ) async {

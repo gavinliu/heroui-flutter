@@ -1,5 +1,7 @@
 import 'dart:ui' show SemanticsAction;
 
+import 'package:flutter/cupertino.dart'
+    show CupertinoApp, CupertinoPageScaffold;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +12,31 @@ Widget host(Widget child) => MaterialApp(
 );
 
 void main() {
+  testWidgets('OTP edits and completes in a Cupertino-only host', (
+    tester,
+  ) async {
+    final completed = <String>[];
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: CupertinoPageScaffold(
+          child: Center(
+            child: HeroInputOtp(length: 4, onComplete: completed.add),
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    await tester.enterText(find.byType(EditableText), '12x34');
+    await tester.pumpAndSettle();
+
+    expect(completed, ['1234']);
+    for (final digit in '1234'.split('')) {
+      expect(find.text(digit), findsOneWidget);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a touch positions the caret next to the tapped visible digit', (
     tester,
   ) async {

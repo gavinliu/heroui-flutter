@@ -136,14 +136,9 @@ class HeroInput extends StatelessWidget {
         ),
       ),
     );
-    return HeroControlScope(
-      child: leading == null && trailing == null
-          ? input
-          : Directionality(
-              textDirection: Directionality.of(context),
-              child: input,
-            ),
-    );
+    // HeroControlScope preserves ambient Directionality for the slots. Keep
+    // the editor at the same tree position when a slot is added or removed.
+    return HeroControlScope(child: input);
   }
 }
 

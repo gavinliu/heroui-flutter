@@ -46,7 +46,7 @@ MaterialApp(
 );
 ```
 
-Call `HeroToastHost.of(context).show('Saved')` from a screen or an overlay. The host displays a bounded set of notifications, retains a bounded FIFO waiting queue, and does not autofocus a toast.
+Call `HeroToastHost.of(context).show('Saved')` from a screen or an overlay. The host displays a bounded set of notifications, retains a bounded FIFO waiting queue, and does not autofocus a toast. Look up the controller from the caller's `BuildContext` when showing a notification to use that subtree's theme. While a modal has focus, use Alt+Shift+N to run the first visible notification action and Alt+Shift+X to dismiss the first visible closable notification. These commands leave focus in the active route.
 
 ## Run the gallery
 

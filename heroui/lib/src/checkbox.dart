@@ -135,12 +135,21 @@ class HeroBooleanControl extends StatefulWidget {
 }
 
 class _HeroBooleanControlState extends State<HeroBooleanControl> {
+  final _localFocus = FocusNode();
+  FocusNode get _focus => widget.focusNode ?? _localFocus;
+
   bool _focused = false;
   bool _showFocus = false;
   bool _hovered = false;
   bool _pressed = false;
 
   void _activate() => widget.onChanged?.call(!widget.value);
+
+  @override
+  void dispose() {
+    _localFocus.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -161,10 +170,11 @@ class _HeroBooleanControlState extends State<HeroBooleanControl> {
           ? SemanticsValidationResult.invalid
           : SemanticsValidationResult.none,
       onTap: enabled ? _activate : null,
+      onFocus: enabled ? _focus.requestFocus : null,
       child: ExcludeSemantics(
         child: FocusableActionDetector(
           enabled: enabled,
-          focusNode: widget.focusNode,
+          focusNode: _focus,
           mouseCursor: enabled
               ? SystemMouseCursors.click
               : SystemMouseCursors.basic,
