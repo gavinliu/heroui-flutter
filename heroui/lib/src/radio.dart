@@ -292,24 +292,46 @@ class _RadioIndicatorScope extends InheritedWidget {
       oldWidget.variant != variant;
 }
 
-/// A decorative, state-aware indicator placed inside a [HeroRadio].
+/// A decorative indicator with no tap target or focus stop.
 class HeroRadioIndicator extends StatelessWidget {
-  const HeroRadioIndicator({super.key});
+  /// Inherits its appearance state from an enclosing [HeroRadio].
+  const HeroRadioIndicator({super.key})
+    : selected = null,
+      enabled = true,
+      invalid = false,
+      variant = HeroRadioVariant.primary;
+
+  /// Uses explicit state when a different widget owns row interaction.
+  const HeroRadioIndicator.standalone({
+    super.key,
+    required bool this.selected,
+    this.enabled = true,
+    this.invalid = false,
+    this.variant = HeroRadioVariant.primary,
+  });
+
+  final bool? selected;
+  final bool enabled, invalid;
+  final HeroRadioVariant variant;
 
   @override
   Widget build(BuildContext context) {
-    final state = context
-        .dependOnInheritedWidgetOfExactType<_RadioIndicatorScope>();
-    assert(state != null, 'HeroRadioIndicator requires a HeroRadio ancestor.');
+    final state = this.selected == null
+        ? context.dependOnInheritedWidgetOfExactType<_RadioIndicatorScope>()
+        : null;
+    assert(
+      this.selected != null || state != null,
+      'HeroRadioIndicator requires a HeroRadio ancestor or explicit state.',
+    );
     final tokens = HeroTheme.of(context);
-    final selected = state?.selected ?? false;
-    final invalid = state?.invalid == true;
+    final selected = state?.selected ?? this.selected ?? false;
+    final invalid = state?.invalid ?? this.invalid;
     final color = invalid ? tokens.danger : tokens.accent;
-    final fill = state?.variant == HeroRadioVariant.secondary
+    final fill = (state?.variant ?? variant) == HeroRadioVariant.secondary
         ? tokens.neutral
         : tokens.field;
     return Opacity(
-      opacity: state?.enabled == false ? .5 : 1,
+      opacity: (state?.enabled ?? enabled) ? 1 : .5,
       child: SizedBox.square(
         dimension: 24,
         child: DecoratedBox(

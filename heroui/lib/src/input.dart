@@ -14,6 +14,7 @@ class HeroInput extends StatelessWidget {
     this.focusNode,
     this.statesController,
     this.onChanged,
+    this.onSubmitted,
     this.onSaved,
     this.validator,
     this.errorText,
@@ -25,14 +26,19 @@ class HeroInput extends StatelessWidget {
     this.readOnly = false,
     this.obscureText = false,
     this.keyboardType,
+    this.minLines,
+    this.maxLines = 1,
+    this.textAlignVertical,
     this.textInputAction,
     this.variant = HeroFieldVariant.primary,
+    this.leading,
+    this.trailing,
   }) : assert(controller == null || initialValue == null);
 
   final TextEditingController? controller;
   final FocusNode? focusNode;
   final WidgetStatesController? statesController;
-  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onChanged, onSubmitted;
   final FormFieldSetter<String>? onSaved;
   final FormFieldValidator<String>? validator;
   final String? initialValue,
@@ -46,8 +52,16 @@ class HeroInput extends StatelessWidget {
   /// Supply a [validator] to enforce the field requirement on submission.
   final bool requiredField;
   final TextInputType? keyboardType;
+  final int? minLines, maxLines;
+  final TextAlignVertical? textAlignVertical;
   final TextInputAction? textInputAction;
   final HeroFieldVariant variant;
+
+  /// Optional content within the editor's leading and trailing bounds.
+  ///
+  /// Use HeroInputGroup to compose decorative or actionable content that
+  /// follows the editor's enabled state.
+  final Widget? leading, trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -58,6 +72,12 @@ class HeroInput extends StatelessWidget {
           borderSide: BorderSide(color: color, width: width),
         );
     final resting = outline(t.border);
+    final readOnlyIcon = readOnly && enabled
+        ? Tooltip(
+            message: 'Read only',
+            child: Icon(Icons.lock_outline, size: 16, color: t.muted),
+          )
+        : null;
     final input = _HeroFormEditor(
       semanticLabel: semanticLabel,
       description: description,
@@ -67,6 +87,7 @@ class HeroInput extends StatelessWidget {
       focusNode: focusNode,
       statesController: statesController,
       onChanged: onChanged,
+      onFieldSubmitted: onSubmitted,
       onSaved: onSaved,
       validator: validator,
       forceErrorText: errorText,
@@ -75,6 +96,9 @@ class HeroInput extends StatelessWidget {
       readOnly: readOnly,
       obscureText: obscureText,
       keyboardType: keyboardType,
+      minLines: minLines,
+      maxLines: maxLines,
+      textAlignVertical: textAlignVertical,
       textInputAction: textInputAction,
       style: TextStyle(
         color: enabled ? t.foreground : t.muted,
@@ -83,12 +107,13 @@ class HeroInput extends StatelessWidget {
       ),
       decoration: InputDecoration(
         hintText: placeholder,
-        suffixIcon: readOnly && enabled
-            ? Tooltip(
-                message: 'Read only',
-                child: Icon(Icons.lock_outline, size: 16, color: t.muted),
+        prefixIcon: leading,
+        suffixIcon: readOnlyIcon != null && trailing != null
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [readOnlyIcon, trailing!],
               )
-            : null,
+            : trailing ?? readOnlyIcon,
         hintStyle: TextStyle(color: t.muted),
         // The editor announces this as its hint; avoid a second reading stop.
         helper: description == null
@@ -111,7 +136,14 @@ class HeroInput extends StatelessWidget {
         ),
       ),
     );
-    return HeroControlScope(child: input);
+    return HeroControlScope(
+      child: leading == null && trailing == null
+          ? input
+          : Directionality(
+              textDirection: Directionality.of(context),
+              child: input,
+            ),
+    );
   }
 }
 
@@ -125,6 +157,7 @@ class _HeroFormEditor extends TextFormField {
     super.focusNode,
     super.statesController,
     super.onChanged,
+    super.onFieldSubmitted,
     super.onSaved,
     super.validator,
     super.forceErrorText,
@@ -133,6 +166,9 @@ class _HeroFormEditor extends TextFormField {
     super.readOnly,
     super.obscureText,
     super.keyboardType,
+    super.minLines,
+    super.maxLines,
+    super.textAlignVertical,
     super.textInputAction,
     super.style,
     super.decoration,

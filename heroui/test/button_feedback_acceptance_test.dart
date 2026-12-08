@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heroui/heroui.dart';
@@ -25,10 +27,12 @@ void main() {
 
     final close = find.bySemanticsLabel(label);
     expect(close, findsOneWidget);
-    expect(
-      tester.getSemantics(close),
-      isSemantics(label: label, isButton: true, hasTapAction: true),
-    );
+    final data = tester.getSemantics(close).getSemanticsData();
+    expect(data.label, label);
+    // Flutter 3.32 uses SemanticsFlag rather than flagsCollection.
+    // ignore: deprecated_member_use
+    expect(data.hasFlag(ui.SemanticsFlag.isButton), isTrue);
+    expect(data.hasAction(ui.SemanticsAction.tap), isTrue);
     expect(find.bySemanticsLabel('Close'), findsNothing);
     await tester.tap(close);
     expect(closes, 1);

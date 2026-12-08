@@ -10,12 +10,7 @@ import 'software_keyboard.dart';
 Future<void> _openDemo(WidgetTester tester, String route) async {
   await tester.pumpWidget(const GalleryApp());
   await tester.pumpAndSettle();
-  final entry = find.byKey(ValueKey('catalog-$route'));
-  for (var step = 0; entry.evaluate().isEmpty && step < 18; step++) {
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, -140));
-    await tester.pumpAndSettle();
-  }
-  await _tap(tester, entry);
+  await _tap(tester, await revealCatalogEntry(tester, route));
 }
 
 Future<void> _tap(WidgetTester tester, Finder finder) async {

@@ -207,6 +207,41 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
       await group.waitFor({ state: 'hidden' });
       await dialog.and(accessible('Motion, Color')).waitFor();
       console.log('PASS ' + viewport.width + ' adaptive multi-select, deselect, and explicit dialog');
+      const chooseCatalogEntry = async (name) => {
+        await page.goto(base);
+        await accessible('Button').first().waitFor();
+        const item = accessible(name).first();
+        await page.mouse.move(120, viewport.height - 130);
+        for (let step = 0; step < 8 && !(await item.isVisible()); step++) {
+          await page.mouse.wheel(0, 230);
+          await afterFeedbackFrame();
+        }
+        await use(item);
+      };
+      await chooseCatalogEntry('BottomSheet');
+      await openAppearance('Light');
+      await use(accessible('Open bottom sheet'));
+      await visible('Edit playlist').waitFor();
+      await accessible('Save playlist').waitFor();
+      await afterFeedbackFrame();
+      await capture('bottom-sheet-light');
+      await use(accessible('Save playlist'));
+      await visible('Playlist saved').waitFor();
+
+      await chooseCatalogEntry('Dialog');
+      await openAppearance('Dark');
+      const openDialog = accessible('Open dialog');
+      await use(openDialog);
+      await visible('Publish draft?').waitFor();
+      await afterFeedbackFrame();
+      await capture('standalone-dialog-dark');
+      if (touch) await use(accessible('Close publish dialog'));
+      else await page.keyboard.press('Escape');
+      await visible('Publish draft?').waitFor({ state: 'hidden' });
+      await use(openDialog);
+      await use(accessible('Publish'));
+      await visible('Draft published').waitFor();
+      console.log('PASS ' + viewport.width + ' BottomSheet typed result and Dialog cancel/publish');
       if (screenshots) {
         for (const [demo, content] of [
           ['Card', 'Manage your name, email, and role.'],

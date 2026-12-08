@@ -265,12 +265,14 @@ void main() {
       tester.getBottomLeft(label).dy,
       lessThan(tester.getTopLeft(input).dy),
     );
-    expect(
-      tester.getSemantics(find.bySemanticsLabel('Workspace')),
-      // Keep the matcher available on Flutter 3.32.
-      // ignore: deprecated_member_use
-      containsSemantics(label: 'Workspace', isTextField: true),
-    );
+    final data = tester
+        .getSemantics(find.bySemanticsLabel('Workspace'))
+        .getSemanticsData();
+    expect(data.label, 'Workspace');
+    // Flutter 3.32 does not expose flagsCollection; check only the
+    // field flag, not the framework-dependent complete flag bitset.
+    // ignore: deprecated_member_use
+    expect(data.hasFlag(ui.SemanticsFlag.isTextField), isTrue);
     await tester.tap(label);
     await tester.pump();
     expect(tester.testTextInput.isVisible, isTrue);

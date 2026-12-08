@@ -118,7 +118,7 @@ void main() {
       expect(success.hitTestable(), findsOneWidget);
 
       if (usesSidebar) {
-        await _tap(tester, find.byKey(const ValueKey('catalog-select')));
+        await _tap(tester, await revealCatalogEntry(tester, 'select'));
         expect(find.text('Adaptive role'), findsOneWidget);
         expect(entry, findsOneWidget);
       } else {

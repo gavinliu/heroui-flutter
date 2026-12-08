@@ -5,6 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:heroui/heroui.dart';
 
+import 'catalog/popover_demo.dart';
+import 'catalog/accordion_demo.dart';
+import 'catalog/control_field_demo.dart';
+import 'catalog/input_group_demo.dart';
+import 'catalog/input_otp_demo.dart';
+import 'catalog/text_area_demo.dart';
 import 'catalog/boolean_demo.dart';
 import 'catalog/bottom_sheet_demo.dart';
 import 'catalog/dialog_demo.dart';
@@ -40,7 +46,14 @@ enum Demo {
   checkbox('Checkbox', Icons.check_box_outlined, 'Form controls'),
   toggleSwitch('Switch', Icons.toggle_on_outlined, 'Form controls'),
   radio('RadioGroup', Icons.radio_button_checked, 'Form controls'),
-  slider('Slider', Icons.tune, 'Form controls');
+  slider('Slider', Icons.tune, 'Form controls'),
+  inputGroup('InputGroup', Icons.input, 'Text editing'),
+  searchField('SearchField', Icons.search, 'Text editing'),
+  textArea('TextArea', Icons.subject, 'Text editing'),
+  inputOtp('InputOTP', Icons.pin_outlined, 'Text editing'),
+  controlField('ControlField', Icons.checklist, 'Form controls'),
+  accordion('Accordion', Icons.unfold_more, 'Navigation'),
+  popover('Popover', Icons.web_asset_outlined, 'Overlays');
 
   const Demo(this.title, this.icon, this.group);
   final String title, group;
@@ -238,6 +251,7 @@ class _Catalog extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = HeroTheme.of(context);
     return ListView(
+      key: const ValueKey('gallery-catalog'),
       padding: const EdgeInsets.all(16),
       children: [
         for (final group in [
@@ -247,6 +261,8 @@ class _Catalog extends StatelessWidget {
           'Building blocks',
           'Overlays',
           'Form controls',
+          'Navigation',
+          'Text editing',
         ]) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 14, 0, 7),
@@ -366,6 +382,18 @@ class _Detail extends StatelessWidget {
                 Demo.radio => 'Pick one choice from a typed group.',
                 Demo.slider =>
                   'Adjust a value or range using touch or keyboard.',
+                Demo.inputGroup =>
+                  'Compose a field with leading content and a trailing action.',
+                Demo.searchField => 'Edit, submit or clear a search query.',
+                Demo.textArea => 'Edit and validate multiline text.',
+                Demo.inputOtp =>
+                  'Enter or paste a code into a segmented field.',
+                Demo.controlField =>
+                  'Compose a choice indicator, label and supporting text.',
+                Demo.accordion =>
+                  'Expand one or several sections via touch or keyboard.',
+                Demo.popover =>
+                  'Show supplementary content near a trigger or in a sheet.',
               }, style: TextStyle(color: t.muted, height: 1.5, fontSize: 15)),
               const SizedBox(height: 26),
               switch (demo) {
@@ -383,6 +411,13 @@ class _Detail extends StatelessWidget {
                 Demo.toggleSwitch => const SwitchDemo(),
                 Demo.radio => const HeroRadioDemo(),
                 Demo.slider => const SliderDemo(),
+                Demo.inputGroup => const InputGroupDemo(),
+                Demo.searchField => const SearchFieldDemo(),
+                Demo.textArea => const TextAreaDemo(),
+                Demo.inputOtp => const InputOtpDemo(),
+                Demo.controlField => const HeroControlFieldDemo(),
+                Demo.accordion => const AccordionDemo(),
+                Demo.popover => const PopoverDemo(),
                 _ => _BuildingBlock(demo: demo),
               },
             ],
