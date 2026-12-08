@@ -10,6 +10,44 @@ Widget host(Widget child) => MaterialApp(
 );
 
 void main() {
+  testWidgets('a touch positions the caret next to the tapped visible digit', (
+    tester,
+  ) async {
+    final controller = TextEditingController(text: '1234');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      host(HeroInputOtp(length: 6, separatorAfter: 2, controller: controller)),
+    );
+
+    final thirdDigit = tester.getCenter(find.text('3'));
+    await tester.tapAt(thirdDigit - const Offset(8, 0));
+    await tester.pumpAndSettle();
+    expect(controller.selection, const TextSelection.collapsed(offset: 2));
+
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tapAt(thirdDigit + const Offset(8, 0));
+    await tester.pumpAndSettle();
+    expect(controller.selection, const TextSelection.collapsed(offset: 3));
+
+    final lastEmptySlot = tester.getCenter(find.text('•').last);
+    await tester.tapAt(lastEmptySlot);
+    await tester.pumpAndSettle();
+    expect(controller.selection, const TextSelection.collapsed(offset: 4));
+  });
+
+  testWidgets('a long press still selects the code for native editing', (
+    tester,
+  ) async {
+    final controller = TextEditingController(text: '1234');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(HeroInputOtp(controller: controller)));
+
+    await tester.longPressAt(tester.getCenter(find.text('1')));
+    await tester.pumpAndSettle();
+    expect(controller.selection.start, 0);
+    expect(controller.selection.end, 4);
+  });
+
   testWidgets('typed digits are displayed in separate slots and complete', (
     tester,
   ) async {

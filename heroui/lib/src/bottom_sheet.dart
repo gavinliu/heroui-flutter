@@ -81,6 +81,7 @@ abstract final class HeroBottomSheet {
     }
     final sizes = List<double>.unmodifiable(detents);
     final brightness = HeroTheme.brightnessOf(context);
+    final direction = Directionality.of(context);
     final tokens = HeroTheme.of(context);
     final themes = InheritedTheme.capture(
       from: context,
@@ -94,16 +95,19 @@ abstract final class HeroBottomSheet {
               : ThemeMode.light,
           light: tokens,
           dark: tokens,
-          child: HeroControlScope(
-            child: _Sheet(
-              builder: builder,
-              header: header,
-              footer: footer,
-              detents: sizes,
-              initialDetent: initialDetent ?? sizes.first,
-              showDragHandle: showDragHandle,
-              semanticLabel: semanticLabel,
-              onDismiss: isDismissible ? close : null,
+          child: Directionality(
+            textDirection: direction,
+            child: HeroControlScope(
+              child: _Sheet(
+                builder: builder,
+                header: header,
+                footer: footer,
+                detents: sizes,
+                initialDetent: initialDetent ?? sizes.first,
+                showDragHandle: showDragHandle,
+                semanticLabel: semanticLabel,
+                onDismiss: isDismissible ? close : null,
+              ),
             ),
           ),
         ),

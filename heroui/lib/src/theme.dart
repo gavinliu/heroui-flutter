@@ -185,6 +185,8 @@ class HeroControlScope extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = HeroTheme.of(context);
     final brightness = HeroTheme.brightnessOf(context);
+    final direction = Directionality.maybeOf(context);
+    final material = Material(type: MaterialType.transparency, child: child);
     return Theme(
       data: ThemeData(
         brightness: brightness,
@@ -207,7 +209,11 @@ class HeroControlScope extends StatelessWidget {
       child: Localizations.override(
         context: context,
         delegates: const [DefaultMaterialLocalizations.delegate],
-        child: Material(type: MaterialType.transparency, child: child),
+        // The fallback Material localizations must not reset a scoped RTL
+        // subtree to the ambient locale's default text direction.
+        child: direction == null
+            ? material
+            : Directionality(textDirection: direction, child: material),
       ),
     );
   }

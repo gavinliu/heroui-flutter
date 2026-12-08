@@ -280,10 +280,11 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
       await visible('Display density: Compact').waitFor();
       await openAppearance('Dark');
       await use(accessible('Open menu as sheet'));
-      await menuItem('Copy link').waitFor();
+      const copyLink = page.getByRole('menuitem', { name: /Copy link/ });
+      await copyLink.waitFor();
       await afterFeedbackFrame();
       await capture('menu-sheet-dark');
-      await use(menuItem('Copy link'));
+      await use(copyLink);
       await visible('Last action: Copy link').waitFor();
       console.log('PASS ' + viewport.width + ' Menu grouped, nested and sheet actions');
 
@@ -325,20 +326,41 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
         await page.waitForFunction(() => {
           let element = document.activeElement;
           while (element?.shadowRoot?.activeElement) element = element.shadowRoot.activeElement;
-          return element?.matches('input, textarea, [contenteditable=true]');
+          return element?.matches('input, textarea, [contenteditable=true]') &&
+            element.getAttribute('autocorrect') === 'off';
         });
-        await page.keyboard.insertText('12-3456');
-        const feedback = visible('Verification code accepted');
+        await afterFeedbackFrame();
+        await capture('code-editor-' + kind + '-' + appearanceMode.toLowerCase());
+        await page.keyboard.insertText('123456');
+        const feedback = page.getByLabel(/^Verification code accepted/)
+          .or(page.getByText(/^Verification code accepted/)).first();
+        const dismissVerification = accessible('Dismiss verification notification');
+        await dismissVerification.waitFor();
         await feedback.waitFor();
         await afterFeedbackFrame();
         await capture('code-toast-' + kind + '-' + appearanceMode.toLowerCase());
-        await use(accessible('Dismiss verification notification'));
+        await use(dismissVerification);
         await feedback.waitFor({ state: 'hidden' });
         await editor.waitFor();
         await use(accessible('Close verification ' + kind));
         await launch.waitFor();
       }
       console.log('PASS ' + viewport.width + ' Tabs and code completion feedback over Sheet/Dialog');
+      await chooseCatalogEntry('LinkButton');
+      await openAppearance('Light');
+      const guide = accessible('Open the guide');
+      await afterFeedbackFrame();
+      await capture('link-button-light');
+      await openAppearance('Dark');
+      await afterFeedbackFrame();
+      await capture('link-button-dark');
+      if (touch) await use(guide);
+      else {
+        await tabTo(guide, 'Open the guide');
+        await page.keyboard.press('Enter');
+      }
+      await visible('Getting started').waitFor();
+      await visible('The app opened this page from the LinkButton.').waitFor();
       if (screenshots) {
         for (const [demo, content] of [
           ['Card', 'Manage your name, email, and role.'],

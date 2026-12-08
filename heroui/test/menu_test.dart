@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/semantics.dart';
@@ -17,6 +19,7 @@ Widget _app(
   List<_Command> actions, {
   HeroPopoverPresentation presentation = HeroPopoverPresentation.anchored,
   List<HeroMenuEntry<_Command>>? entries,
+  ValueChanged<_Command>? onAction,
 }) => MaterialApp(
   home: Scaffold(
     body: Align(
@@ -60,7 +63,7 @@ Widget _app(
                 ],
               ),
             ],
-        onAction: actions.add,
+        onAction: onAction ?? actions.add,
       ),
     ),
   ),
@@ -72,6 +75,27 @@ Future<void> _press(WidgetTester tester, LogicalKeyboardKey key) async {
 }
 
 void main() {
+  testWidgets('menu can reopen after its action callback throws', (
+    tester,
+  ) async {
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
+    final failure = StateError('action failure');
+    final errors = <Object>[];
+    await tester.pumpWidget(_app(focus, [], onAction: (_) => throw failure));
+    await runZonedGuarded(() async {
+      await tester.tap(find.text('Open actions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Copy link'));
+      await tester.pumpAndSettle();
+    }, (error, _) => errors.add(error));
+    expect(errors, [same(failure)]);
+    expect(find.text('Copy link'), findsNothing);
+    await tester.tap(find.text('Open actions'));
+    await tester.pumpAndSettle();
+    expect(find.text('Copy link'), findsOneWidget);
+  });
+
   testWidgets(
     'keyboard skips disabled command and dispatches a typed nested choice',
     (tester) async {

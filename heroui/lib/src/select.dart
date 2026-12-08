@@ -347,21 +347,26 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
       }
       optionFocus.clear();
     });
-    final result = await resultFuture;
-    if (!mounted || !identical(_modalRoute, route)) return;
-    setState(() => _open = false);
-    if (result != null) _choose(result);
-    await finished;
-    if (!mounted || !identical(_modalRoute, route)) return;
-    _modalRoute = null;
-    final focus = _focus;
-    if (_enabled &&
-        focus.context?.mounted == true &&
-        focus.canRequestFocus &&
-        triggerRoute?.isCurrent != false &&
-        navigator.mounted &&
-        origin?.isCurrent != false) {
-      focus.requestFocus();
+    try {
+      final result = await resultFuture;
+      if (mounted && identical(_modalRoute, route)) {
+        setState(() => _open = false);
+        if (result != null) _choose(result);
+      }
+    } finally {
+      await finished;
+      if (mounted && identical(_modalRoute, route)) {
+        _modalRoute = null;
+        final focus = _focus;
+        if (_enabled &&
+            focus.context?.mounted == true &&
+            focus.canRequestFocus &&
+            triggerRoute?.isCurrent != false &&
+            navigator.mounted &&
+            origin?.isCurrent != false) {
+          focus.requestFocus();
+        }
+      }
     }
   }
 

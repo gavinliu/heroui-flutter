@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:heroui/heroui.dart';
 
+import 'catalog/scroll_shadow_demo.dart';
+import 'catalog/typography_demo.dart';
 import 'catalog/identity_demo.dart';
 import 'catalog/toast_demo.dart';
 import 'catalog/link_button_demo.dart';
@@ -74,7 +76,9 @@ enum Demo {
   linkButton('LinkButton', Icons.link, 'General'),
   toast('Toast', Icons.notifications_outlined, 'Feedback'),
   avatar('Avatar', Icons.account_circle_outlined, 'General'),
-  chip('Chip', Icons.local_offer_outlined, 'General');
+  chip('Chip', Icons.local_offer_outlined, 'General'),
+  typography('Typography', Icons.text_fields, 'General'),
+  scrollShadow('ScrollShadow', Icons.vertical_align_center, 'General');
 
   const Demo(this.title, this.icon, this.group);
   final String title, group;
@@ -432,6 +436,10 @@ class _Detail extends StatelessWidget {
                   'Show bounded notifications across screens and overlays.',
                 Demo.avatar => 'Show an identified image or fallback initials.',
                 Demo.chip => 'Show a compact badge in Native display variants.',
+                Demo.typography =>
+                  'Build a readable text hierarchy with heading semantics.',
+                Demo.scrollShadow =>
+                  'Reveal more content through directional scroll-edge fading.',
               }, style: TextStyle(color: t.muted, height: 1.5, fontSize: 15)),
               const SizedBox(height: 26),
               switch (demo) {
@@ -474,6 +482,8 @@ class _Detail extends StatelessWidget {
                 ),
                 Demo.avatar => const CatalogAvatarDemo(),
                 Demo.chip => const CatalogChipDemo(),
+                Demo.typography => const HeroTypographyDemo(),
+                Demo.scrollShadow => const ScrollShadowDemo(),
                 _ => _BuildingBlock(demo: demo),
               },
             ],

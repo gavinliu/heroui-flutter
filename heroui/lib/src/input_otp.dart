@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart' show kPrimaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -59,6 +60,7 @@ class HeroInputOtp extends StatefulWidget {
 class _HeroInputOtpState extends State<HeroInputOtp> {
   TextEditingController? _internalController;
   FocusNode? _internalFocusNode;
+  double? _tapX;
 
   TextEditingController get _controller =>
       widget.controller ?? (_internalController ??= TextEditingController());
@@ -104,6 +106,29 @@ class _HeroInputOtpState extends State<HeroInputOtp> {
             separatorExtra;
         final width = math.min(preferredWidth, constraints.maxWidth);
         final scale = width / preferredWidth;
+        void positionTapCaret() {
+          final x = _tapX;
+          _tapX = null;
+          if (x == null || HardwareKeyboard.instance.isShiftPressed) return;
+
+          // Each glyph's displayed center separates the insertion positions
+          // before and after it. Account for the separator and constrained width.
+          final controller = _controller;
+          final entered = math.min(controller.text.length, widget.length);
+          var offset = 0;
+          while (offset < entered) {
+            final extra = offset >= (widget.separatorAfter ?? widget.length)
+                ? separatorExtra
+                : 0.0;
+            final center =
+                (offset * (slotWidth + slotGap) + slotWidth / 2 + extra) *
+                scale;
+            if (x < center) break;
+            offset++;
+          }
+          controller.selection = TextSelection.collapsed(offset: offset);
+        }
+
         final height = math.max(
           48.0,
           16 + MediaQuery.textScalerOf(context).scale(18) * 1.2,
@@ -181,38 +206,51 @@ class _HeroInputOtpState extends State<HeroInputOtp> {
                         selectionColor: Colors.transparent,
                         selectionHandleColor: tokens.accent,
                       ),
-                      child: TextField(
-                        controller: _controller,
-                        focusNode: _focusNode,
-                        enabled: widget.enabled,
-                        autofocus: widget.autofocus,
-                        keyboardType:
-                            widget.characterSet ==
-                                HeroInputOtpCharacterSet.digits
-                            ? TextInputType.number
-                            : TextInputType.text,
-                        textInputAction: TextInputAction.done,
-                        autofillHints: const [AutofillHints.oneTimeCode],
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        showCursor: false,
-                        style: const TextStyle(color: Colors.transparent),
-                        decoration: const InputDecoration.collapsed(
-                          hintText: '',
-                        ),
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(allowed),
-                          LengthLimitingTextInputFormatter(
-                            widget.length,
-                            maxLengthEnforcement: MaxLengthEnforcement.enforced,
-                          ),
-                        ],
-                        onChanged: (value) {
-                          widget.onChanged?.call(value);
-                          if (value.length == widget.length) {
-                            widget.onComplete?.call(value);
-                          }
+                      // Observe the position without entering the gesture
+                      // arena. EditableText still handles selection gestures,
+                      // long press, context menus, and assistive technology.
+                      child: Listener(
+                        onPointerDown: (event) {
+                          _tapX = event.buttons == kPrimaryButton
+                              ? event.localPosition.dx
+                              : null;
                         },
+                        onPointerCancel: (_) => _tapX = null,
+                        child: TextField(
+                          onTap: positionTapCaret,
+                          controller: _controller,
+                          focusNode: _focusNode,
+                          enabled: widget.enabled,
+                          autofocus: widget.autofocus,
+                          keyboardType:
+                              widget.characterSet ==
+                                  HeroInputOtpCharacterSet.digits
+                              ? TextInputType.number
+                              : TextInputType.text,
+                          textInputAction: TextInputAction.done,
+                          autofillHints: const [AutofillHints.oneTimeCode],
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          showCursor: false,
+                          style: const TextStyle(color: Colors.transparent),
+                          decoration: const InputDecoration.collapsed(
+                            hintText: '',
+                          ),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(allowed),
+                            LengthLimitingTextInputFormatter(
+                              widget.length,
+                              maxLengthEnforcement:
+                                  MaxLengthEnforcement.enforced,
+                            ),
+                          ],
+                          onChanged: (value) {
+                            widget.onChanged?.call(value);
+                            if (value.length == widget.length) {
+                              widget.onComplete?.call(value);
+                            }
+                          },
+                        ),
                       ),
                     ),
                   ),

@@ -31,6 +31,23 @@ Widget buildProfileCard(VoidCallback save) {
 
 Select defaults to a sheet on Android/iOS, and a popover on macOS or Web. On Web, a touch tap at a viewport under 600 logical pixels opens the sheet. An explicit `presentation` takes priority. Supply a stable `value`, a list with unique typed values, and an `onChanged` callback; a null callback disables the control.
 
+## Complete Free catalog
+
+The [Free catalog matrix](example/FREE_CATALOG_ACCEPTANCE.md) links all 39 entries to the public API and runnable Gallery. Composite items such as Radio and SubMenu are documented through RadioGroup and Menu.
+
+For an explicit Select dialog, set `useDialog: true` on either constructor. If you used the interim `HeroSelectPresentation.dialog` enum case, replace that argument with `useDialog: true`; the restored three-case enum supports existing exhaustive switches.
+
+`HeroBottomSheet`, `HeroPopover`, and `HeroDialog` are also available independently of Select. For notifications spanning screens and modal routes, mount `HeroToastHost` above the Navigator:
+
+```dart
+MaterialApp(
+  builder: (context, child) => HeroToastHost(child: child!),
+  home: const MyHome(),
+);
+```
+
+Call `HeroToastHost.of(context).show('Saved')` from a screen or an overlay. The host displays a bounded set of notifications, retains a bounded FIFO waiting queue, and does not autofocus a toast.
+
 ## Run the gallery
 
 From this directory, verify the package and start the gallery in Chrome.

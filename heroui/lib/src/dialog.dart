@@ -55,6 +55,7 @@ abstract final class HeroDialog {
   }) {
     final tokens = HeroTheme.of(context);
     final brightness = HeroTheme.brightnessOf(context);
+    final direction = Directionality.of(context);
     final localizations =
         Localizations.of<MaterialLocalizations>(
           context,
@@ -72,16 +73,19 @@ abstract final class HeroDialog {
       barrierLabel: localizations.modalBarrierDismissLabel,
       barrierDismissible: dismissible,
       barrierColor: const Color(0x33000000),
-      builder: (context) => HeroTheme(
+      builder: (_) => HeroTheme(
         mode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
         light: tokens,
         dark: tokens,
-        child: _DialogPanel(
-          title: title,
-          body: body,
-          footer: footer,
-          initialFocus: initialFocus,
-          closeLabel: closeLabel,
+        child: Directionality(
+          textDirection: direction,
+          child: _DialogPanel(
+            title: title,
+            body: body,
+            footer: footer,
+            initialFocus: initialFocus,
+            closeLabel: closeLabel,
+          ),
         ),
       ),
     );

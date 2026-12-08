@@ -115,6 +115,7 @@ void main() {
         find.bySemanticsLabel('Removed\nDraft moved to trash'),
       );
       expect(
+        // ignore: deprecated_member_use
         status.getSemanticsData().hasFlag(SemanticsFlag.isLiveRegion),
         isTrue,
       );

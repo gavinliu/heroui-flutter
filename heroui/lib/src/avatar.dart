@@ -16,7 +16,7 @@ class HeroAvatar extends StatelessWidget {
     this.initials,
     this.fallback,
     this.size = HeroSize.medium,
-    this.variant = HeroAvatarVariant.soft,
+    this.variant = HeroAvatarVariant.neutral,
     this.color = HeroAvatarColor.accent,
   });
 

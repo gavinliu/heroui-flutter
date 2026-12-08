@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -36,6 +38,39 @@ String _legacyPresentationName(HeroSelectPresentation mode) => switch (mode) {
 };
 
 void main() {
+  testWidgets('Select can reopen after its change callback throws', (
+    tester,
+  ) async {
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
+    final failure = StateError('change failure');
+    final errors = <Object>[];
+    await tester.pumpWidget(
+      _host(
+        HeroSelect<_Shape>(
+          label: 'Shape',
+          options: _options,
+          value: null,
+          focusNode: focus,
+          useDialog: true,
+          onChanged: (_) => throw failure,
+        ),
+      ),
+    );
+    await runZonedGuarded(() async {
+      await tester.tap(find.text('Select an option'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Square'));
+      await tester.pumpAndSettle();
+    }, (error, _) => errors.add(error));
+    expect(errors, [same(failure)]);
+    expect(find.text('Square'), findsNothing);
+    expect(focus.hasPrimaryFocus, isTrue);
+    await tester.tap(find.text('Select an option'));
+    await tester.pumpAndSettle();
+    expect(find.text('Square'), findsOneWidget);
+  });
+
   test('the original Select presentation switch remains exhaustive', () {
     expect(HeroSelectPresentation.values.map(_legacyPresentationName), [
       'adaptive',

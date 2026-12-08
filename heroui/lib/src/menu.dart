@@ -29,7 +29,9 @@ class HeroMenuItem<T extends Object> extends HeroMenuEntry<T> {
   final bool enabled;
 
   /// A controlled choice, shown with a checkmark when true.
-  /// Null represents a plain command rather than a selectable item.
+  /// Null represents a plain command rather than a selectable item. Selection
+  /// is display-only: activating still closes the menu and lets the caller
+  /// decide what to select before reopening.
   final bool? selected;
 }
 
@@ -123,11 +125,16 @@ class _HeroMenuState<T extends Object> extends State<HeroMenu<T>> {
       ),
     );
     setState(() => _route = route);
-    final result = await navigator.push(route);
-    if (mounted && result != null) widget.onAction(result);
-    await route.completed;
-    if (mounted && identical(_route, route)) {
-      setState(() => _route = null);
+    try {
+      final result = await navigator.push(route);
+      if (mounted && identical(_route, route) && result != null) {
+        widget.onAction(result);
+      }
+    } finally {
+      await route.completed;
+      if (mounted && identical(_route, route)) {
+        setState(() => _route = null);
+      }
     }
   }
 

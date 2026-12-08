@@ -4,6 +4,34 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:heroui/heroui.dart';
 
 void main() {
+  testWidgets('route content retains scoped RTL under an LTR Navigator', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Align(
+              child: HeroPopover(
+                triggerBuilder: (_, open, focus) => HeroButton(
+                  focusNode: focus,
+                  onPressed: open,
+                  child: const Text('Open'),
+                ),
+                builder: (_, _) => const Text('Route content'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final context = tester.element(find.text('Route content'));
+    expect(Directionality.of(context), TextDirection.rtl);
+  });
+
   testWidgets('Escape closes a scoped popover and returns focus', (
     tester,
   ) async {

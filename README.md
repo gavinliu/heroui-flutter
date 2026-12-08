@@ -2,7 +2,9 @@
 
 A Flutter implementation of the HeroUI v3 design language. Start with the [package](heroui/README.md) or run the [gallery](heroui/example/README.md).
 
-The first Native 1.1.1 batch implements 12 of the target catalog's 39 Free entries: Button, Card, TextField, Select, PressableFeedback, Spinner, CloseButton, Surface, Label, Input, Description, and FieldError. The Gallery demonstrates the public APIs with scoped light, dark, and system themes. It uses list-to-detail navigation on Android and iOS, a persistent sidebar on macOS, and a width-adaptive layout on Web.
+The package and Gallery cover the 39 Free entries from HeroUI Native 1.1.1. The Gallery uses scoped light, dark and system themes, list-to-detail navigation on Android and iOS, a persistent sidebar on macOS, and a width-adaptive layout on Web. **Profile form** shows several components working together.
+
+See the [Free catalog matrix and acceptance record](heroui/example/FREE_CATALOG_ACCEPTANCE.md) for public APIs, platform evidence, and the intentional Flutter adaptations.
 
 ## GitHub Pages
 

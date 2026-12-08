@@ -91,6 +91,44 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Single and range sliders adjust independently in the Gallery', (
+    tester,
+  ) async {
+    await _select(tester, 'slider');
+    final volume = find.byWidgetPredicate(
+      (widget) => widget is HeroSlider && widget.label == 'Volume',
+    );
+    await tester.ensureVisible(volume);
+    await tester.pumpAndSettle();
+    var rect = tester.getRect(volume);
+    await tester.tapAt(Offset(rect.right - 16, rect.bottom - 22));
+    await tester.pumpAndSettle();
+    expect(tester.widget<HeroSlider>(volume).value, 100);
+    if (!isNativeMobile) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      expect(tester.widget<HeroSlider>(volume).value, 95);
+    }
+
+    final range = find.byType(HeroRangeSlider);
+    await tester.ensureVisible(range);
+    await tester.pumpAndSettle();
+    rect = tester.getRect(range);
+    await tester.tapAt(Offset(rect.left + 16, rect.bottom - 22));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<HeroRangeSlider>(range).values,
+      const RangeValues(16, 23.5),
+    );
+    await tester.tapAt(Offset(rect.right - 16, rect.bottom - 22));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<HeroRangeSlider>(range).values,
+      const RangeValues(16, 28),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('TextArea corrects validation with a multiline value', (
     tester,
   ) async {
@@ -116,7 +154,7 @@ void main() {
       matching: find.byType(EditableText),
     );
     final toast = find.text('Verification code accepted');
-    final dismiss = find.byTooltip('Dismiss verification notification');
+    final dismiss = find.bySemanticsLabel('Dismiss verification notification');
 
     for (final (open, close, title) in [
       (
@@ -147,6 +185,30 @@ void main() {
       expect(find.text(title), findsNothing);
       expect(find.text(open), findsOneWidget);
     }
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets(
+    'Tabs switch the visible navigation panel without activating a disabled tab',
+    (tester) async {
+      await _select(tester, 'tabs');
+      await _tap(tester, find.text('Activity'));
+      final selected = find.text('Two teammates updated the project today.');
+      expect(selected, findsOneWidget);
+      await _tap(tester, find.text('Archive'));
+      expect(selected, findsOneWidget);
+      expect(find.text('Previously completed milestones.'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('LinkButton activates the starter guide', (tester) async {
+    await _select(tester, 'linkButton');
+    await _tap(tester, find.text('Open the guide'));
+    expect(find.text('Getting started'), findsOneWidget);
+    expect(
+      find.text('The app opened this page from the LinkButton.'),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 }

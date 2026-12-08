@@ -35,3 +35,5 @@ export 'src/skeleton.dart';
 export 'src/toast.dart';
 export 'src/avatar.dart';
 export 'src/chip.dart';
+export 'src/typography.dart';
+export 'src/scroll_shadow.dart';

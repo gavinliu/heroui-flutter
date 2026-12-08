@@ -5,6 +5,35 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:heroui/heroui.dart';
 
 void main() {
+  testWidgets('route content retains scoped RTL under an LTR Navigator', (
+    tester,
+  ) async {
+    const content = Text('Route content');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => HeroDialog.show<void>(
+                  context,
+                  title: const Text('Dialog'),
+                  body: content,
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final context = tester.element(find.text('Route content'));
+    expect(Directionality.of(context), TextDirection.rtl);
+  });
+
   testWidgets(
     'opens a named modal, blocks background taps and returns a result',
     (tester) async {
@@ -207,9 +236,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(_panelFill(tester), customOverlay);
     expect(
-      DefaultTextStyle.of(
-        tester.element(find.text('Scoped colors')),
-      ).style.color,
+      DefaultTextStyle.of(tester.element(find.text('Scoped colors')))
+          .style
+          .color,
       customMuted,
     );
     await tester.tapAt(const Offset(4, 4));

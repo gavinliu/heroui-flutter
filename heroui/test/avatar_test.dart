@@ -5,6 +5,39 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:heroui/heroui.dart';
 
 void main() {
+  testWidgets('default fallback fill is neutral and soft accent is opt-in', (
+    tester,
+  ) async {
+    const neutral = Color(0xffbccad0);
+    const accent = Color(0xff123456);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HeroTheme(
+          light: HeroTokens.light.copyWith(neutral: neutral, accent: accent),
+          child: const Row(
+            children: [
+              HeroAvatar(semanticLabel: 'Default'),
+              HeroAvatar(
+                semanticLabel: 'Soft',
+                variant: HeroAvatarVariant.soft,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final fills = tester.widgetList<ColoredBox>(
+      find.descendant(
+        of: find.byType(HeroAvatar),
+        matching: find.byType(ColoredBox),
+      ),
+    );
+    expect(fills.map((box) => box.color), [
+      neutral,
+      accent.withValues(alpha: .15),
+    ]);
+  });
+
   testWidgets('a missing portrait uses initials with a single full name', (
     tester,
   ) async {
