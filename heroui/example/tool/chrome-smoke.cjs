@@ -39,17 +39,24 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
         await use(accessible('Appearance'));
         await use(page.getByRole('menuitem', { name: mode, exact: true }));
       };
-      const enter = async (input, label, value) => {
+      const enter = async (label, value) => {
+        // Supporting text can make Flutter expose the field as a named group
+        // around the textbox instead of naming the textbox itself.
+        const input = page.getByRole('group', { name: label, exact: true })
+          .getByRole('textbox')
+          .or(page.getByRole('textbox', {
+            name: label === 'Name *' ? /^Name \*/ : /^Email \*/,
+          }));
+        await input.waitFor();
         await use(input);
-        await page.waitForFunction((expected) => {
+        await page.waitForFunction(() => {
           let focus = document.activeElement;
           while (focus?.shadowRoot?.activeElement) focus = focus.shadowRoot.activeElement;
           // Flutter can focus the semantics input before attaching its editor.
           // The gallery's fields enable autocorrect when the editor attaches.
           return focus?.matches('input, textarea, [contenteditable=true]') &&
-            focus.getAttribute('aria-label')?.startsWith(expected) &&
             focus.getAttribute('autocorrect') === 'on';
-        }, label);
+        });
         if (touch) await page.keyboard.insertText(value);
         else await page.keyboard.type(value);
         await page.waitForFunction((expected) => {
@@ -100,9 +107,8 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
       await visible('Enter your name.').waitFor();
       await visible('Choose a role.').waitFor();
       await capture('profile-invalid-light');
-      const fields = page.getByRole('textbox');
-      await enter(fields.nth(0), 'Name *', 'Alex Rivera');
-      await enter(fields.nth(1), 'Email *', 'alex@example.com');
+      await enter('Name *', 'Alex Rivera');
+      await enter('Email *', 'alex@example.com');
       const trigger = page.getByRole('button', { name: /Role.*Select an option|Select an option/ }).first();
       const close = accessible('Close options');
       if (touch) {
@@ -135,11 +141,12 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
       }
       await page.goto(base);
       await use(accessible('Select').first());
-      const adaptive = page.getByRole('button', { name: /Adaptive interests/ });
-      const dialog = page.getByRole('button', { name: /Dialog interests/ });
+      const selectControl = (label) => page.getByRole('group', { name: label, exact: true }).getByRole('button');
+      const adaptive = selectControl('Adaptive interests');
+      const dialog = selectControl('Dialog interests');
       const group = visible('Design');
-      const motion = () => page.getByText('Motion', { exact: true }).first();
-      const color = () => page.getByText('Color', { exact: true }).first();
+      const motion = () => accessible('Motion Transitions and timing');
+      const color = () => accessible('Color Palette and contrast');
       await openAppearance('Light');
       await use(adaptive);
       await group.waitFor();
@@ -153,7 +160,7 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
       if (touch) await use(close);
       else await page.keyboard.press('Escape');
       await group.waitFor({ state: 'hidden' });
-      assert.match(await adaptive.getAttribute('aria-label'), /Color/);
+      await adaptive.and(accessible('Color')).waitFor();
       await openAppearance('Dark');
       await use(dialog);
       await group.waitFor();
@@ -164,7 +171,7 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
       await capture('dialog-dark');
       await use(close);
       await group.waitFor({ state: 'hidden' });
-      assert.match(await dialog.getAttribute('aria-label'), /Motion, Color/);
+      await dialog.and(accessible('Motion, Color')).waitFor();
       console.log('PASS ' + viewport.width + ' adaptive multi-select, deselect, and explicit dialog');
       assert.deepEqual(errors, []);
       await page.close();

@@ -5,6 +5,20 @@ same package and Gallery expose 12 of the target catalog's 39 Free entries.
 This report is for Web; it does not replace the Android, iOS, and macOS
 runtime acceptance for this batch.
 
+## Verified on 2026-12-08
+
+Static analysis passed with Flutter 3.47.9 (Dart 3.13.7). All 24 package and
+eight Gallery Widget tests passed. The release build at the Pages base path
+passed the Playwright smoke with Chrome Headless Shell 158.0.8127.107:
+
+| Viewport | What passed |
+| --- | --- |
+| 1280×900 | Pointer and Tab/Enter Button activation, light/dark/system switch, keyboard Select popover with arrows, Escape and focus return, multi-select add/remove without dismissing, explicit dialog, and corrected Profile submission. |
+| 390×844 (touch emulation) | Catalog back navigation, Button tap, adaptive sheet, multi-select add/remove without dismissing, explicit dialog, and corrected Profile submission. |
+
+32 Widget tests do not imply native runtime coverage. Narrow Web uses touch
+emulation, not a physical phone.
+
 ## Visual reference
 
 The [pinned Native styles](https://github.com/heroui-inc/heroui-native/tree/v1.1.1/src/styles)
