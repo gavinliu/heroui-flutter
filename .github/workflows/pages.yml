@@ -66,10 +66,29 @@ jobs:
         with:
           path: heroui/example/build/web
 
+  verify_flutter_floor:
+    name: Flutter 3.32 package contracts
+    runs-on: ubuntu-latest
+    env:
+      BOT: 'false'
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Flutter 3.32.0
+        run: |
+          git clone --depth 1 --branch 3.32.0 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter-floor"
+          git -C "$RUNNER_TEMP/flutter-floor" rev-parse HEAD | grep -Fx be698c48a6750c8cb8e61c740ca9991bb947aba2
+          echo "$RUNNER_TEMP/flutter-floor/bin" >> "$GITHUB_PATH"
+      - name: Exercise the public package on the support floor
+        working-directory: heroui
+        run: |
+          flutter pub get --no-example
+          flutter test --no-pub
+
   deploy:
     name: Publish gallery to GitHub Pages
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
-    needs: verify
+    needs: [verify, verify_flutter_floor]
     runs-on: ubuntu-latest
     permissions:
       pages: write

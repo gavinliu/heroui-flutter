@@ -60,16 +60,13 @@ void main() {
       if (usesSheet) {
         await _tap(tester, placeholder);
         expect(close, findsOneWidget);
-        expect(
-          tester.getCenter(close).dy,
-          greaterThan(tester.getCenter(find.byType(Scaffold)).dy),
-        );
+        expect(find.bySemanticsLabel('Resize sheet'), findsOneWidget);
         await _tap(tester, find.text('Unavailable'));
         expect(close, findsOneWidget);
         await _tap(tester, close);
         expect(close, findsNothing);
         expect(placeholder, findsOneWidget);
-        expect(_isFocused(tester, placeholder), isTrue);
+        await _expectRestoredFocus(tester, placeholder);
 
         await _tap(tester, placeholder);
         expect(close, findsOneWidget);
@@ -94,14 +91,14 @@ void main() {
         await _key(tester, LogicalKeyboardKey.escape);
         expect(engineer, findsNothing);
         expect(placeholder, findsOneWidget);
-        expect(_isFocused(tester, placeholder), isTrue);
+        await _expectRestoredFocus(tester, placeholder);
 
         await _key(tester, LogicalKeyboardKey.enter);
         await _key(tester, LogicalKeyboardKey.arrowDown);
         await _key(tester, LogicalKeyboardKey.enter);
       }
       expect(engineer, findsOneWidget);
-      expect(_isFocused(tester, engineer), isTrue);
+      await _expectRestoredFocus(tester, engineer);
       expect(roleError, findsNothing);
 
       await _edit(tester, name, 'Morgan Lee');
@@ -118,7 +115,7 @@ void main() {
       expect(success.hitTestable(), findsOneWidget);
 
       if (usesSidebar) {
-        await _tap(tester, find.byKey(const ValueKey('catalog-select')));
+        await _tap(tester, await revealCatalogEntry(tester, 'select'));
         expect(find.text('Adaptive role'), findsOneWidget);
         expect(entry, findsOneWidget);
       } else {
@@ -140,6 +137,15 @@ void main() {
 bool _isFocused(WidgetTester tester, Finder finder) =>
     tester.getSemantics(finder).getSemanticsData().flagsCollection.isFocused ==
     Tristate.isTrue;
+
+// Focus returns after the shared route finishes its exit animation. The
+// integration binding can observe its widgets gone a frame before this.
+Future<void> _expectRestoredFocus(WidgetTester tester, Finder finder) async {
+  for (var i = 0; i < 20 && !_isFocused(tester, finder); i++) {
+    await tester.pump(const Duration(milliseconds: 25));
+  }
+  expect(_isFocused(tester, finder), isTrue);
+}
 
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   expect(finder, findsOneWidget);

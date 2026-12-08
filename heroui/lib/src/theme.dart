@@ -14,6 +14,7 @@ class HeroTokens {
     required this.accent,
     required this.accentForeground,
     required this.danger,
+    Color? separator,
     Color? neutral,
     Color? field,
     Color? overlay,
@@ -21,7 +22,8 @@ class HeroTokens {
     Color? surfaceTertiary,
     this.controlRadius = 14,
     this.surfaceRadius = 24,
-  }) : _neutral = neutral,
+  }) : _separator = separator,
+       _neutral = neutral,
        _field = field,
        _overlay = overlay,
        _surfaceSecondary = surfaceSecondary,
@@ -36,6 +38,7 @@ class HeroTokens {
     foreground: Color(0xff18181b),
     muted: Color(0xff71717a),
     border: Color(0xffdedee0),
+    separator: Color(0xffaaaaad),
     accent: Color(0xff0485f7),
     accentForeground: Color(0xfffcfcfc),
     danger: Color(0xffff383c),
@@ -49,6 +52,7 @@ class HeroTokens {
     foreground: Color(0xfffcfcfc),
     muted: Color(0xff9f9fa9),
     border: Color(0xff28282c),
+    separator: Color(0xff47474b),
     accent: Color(0xff0485f7),
     accentForeground: Color(0xfffcfcfc),
     danger: Color(0xffdb3b3e),
@@ -64,6 +68,11 @@ class HeroTokens {
       danger;
   final double controlRadius, surfaceRadius;
   final Color? _neutral, _surfaceSecondary, _surfaceTertiary, _field, _overlay;
+
+  final Color? _separator;
+
+  /// Paint for visual dividers; custom palettes fall back to [border].
+  Color get separator => _separator ?? border;
 
   Color get field => _field ?? surface;
   Color get overlay => _overlay ?? surface;
@@ -86,6 +95,7 @@ class HeroTokens {
     Color? accent,
     Color? accentForeground,
     Color? danger,
+    Color? separator,
     Color? neutral,
     Color? field,
     Color? overlay,
@@ -99,6 +109,7 @@ class HeroTokens {
     foreground: foreground ?? this.foreground,
     muted: muted ?? this.muted,
     border: border ?? this.border,
+    separator: separator ?? _separator,
     accent: accent ?? this.accent,
     accentForeground: accentForeground ?? this.accentForeground,
     danger: danger ?? this.danger,
@@ -174,6 +185,8 @@ class HeroControlScope extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = HeroTheme.of(context);
     final brightness = HeroTheme.brightnessOf(context);
+    final direction = Directionality.maybeOf(context);
+    final material = Material(type: MaterialType.transparency, child: child);
     return Theme(
       data: ThemeData(
         brightness: brightness,
@@ -196,7 +209,11 @@ class HeroControlScope extends StatelessWidget {
       child: Localizations.override(
         context: context,
         delegates: const [DefaultMaterialLocalizations.delegate],
-        child: Material(type: MaterialType.transparency, child: child),
+        // The fallback Material localizations must not reset a scoped RTL
+        // subtree to the ambient locale's default text direction.
+        child: direction == null
+            ? material
+            : Directionality(textDirection: direction, child: material),
       ),
     );
   }

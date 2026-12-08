@@ -5,12 +5,15 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'bottom_sheet.dart';
 import 'close_button.dart';
+import 'dialog.dart';
 import 'field_parts.dart';
+import 'popover_panel.dart';
 import 'theme.dart';
 import 'touch_input.dart' if (dart.library.js_interop) 'touch_input_web.dart';
 
-enum HeroSelectPresentation { adaptive, popover, bottomSheet, dialog }
+enum HeroSelectPresentation { adaptive, popover, bottomSheet }
 
 @immutable
 class HeroSelectOption<T extends Object> {
@@ -41,6 +44,7 @@ class HeroSelect<T extends Object> extends StatefulWidget {
     this.errorText,
     this.requiredField = false,
     this.presentation = HeroSelectPresentation.adaptive,
+    this.useDialog = false,
     this.focusNode,
   }) : values = null,
        onChangedMultiple = null;
@@ -57,6 +61,7 @@ class HeroSelect<T extends Object> extends StatefulWidget {
     this.errorText,
     this.requiredField = false,
     this.presentation = HeroSelectPresentation.adaptive,
+    this.useDialog = false,
     this.focusNode,
   }) : value = null,
        onChanged = null;
@@ -70,6 +75,11 @@ class HeroSelect<T extends Object> extends StatefulWidget {
   final String? description, errorText;
   final bool requiredField;
   final HeroSelectPresentation presentation;
+
+  /// Presents the options in a dialog instead of using [presentation].
+  ///
+  /// This takes precedence over adaptive, popover, and bottom sheet modes.
+  final bool useDialog;
   final FocusNode? focusNode;
 
   @override
@@ -81,14 +91,14 @@ class _OpenSelect extends Intent {
 }
 
 class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
-  final MenuController _menu = MenuController();
+  final _anchorGroup = MenuController();
+  final _anchoredMenu = MenuController();
+  final _anchoredOptionFocus = <T, FocusNode>{};
   final FocusNode _internalFocus = FocusNode(debugLabel: 'HeroSelect trigger');
-  final FocusNode _firstOption = FocusNode(
-    debugLabel: 'HeroSelect first option',
-  );
   FocusNode get _focus => widget.focusNode ?? _internalFocus;
   final _routeRevision = ValueNotifier<int>(0);
-  bool _touch = false, _routeOpen = false, _open = false;
+  ModalRoute<T>? _modalRoute;
+  bool _touch = false, _open = false;
 
   bool get _multiple => widget.values != null;
   bool get _enabled =>
@@ -99,9 +109,10 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
   @override
   void didUpdateWidget(covariant HeroSelect<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_routeOpen) {
+    final route = _modalRoute;
+    if (route != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _routeOpen) _routeRevision.value++;
+        if (mounted && identical(_modalRoute, route)) _routeRevision.value++;
       });
     }
   }
@@ -109,7 +120,7 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
   bool _usesSheet(BuildContext context) {
     return switch (widget.presentation) {
       HeroSelectPresentation.bottomSheet => true,
-      HeroSelectPresentation.popover || HeroSelectPresentation.dialog => false,
+      HeroSelectPresentation.popover => false,
       HeroSelectPresentation.adaptive =>
         kIsWeb
             ? (_touch || hasTouchInput) &&
@@ -120,7 +131,8 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
   }
 
   void _choose(T value) {
-    if (!_enabled || !widget.options.any((o) => o.enabled && o.value == value)) {
+    if (!_enabled ||
+        !widget.options.any((o) => o.enabled && o.value == value)) {
       return;
     }
     if (_multiple) {
@@ -156,123 +168,288 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
     }
   }
 
-  Future<void> _activate(BuildContext context) async {
-    if (!_enabled || _routeOpen) return;
-    final dialog = widget.presentation == HeroSelectPresentation.dialog;
-    if (!dialog && !_usesSheet(context)) {
-      if (_menu.isOpen) {
-        _menu.close();
-      } else {
-        _menu.open();
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && _menu.isOpen && _firstOption.context != null) {
-            _firstOption.requestFocus();
-          }
-        });
-      }
-      return;
-    }
+  Widget _optionList(
+    BuildContext context,
+    Map<T, FocusNode> optionFocus, {
+    required bool Function() canInteract,
+    required ValueChanged<T> onSelect,
+  }) {
     final t = HeroTheme.of(context);
-    final brightness = HeroTheme.brightnessOf(context);
-    _routeOpen = true;
-    setState(() => _open = true);
-    Widget content(BuildContext routeContext) => HeroTheme(
-      mode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
-      light: t,
-      dark: t,
-      child: HeroControlScope(
-        child: ValueListenableBuilder(
-          valueListenable: _routeRevision,
-          builder: (context, _, _) => SafeArea(
-            top: false,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height * .65,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ListTile(
-                      title: Semantics(header: true, child: Text(widget.label)),
-                      trailing: HeroCloseButton(
-                        semanticLabel: 'Close options',
-                        onPressed: () => Navigator.pop(routeContext),
-                      ),
-                    ),
-                    Flexible(
-                      child: ListView(
-                        shrinkWrap: true,
-                        children: _grouped(
-                          (option) => ListTile(
-                            key: ValueKey(option.value),
-                            enabled: _enabled && option.enabled,
-                            selected: _selected(option.value),
-                            textColor: t.foreground,
-                            selectedColor: t.foreground,
-                            selectedTileColor: t.neutral,
-                            title: _optionLabel(option),
-                            trailing: _selected(option.value)
-                                ? Icon(Icons.check, color: t.accent)
-                                : null,
-                            onTap: _enabled && option.enabled
-                                ? () {
-                                    if (_multiple) {
-                                      _choose(option.value);
-                                    } else {
-                                      Navigator.pop(routeContext, option.value);
-                                    }
-                                  }
-                                : null,
-                          ),
-                        ).toList(),
-                      ),
-                    ),
-                  ],
-                ),
+    final enabledOptions = _enabled
+        ? widget.options
+              .where((option) => option.enabled)
+              .map((option) => option.value)
+              .toList()
+        : <T>[];
+    final values = widget.options.map((option) => option.value).toSet();
+    for (final value in optionFocus.keys.toList()) {
+      if (values.contains(value)) continue;
+      final obsolete = optionFocus.remove(value)!;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        obsolete.dispose();
+      });
+    }
+    final items = _grouped((option) {
+      final selected = _selected(option.value);
+      final enabled = _enabled && option.enabled;
+      return ListTile(
+        key: ValueKey(option.value),
+        focusNode: optionFocus.putIfAbsent(
+          option.value,
+          () => FocusNode(debugLabel: 'HeroSelect option: ${option.label}'),
+        ),
+        autofocus: option.value == enabledOptions.firstOrNull,
+        enabled: enabled,
+        selected: selected,
+        textColor: enabled ? t.foreground : t.muted,
+        selectedColor: enabled ? t.foreground : t.muted,
+        selectedTileColor: t.neutral,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(t.controlRadius),
+        ),
+        title: _optionLabel(option),
+        trailing: selected
+            ? Icon(Icons.check, color: t.accent, size: 18)
+            : null,
+        onTap: enabled
+            ? () {
+                if (canInteract()) onSelect(option.value);
+              }
+            : null,
+      );
+    }).toList();
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: (_, event) {
+        if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+          return KeyEventResult.ignored;
+        }
+        final step = switch (event.logicalKey) {
+          LogicalKeyboardKey.arrowDown => 1,
+          LogicalKeyboardKey.arrowUp => -1,
+          _ => 0,
+        };
+        if (step == 0 || !canInteract()) return KeyEventResult.ignored;
+        final index = enabledOptions.indexWhere(
+          (value) => optionFocus[value]?.hasPrimaryFocus == true,
+        );
+        if (index < 0) return KeyEventResult.ignored;
+        final next = index + step;
+        if (next >= 0 && next < enabledOptions.length) {
+          final focus = optionFocus[enabledOptions[next]]!;
+          if (focus.context != null && focus.canRequestFocus) {
+            FocusTraversalPolicy.defaultTraversalRequestFocusCallback(
+              focus,
+              alignmentPolicy: step > 0
+                  ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
+                  : ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+            );
+          }
+        }
+        // Keep Arrow keys in the option list even at an endpoint.
+        return KeyEventResult.handled;
+      },
+      child: Column(children: items),
+    );
+  }
+
+  Widget _scrollOptions(Widget list, {ScrollController? controller}) =>
+      SingleChildScrollView(
+        controller: controller,
+        primary: false,
+        padding: const EdgeInsets.all(4),
+        child: list,
+      );
+
+  void _closeAnchored() {
+    if (!_anchoredMenu.isOpen) return;
+    _anchoredMenu.close();
+    if (_enabled && _focus.canRequestFocus) _focus.requestFocus();
+  }
+
+  void _disposeAnchoredOptions() {
+    final nodes = _anchoredOptionFocus.values.toList();
+    _anchoredOptionFocus.clear();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final node in nodes) {
+        node.dispose();
+      }
+    });
+  }
+
+  Widget _buildAnchoredPanel(BuildContext context, RawMenuOverlayInfo info) {
+    return PopoverPanel(
+      anchor: info.anchorRect,
+      constraints: BoxConstraints.tightFor(width: info.anchorRect.width),
+      semanticLabel: 'Options for ${widget.label}',
+      child: TapRegion(
+        groupId: info.tapRegionGroupId,
+        child: CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.escape): _closeAnchored,
+          },
+          child: FocusScope(
+            autofocus: true,
+            child: _scrollOptions(
+              _optionList(
+                context,
+                _anchoredOptionFocus,
+                canInteract: () => mounted && _anchoredMenu.isOpen,
+                onSelect: (value) {
+                  if (!_multiple) _closeAnchored();
+                  _choose(value);
+                },
               ),
             ),
           ),
         ),
       ),
     );
-    final result = dialog
-        ? await showDialog<T>(
-            context: context,
-            barrierColor: Colors.black26,
-            builder: (context) => Dialog(
-              backgroundColor: t.overlay,
-              surfaceTintColor: Colors.transparent,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(t.surfaceRadius),
-              ),
-              child: SizedBox(width: 400, child: content(context)),
-            ),
-          )
-        : await showModalBottomSheet<T>(
-            context: context,
-            useSafeArea: true,
-            isScrollControlled: true,
-            backgroundColor: t.overlay,
-            barrierColor: Colors.black26,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.vertical(
-                top: Radius.circular(t.surfaceRadius),
-              ),
-            ),
-            builder: content,
-          );
-    if (!mounted) return;
-    _routeOpen = false;
-    setState(() => _open = false);
-    if (_enabled) _focus.requestFocus();
-    if (result != null) _choose(result);
+  }
+
+  Future<void> _activate(BuildContext context) async {
+    if (!_enabled || _modalRoute != null) return;
+    if (_anchoredMenu.isOpen) {
+      _closeAnchored();
+      return;
+    }
+    final dialog = widget.useDialog;
+    if (!dialog && !_usesSheet(context)) {
+      // Leave the trigger in focus history before the menu takes focus.
+      _focus.requestFocus();
+      _anchoredMenu.open();
+      return;
+    }
+    final navigator = Navigator.of(context, rootNavigator: dialog);
+    final triggerRoute = ModalRoute.of(context);
+    // A root dialog can cover a nested navigator. Check the originating
+    // routes in both navigators before returning focus to the trigger.
+    var origin = triggerRoute;
+    while (origin != null && origin.navigator != navigator) {
+      final parent = origin.navigator?.context;
+      if (parent == null) break;
+      final outer = ModalRoute.of(parent);
+      if (identical(origin, outer)) break;
+      origin = outer;
+    }
+    final semanticLabel = 'Options for ${widget.label}';
+    late final ModalRoute<T> route;
+    final optionFocus = <T, FocusNode>{};
+
+    bool canInteract() =>
+        mounted && identical(_modalRoute, route) && route.isCurrent;
+    void close([T? result]) {
+      if (canInteract()) navigator.pop(result);
+    }
+
+    Widget options({ScrollController? controller}) => Builder(
+      builder: (_) {
+        // The trigger can go away before the route's first layout. Do not
+        // mount a listener on its notifier once disposal has begun.
+        if (!mounted || !identical(_modalRoute, route)) {
+          return const SizedBox.shrink();
+        }
+        return ValueListenableBuilder(
+          valueListenable: _routeRevision,
+          builder: (context, _, _) {
+            if (!mounted || !identical(_modalRoute, route)) {
+              return const SizedBox.shrink();
+            }
+            final list = _optionList(
+              context,
+              optionFocus,
+              canInteract: canInteract,
+              onSelect: (value) {
+                if (_multiple) {
+                  _choose(value);
+                } else {
+                  close(value);
+                }
+              },
+            );
+            // The dialog already provides a scroll view around the list.
+            if (dialog) return list;
+            return _scrollOptions(list, controller: controller);
+          },
+        );
+      },
+    );
+
+    if (dialog) {
+      route = HeroDialog.route<T>(
+        context,
+        title: Text(widget.label),
+        body: options(),
+        useRootNavigator: true,
+        closeLabel: 'Close options',
+      );
+    } else {
+      route = HeroBottomSheet.route<T>(
+        context,
+        detents: const [0.5, 0.65, 0.9],
+        initialDetent: 0.65,
+        semanticLabel: semanticLabel,
+        header: ListTile(
+          title: Semantics(header: true, child: Text(widget.label)),
+          trailing: HeroCloseButton(
+            semanticLabel: 'Close options',
+            onPressed: close,
+          ),
+        ),
+        builder: (_, controller) => options(controller: controller),
+      );
+    }
+    _modalRoute = route;
+    setState(() => _open = true);
+    final resultFuture = navigator.push(route);
+    final finished = route.completed.then((_) {
+      for (final node in optionFocus.values) {
+        node.dispose();
+      }
+      optionFocus.clear();
+    });
+    try {
+      final result = await resultFuture;
+      if (mounted && identical(_modalRoute, route)) {
+        setState(() => _open = false);
+        if (result != null) _choose(result);
+      }
+    } finally {
+      await finished;
+      if (mounted && identical(_modalRoute, route)) {
+        _modalRoute = null;
+        final focus = _focus;
+        if (_enabled &&
+            focus.context?.mounted == true &&
+            focus.canRequestFocus &&
+            triggerRoute?.isCurrent != false &&
+            navigator.mounted &&
+            origin?.isCurrent != false) {
+          focus.requestFocus();
+        }
+      }
+    }
   }
 
   @override
   void dispose() {
-    _firstOption.dispose();
+    final route = _modalRoute;
+    _modalRoute = null;
+    if (route != null) {
+      // Disposal may run while the Navigator is building. Remove this
+      // specific route after the frame, not whichever route is then on top.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final navigator = route.navigator;
+        if (navigator != null && navigator.mounted && route.isActive) {
+          navigator.removeRoute(route);
+        }
+      });
+    }
+    for (final node in _anchoredOptionFocus.values) {
+      node.dispose();
+    }
     _internalFocus.dispose();
     _routeRevision.dispose();
     super.dispose();
@@ -287,7 +464,6 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
         : selected.map((o) => o.label).join(', ');
     final enabled = _enabled;
     final invalid = widget.errorText != null;
-    final firstEnabled = widget.options.where((o) => o.enabled).firstOrNull;
     return HeroControlScope(
       child: Builder(
         builder: (context) => LayoutBuilder(
@@ -310,170 +486,121 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
                       ),
                     ),
                   ),
-                  MenuAnchor(
-                    controller: _menu,
-                    crossAxisUnconstrained: false,
-                    alignmentOffset: const Offset(0, 4),
-                    childFocusNode: _focus,
-                    onOpen: () => setState(() => _open = true),
-                    onClose: () {
-                      if (mounted) {
-                        setState(() => _open = false);
-                        if (enabled) _focus.requestFocus();
-                      }
-                    },
-                    style: MenuStyle(
-                      visualDensity: VisualDensity.standard,
-                      backgroundColor: WidgetStatePropertyAll(t.overlay),
-                      surfaceTintColor: const WidgetStatePropertyAll(
-                        Colors.transparent,
-                      ),
-                      minimumSize: WidgetStatePropertyAll(Size(width, 0)),
-                      padding: const WidgetStatePropertyAll(EdgeInsets.all(4)),
-                      side: WidgetStatePropertyAll(BorderSide(color: t.border)),
-                      shape: WidgetStatePropertyAll(
-                        RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(t.surfaceRadius),
-                        ),
-                      ),
-                    ),
-                    menuChildren: _grouped(
-                      (option) => MenuItemButton(
-                        key: ValueKey(option.value),
-                        closeOnActivate: !_multiple,
-                        style: ButtonStyle(
-                          foregroundColor: WidgetStateProperty.resolveWith(
-                            (states) => states.contains(WidgetState.disabled)
-                                ? t.muted
-                                : t.foreground,
-                          ),
-                          backgroundColor: _selected(option.value)
-                              ? WidgetStatePropertyAll(t.neutral)
-                              : null,
-                          shape: WidgetStatePropertyAll(
-                            RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(
-                                t.controlRadius,
-                              ),
-                            ),
-                          ),
-                        ),
-                        focusNode: identical(option, firstEnabled)
-                            ? _firstOption
-                            : null,
-                        onPressed: enabled && option.enabled
-                            ? () => _choose(option.value)
-                            : null,
-                        trailingIcon: _selected(option.value)
-                            ? Icon(Icons.check, color: t.accent, size: 18)
-                            : null,
-                        child: Semantics(
-                          selected: _selected(option.value),
-                          child: _optionLabel(option),
-                        ),
-                      ),
-                    ).toList(),
-                    builder: (context, controller, child) => Listener(
-                      onPointerDown: (event) =>
-                          _touch = event.kind == PointerDeviceKind.touch,
-                      child: Shortcuts(
-                        shortcuts: const {
-                          SingleActivator(LogicalKeyboardKey.arrowDown):
-                              _OpenSelect(),
-                        },
-                        child: Actions(
-                          actions: {
-                            _OpenSelect: CallbackAction<_OpenSelect>(
-                              onInvoke: (_) {
-                                _touch = false;
-                                if (!_menu.isOpen) _activate(context);
-                                return null;
+                  Listener(
+                    onPointerDown: (event) =>
+                        _touch = event.kind == PointerDeviceKind.touch,
+                    child: RawMenuAnchorGroup(
+                      controller: _anchorGroup,
+                      // Keep the menu off the Navigator stack so an outside
+                      // click can act on the enclosing route.
+                      child: RawMenuAnchor(
+                        controller: _anchoredMenu,
+                        onClose: _disposeAnchoredOptions,
+                        overlayBuilder: _buildAnchoredPanel,
+                        builder: (context, controller, _) {
+                          final expanded = _open || controller.isOpen;
+                          return Shortcuts(
+                            shortcuts: const {
+                              SingleActivator(LogicalKeyboardKey.arrowDown):
+                                  _OpenSelect(),
+                            },
+                            child: Actions(
+                              actions: {
+                                _OpenSelect: CallbackAction<_OpenSelect>(
+                                  onInvoke: (_) {
+                                    _touch = false;
+                                    _activate(context);
+                                    return null;
+                                  },
+                                ),
                               },
-                            ),
-                          },
-                          child: Semantics(
-                            label: widget.requiredField
-                                ? '${widget.label} *'
-                                : widget.label,
-                            expanded: _open,
-                            child: TextButton(
-                              focusNode: _focus,
-                              onPressed: enabled
-                                  ? () => _activate(context)
-                                  : null,
-                              style: ButtonStyle(
-                                visualDensity: VisualDensity.standard,
-                                minimumSize: const WidgetStatePropertyAll(
-                                  Size(double.infinity, 48),
-                                ),
-                                padding: const WidgetStatePropertyAll(
-                                  EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 12,
-                                  ),
-                                ),
-                                shape: WidgetStatePropertyAll(
-                                  RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(
-                                      t.controlRadius,
+                              child: Semantics(
+                                label: widget.requiredField
+                                    ? '${widget.label} *'
+                                    : widget.label,
+                                expanded: expanded,
+                                child: TextButton(
+                                  focusNode: _focus,
+                                  onPressed: enabled
+                                      ? () => _activate(context)
+                                      : null,
+                                  style: ButtonStyle(
+                                    visualDensity: VisualDensity.standard,
+                                    minimumSize: const WidgetStatePropertyAll(
+                                      Size(double.infinity, 48),
                                     ),
-                                  ),
-                                ),
-                                textStyle: const WidgetStatePropertyAll(
-                                  TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w400,
-                                  ),
-                                ),
-                                backgroundColor: WidgetStatePropertyAll(
-                                  enabled
-                                      ? t.field
-                                      : t.field.withValues(alpha: .55),
-                                ),
-                                foregroundColor: WidgetStatePropertyAll(
-                                  enabled && label != null
-                                      ? t.foreground
-                                      : t.muted,
-                                ),
-                                side: WidgetStateProperty.resolveWith((states) {
-                                  final focused = states.contains(
-                                    WidgetState.focused,
-                                  );
-                                  return BorderSide(
-                                    color: invalid
-                                        ? t.danger
-                                        : focused
-                                        ? t.accent
-                                        : enabled
-                                        ? t.border
-                                        : t.border.withValues(
-                                            alpha: t.border.a * .55,
-                                          ),
-                                    width: focused ? 2 : 1,
-                                  );
-                                }),
-                              ),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      label ?? widget.placeholder,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
+                                    padding: const WidgetStatePropertyAll(
+                                      EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 12,
+                                      ),
                                     ),
+                                    shape: WidgetStatePropertyAll(
+                                      RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(
+                                          t.controlRadius,
+                                        ),
+                                      ),
+                                    ),
+                                    textStyle: const WidgetStatePropertyAll(
+                                      TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w400,
+                                      ),
+                                    ),
+                                    backgroundColor: WidgetStatePropertyAll(
+                                      enabled
+                                          ? t.field
+                                          : t.field.withValues(alpha: .55),
+                                    ),
+                                    foregroundColor: WidgetStatePropertyAll(
+                                      enabled && label != null
+                                          ? t.foreground
+                                          : t.muted,
+                                    ),
+                                    side: WidgetStateProperty.resolveWith((
+                                      states,
+                                    ) {
+                                      final focused = states.contains(
+                                        WidgetState.focused,
+                                      );
+                                      return BorderSide(
+                                        color: invalid
+                                            ? t.danger
+                                            : focused
+                                            ? t.accent
+                                            : enabled
+                                            ? t.border
+                                            : t.border.withValues(
+                                                alpha: t.border.a * .55,
+                                              ),
+                                        width: focused ? 2 : 1,
+                                      );
+                                    }),
                                   ),
-                                  Icon(
-                                    _open
-                                        ? Icons.expand_less
-                                        : Icons.expand_more,
-                                    color: t.muted,
-                                    size: 20,
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          label ?? widget.placeholder,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      Icon(
+                                        expanded
+                                            ? Icons.expand_less
+                                            : Icons.expand_more,
+                                        color: t.muted,
+                                        size: 20,
+                                      ),
+                                    ],
                                   ),
-                                ],
+                                ),
                               ),
                             ),
-                          ),
-                        ),
+                          );
+                        },
                       ),
                     ),
                   ),

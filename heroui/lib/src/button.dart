@@ -9,6 +9,8 @@ import 'spinner.dart';
 
 export 'size.dart';
 
+part 'link_button.dart';
+
 enum HeroButtonVariant {
   primary,
   secondary,
@@ -34,7 +36,23 @@ class HeroButton extends StatelessWidget {
     this.semanticLabel,
     this.feedback = HeroFeedback.highlight,
     this.animate = true,
-  }) : assert(!isIconOnly || (semanticLabel != null && semanticLabel != ''));
+  }) : _isLink = false,
+       assert(!isIconOnly || (semanticLabel != null && semanticLabel != ''));
+
+  const HeroButton._link({
+    required this.child,
+    this.onPressed,
+    this.size = HeroSize.medium,
+    this.focusNode,
+    this.semanticLabel,
+    this.animate = true,
+  }) : _isLink = true,
+       variant = HeroButtonVariant.ghost,
+       feedback = HeroFeedback.scale,
+       isLoading = false,
+       fullWidth = false,
+       icon = null,
+       isIconOnly = false;
 
   final Widget child;
   final VoidCallback? onPressed;
@@ -46,6 +64,7 @@ class HeroButton extends StatelessWidget {
   final bool isIconOnly, animate;
   final String? semanticLabel;
   final HeroFeedback feedback;
+  final bool _isLink;
 
   @override
   Widget build(BuildContext context) {
@@ -106,10 +125,11 @@ class HeroButton extends StatelessWidget {
         style: ButtonStyle(
           visualDensity: VisualDensity.standard,
           minimumSize: WidgetStatePropertyAll(
-            Size(isIconOnly ? height : 0, height),
+            _isLink ? Size.zero : Size(isIconOnly ? height : 0, height),
           ),
+          tapTargetSize: _isLink ? MaterialTapTargetSize.shrinkWrap : null,
           padding: WidgetStatePropertyAll(
-            isIconOnly
+            isIconOnly || _isLink
                 ? EdgeInsets.zero
                 : EdgeInsets.symmetric(horizontal: padding, vertical: 8),
           ),

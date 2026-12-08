@@ -31,6 +31,23 @@ Widget buildProfileCard(VoidCallback save) {
 
 Select defaults to a sheet on Android/iOS, and a popover on macOS or Web. On Web, a touch tap at a viewport under 600 logical pixels opens the sheet. An explicit `presentation` takes priority. Supply a stable `value`, a list with unique typed values, and an `onChanged` callback; a null callback disables the control.
 
+## Complete Free catalog
+
+The [Free catalog matrix](example/FREE_CATALOG_ACCEPTANCE.md) links all 39 entries to the public API and runnable Gallery. Composite items such as Radio and SubMenu are documented through RadioGroup and Menu.
+
+For an explicit Select dialog, set `useDialog: true` on either constructor. If you used the interim `HeroSelectPresentation.dialog` enum case, replace that argument with `useDialog: true`; the restored three-case enum supports existing exhaustive switches.
+
+`HeroBottomSheet`, `HeroPopover`, and `HeroDialog` are also available independently of Select. For notifications spanning screens and modal routes, mount `HeroToastHost` above the Navigator:
+
+```dart
+MaterialApp(
+  builder: (context, child) => HeroToastHost(child: child!),
+  home: const MyHome(),
+);
+```
+
+Call `HeroToastHost.of(context).show('Saved')` from a screen or an overlay. The host displays a bounded set of notifications, retains a bounded FIFO waiting queue, and does not autofocus a toast. Look up the controller from the caller's `BuildContext` when showing a notification to use that subtree's theme. While a modal has focus, use `Alt+Shift+F8` to run the first visible notification action and `Alt+Shift+F9` to dismiss the first visible closable notification. These commands leave focus in the active route.
+
 ## Run the gallery
 
 From this directory, verify the package and start the gallery in Chrome.
@@ -72,7 +89,7 @@ HeroSelect<String>.multiple(
 )
 ```
 
-Multi-select stays open after a toggle. Use
-`HeroSelectPresentation.dialog` to request a dialog instead of the default
-adaptive presentation. The enum has a new member; downstream exhaustive
-switches over it must handle the dialog case.
+Multi-select stays open after a toggle. Pass `useDialog: true` to
+`HeroSelect<T>` or `HeroSelect<T>.multiple` to request an explicit dialog.
+Otherwise, `presentation` retains its three choices: adaptive (the default),
+popover, and bottom sheet.

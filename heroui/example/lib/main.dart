@@ -5,6 +5,31 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:heroui/heroui.dart';
 
+import 'catalog/scroll_shadow_demo.dart';
+import 'catalog/typography_demo.dart';
+import 'catalog/identity_demo.dart';
+import 'catalog/toast_demo.dart';
+import 'catalog/link_button_demo.dart';
+import 'catalog/skeleton_demo.dart';
+import 'catalog/alert_demo.dart';
+import 'catalog/tabs_demo.dart';
+import 'catalog/tag_group_demo.dart';
+import 'catalog/menu_demo.dart';
+import 'catalog/list_group_demo.dart';
+import 'catalog/popover_demo.dart';
+import 'catalog/overlay_feedback_demo.dart';
+import 'catalog/accordion_demo.dart';
+import 'catalog/control_field_demo.dart';
+import 'catalog/input_group_demo.dart';
+import 'catalog/input_otp_demo.dart';
+import 'catalog/text_area_demo.dart';
+import 'catalog/boolean_demo.dart';
+import 'catalog/bottom_sheet_demo.dart';
+import 'catalog/dialog_demo.dart';
+import 'catalog/separator_demo.dart';
+import 'catalog/radio_demo.dart';
+import 'catalog/slider_demo.dart';
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   // Keep the public gallery immediately usable by browser assistive tools.
@@ -26,7 +51,34 @@ enum Demo {
   label('Label', Icons.label_outline, 'Building blocks'),
   input('Input', Icons.edit_outlined, 'Building blocks'),
   description('Description', Icons.notes, 'Building blocks'),
-  fieldError('FieldError', Icons.error_outline, 'Building blocks');
+  fieldError('FieldError', Icons.error_outline, 'Building blocks'),
+  bottomSheet('BottomSheet', Icons.vertical_align_bottom, 'Overlays'),
+  dialog('Dialog', Icons.chat_bubble_outline, 'Overlays'),
+  separator('Separator', Icons.horizontal_rule, 'Building blocks'),
+  checkbox('Checkbox', Icons.check_box_outlined, 'Form controls'),
+  toggleSwitch('Switch', Icons.toggle_on_outlined, 'Form controls'),
+  radio('RadioGroup', Icons.radio_button_checked, 'Form controls'),
+  slider('Slider', Icons.tune, 'Form controls'),
+  inputGroup('InputGroup', Icons.input, 'Text editing'),
+  searchField('SearchField', Icons.search, 'Text editing'),
+  textArea('TextArea', Icons.subject, 'Text editing'),
+  inputOtp('InputOTP', Icons.pin_outlined, 'Text editing'),
+  controlField('ControlField', Icons.checklist, 'Form controls'),
+  accordion('Accordion', Icons.unfold_more, 'Navigation'),
+  popover('Popover', Icons.web_asset_outlined, 'Overlays'),
+  listGroup('ListGroup', Icons.list, 'Navigation'),
+  menu('Menu', Icons.menu_open, 'Overlays'),
+  tagGroup('TagGroup', Icons.label_outline, 'Navigation'),
+  tabs('Tabs', Icons.tab, 'Navigation'),
+  alert('Alert', Icons.info_outline, 'Feedback'),
+  skeleton('Skeleton', Icons.view_agenda_outlined, 'Feedback'),
+  skeletonGroup('SkeletonGroup', Icons.view_list_outlined, 'Feedback'),
+  linkButton('LinkButton', Icons.link, 'General'),
+  toast('Toast', Icons.notifications_outlined, 'Feedback'),
+  avatar('Avatar', Icons.account_circle_outlined, 'General'),
+  chip('Chip', Icons.local_offer_outlined, 'General'),
+  typography('Typography', Icons.text_fields, 'General'),
+  scrollShadow('ScrollShadow', Icons.vertical_align_center, 'General');
 
   const Demo(this.title, this.icon, this.group);
   final String title, group;
@@ -48,13 +100,11 @@ class _GalleryAppState extends State<GalleryApp> {
     themeMode: mode,
     theme: ThemeData(useMaterial3: true, brightness: Brightness.light),
     darkTheme: ThemeData(useMaterial3: true, brightness: Brightness.dark),
-    home: HeroTheme(
+    builder: (context, child) => HeroTheme(
       mode: mode,
-      child: Gallery(
-        mode: mode,
-        onMode: (value) => setState(() => mode = value),
-      ),
+      child: HeroToastHost(child: child!),
     ),
+    home: Gallery(mode: mode, onMode: (value) => setState(() => mode = value)),
   );
 }
 
@@ -224,6 +274,7 @@ class _Catalog extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = HeroTheme.of(context);
     return ListView(
+      key: const ValueKey('gallery-catalog'),
       padding: const EdgeInsets.all(16),
       children: [
         for (final group in [
@@ -231,6 +282,12 @@ class _Catalog extends StatelessWidget {
           'Components',
           'Examples',
           'Building blocks',
+          'Overlays',
+          'Form controls',
+          'Text editing',
+          'Navigation',
+          'Feedback',
+          'General',
         ]) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 14, 0, 7),
@@ -319,7 +376,8 @@ class _Detail extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Text(switch (demo) {
-                Demo.overview => 'Explore 12 of 39 Free HeroUI Native entries through adaptive Flutter components, semantic themes, and a working form.',
+                Demo.overview =>
+                  'Explore ${Demo.values.length - 2} of 39 Free HeroUI Native entries through adaptive Flutter components, semantic themes, and a working form.',
                 Demo.button => 'Express action hierarchy with variants, size, focus and a loading state.',
                 Demo.card =>
                   'Group content and actions on a consistent surface.',
@@ -339,6 +397,49 @@ class _Detail extends StatelessWidget {
                 Demo.description => 'Give users a hint alongside a field.',
                 Demo.fieldError =>
                   'Expose validation feedback as a live region.',
+                Demo.bottomSheet => 'Open a modal sheet with scrollable content and fixed actions.',
+                Demo.dialog => 'Confirm or cancel an action in a named modal.',
+                Demo.separator =>
+                  'Separate related areas with a thin or thick divider.',
+                Demo.checkbox =>
+                  'Toggle a controlled choice using touch or keyboard.',
+                Demo.toggleSwitch => 'Turn a setting on or off.',
+                Demo.radio => 'Pick one choice from a typed group.',
+                Demo.slider =>
+                  'Adjust a value or range using touch or keyboard.',
+                Demo.inputGroup =>
+                  'Compose a field with leading content and a trailing action.',
+                Demo.searchField => 'Edit, submit or clear a search query.',
+                Demo.textArea => 'Edit and validate multiline text.',
+                Demo.inputOtp =>
+                  'Enter or paste a code into a segmented field.',
+                Demo.controlField =>
+                  'Compose a choice indicator, label and supporting text.',
+                Demo.accordion =>
+                  'Expand one or several sections via touch or keyboard.',
+                Demo.popover =>
+                  'Show supplementary content near a trigger or in a sheet.',
+                Demo.listGroup => 'Group actionable rows on a themed surface.',
+                Demo.menu =>
+                  'Present grouped actions with nested content and selection.',
+                Demo.tagGroup =>
+                  'Select and remove tags with independent actions.',
+                Demo.tabs => 'Switch between tabs and their associated panels.',
+                Demo.alert =>
+                  'Give persistent status feedback in light and dark themes.',
+                Demo.skeleton =>
+                  'Show a loading placeholder before revealing content.',
+                Demo.skeletonGroup =>
+                  'Keep related loading placeholders synchronized.',
+                Demo.linkButton => 'Trigger a link-styled action with the Button interaction model.',
+                Demo.toast =>
+                  'Show bounded notifications across screens and overlays.',
+                Demo.avatar => 'Show an identified image or fallback initials.',
+                Demo.chip => 'Show a compact badge in Native display variants.',
+                Demo.typography =>
+                  'Build a readable text hierarchy with heading semantics.',
+                Demo.scrollShadow =>
+                  'Reveal more content through directional scroll-edge fading.',
               }, style: TextStyle(color: t.muted, height: 1.5, fontSize: 15)),
               const SizedBox(height: 26),
               switch (demo) {
@@ -349,6 +450,40 @@ class _Detail extends StatelessWidget {
                 Demo.select => const _SelectDemo(),
                 Demo.surface => const _Surfaces(),
                 Demo.form => const ProfileForm(),
+                Demo.bottomSheet => const BottomSheetDemo(),
+                Demo.dialog => const DialogDemo(),
+                Demo.separator => const SeparatorDemo(),
+                Demo.checkbox => const CheckboxDemo(),
+                Demo.toggleSwitch => const SwitchDemo(),
+                Demo.radio => const HeroRadioDemo(),
+                Demo.slider => const SliderDemo(),
+                Demo.inputGroup => const InputGroupDemo(),
+                Demo.searchField => const SearchFieldDemo(),
+                Demo.textArea => const TextAreaDemo(),
+                Demo.inputOtp => const InputOtpDemo(),
+                Demo.controlField => const HeroControlFieldDemo(),
+                Demo.accordion => const AccordionDemo(),
+                Demo.popover => const PopoverDemo(),
+                Demo.listGroup => const ListGroupDemo(),
+                Demo.menu => const MenuDemo(),
+                Demo.tagGroup => const HeroTagGroupDemo(),
+                Demo.tabs => const HeroTabsDemo(),
+                Demo.alert => const AlertDemo(),
+                Demo.skeleton => const HeroSkeletonDemo(),
+                Demo.skeletonGroup => const HeroSkeletonGroupDemo(),
+                Demo.linkButton => const HeroLinkButtonDemo(),
+                Demo.toast => const Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    OverlayFeedbackDemo(),
+                    SizedBox(height: 20),
+                    ToastDemo(),
+                  ],
+                ),
+                Demo.avatar => const CatalogAvatarDemo(),
+                Demo.chip => const CatalogChipDemo(),
+                Demo.typography => const HeroTypographyDemo(),
+                Demo.scrollShadow => const ScrollShadowDemo(),
                 _ => _BuildingBlock(demo: demo),
               },
             ],
@@ -762,8 +897,8 @@ class _SelectDemo extends StatefulWidget {
 }
 
 class _SelectDemoState extends State<_SelectDemo> {
-  final selected = <HeroSelectPresentation, String>{};
-  final multi = <HeroSelectPresentation, Set<String>>{};
+  final selected = <(HeroSelectPresentation, bool), String>{};
+  final multi = <bool, Set<String>>{};
   static const interests = [
     HeroSelectOption(
       'motion',
@@ -780,18 +915,22 @@ class _SelectDemoState extends State<_SelectDemo> {
     HeroSelectOption('tooling', 'Tooling', group: 'Engineering'),
     HeroSelectOption('labs', 'Labs', group: 'Engineering', enabled: false),
   ];
-  Widget _single(HeroSelectPresentation mode) => HeroSelect<String>(
-    label: switch (mode) {
-      HeroSelectPresentation.adaptive => 'Adaptive role',
-      HeroSelectPresentation.popover => 'Always popover',
-      HeroSelectPresentation.bottomSheet => 'Always bottom sheet',
-      HeroSelectPresentation.dialog => 'Always dialog',
-    },
-    presentation: mode,
-    options: roles,
-    value: selected[mode],
-    onChanged: (value) => setState(() => selected[mode] = value),
-  );
+  Widget _single(HeroSelectPresentation mode, {bool useDialog = false}) =>
+      HeroSelect<String>(
+        label: useDialog
+            ? 'Always dialog'
+            : switch (mode) {
+                HeroSelectPresentation.adaptive => 'Adaptive role',
+                HeroSelectPresentation.popover => 'Always popover',
+                HeroSelectPresentation.bottomSheet => 'Always bottom sheet',
+              },
+        presentation: mode,
+        useDialog: useDialog,
+        options: roles,
+        value: selected[(mode, useDialog)],
+        onChanged: (value) =>
+            setState(() => selected[(mode, useDialog)] = value),
+      );
 
   @override
   Widget build(BuildContext context) => HeroCard(
@@ -806,25 +945,21 @@ class _SelectDemoState extends State<_SelectDemo> {
           HeroSelectPresentation.adaptive,
           HeroSelectPresentation.popover,
         ]) ...[_single(mode), const SizedBox(height: 14)],
-        for (final mode in [
-          HeroSelectPresentation.adaptive,
-          HeroSelectPresentation.dialog,
-        ]) ...[
+        for (final useDialog in [false, true]) ...[
           HeroSelect<String>.multiple(
-            label: mode == HeroSelectPresentation.dialog
-                ? 'Dialog interests'
-                : 'Adaptive interests',
-            presentation: mode,
+            label: useDialog ? 'Dialog interests' : 'Adaptive interests',
+            useDialog: useDialog,
             options: interests,
-            values: multi[mode] ?? const {},
-            onChangedMultiple: (value) => setState(() => multi[mode] = value),
+            values: multi[useDialog] ?? const {},
+            onChangedMultiple: (value) =>
+                setState(() => multi[useDialog] = value),
           ),
           const SizedBox(height: 14),
         ],
-        for (final mode in [
-          HeroSelectPresentation.bottomSheet,
-          HeroSelectPresentation.dialog,
-        ]) ...[_single(mode), const SizedBox(height: 14)],
+        _single(HeroSelectPresentation.bottomSheet),
+        const SizedBox(height: 14),
+        _single(HeroSelectPresentation.adaptive, useDialog: true),
+        const SizedBox(height: 14),
         const HeroSelect<String>(
           label: 'Disabled select',
           options: roles,
