@@ -244,6 +244,7 @@ void main() {
           // label globally: the trigger can repeat the selected choice.
           final data = tester.getSemantics(option(label)).getSemanticsData();
           expect(data.label, label);
+          expect(_hasFlag(data, SemanticsFlag.hasSelectedState), isTrue);
           expect(_hasFlag(data, SemanticsFlag.hasEnabledState), isTrue);
           expect(_hasFlag(data, SemanticsFlag.isSelected), selected);
           expect(_hasFlag(data, SemanticsFlag.isEnabled), enabled);

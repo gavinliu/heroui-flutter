@@ -207,61 +207,68 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
         child: HeroControlScope(
           child: ValueListenableBuilder(
             valueListenable: _routeRevision,
-            builder: (context, _, _) => SafeArea(
-              top: false,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(context).height * .65,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ListTile(
-                        title: Semantics(
-                          header: true,
-                          child: Text(widget.label),
+            builder: (context, _, _) {
+              // MediaQuery can rebuild this subtree independently of the
+              // route builder after the trigger has gone away.
+              if (!mounted || !identical(_modalRoute, route)) {
+                return const SizedBox.shrink();
+              }
+              return SafeArea(
+                top: false,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * .65,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ListTile(
+                          title: Semantics(
+                            header: true,
+                            child: Text(widget.label),
+                          ),
+                          trailing: HeroCloseButton(
+                            semanticLabel: 'Close options',
+                            onPressed: close,
+                          ),
                         ),
-                        trailing: HeroCloseButton(
-                          semanticLabel: 'Close options',
-                          onPressed: close,
-                        ),
-                      ),
-                      Flexible(
-                        child: ListView(
-                          shrinkWrap: true,
-                          children: _grouped(
-                            (option) => ListTile(
-                              key: ValueKey(option.value),
-                              enabled: _enabled && option.enabled,
-                              selected: _selected(option.value),
-                              textColor: t.foreground,
-                              selectedColor: t.foreground,
-                              selectedTileColor: t.neutral,
-                              title: _optionLabel(option),
-                              trailing: _selected(option.value)
-                                  ? Icon(Icons.check, color: t.accent)
-                                  : null,
-                              onTap: _enabled && option.enabled
-                                  ? () {
-                                      if (!canInteract()) return;
-                                      if (_multiple) {
-                                        _choose(option.value);
-                                      } else {
-                                        close(option.value);
+                        Flexible(
+                          child: ListView(
+                            shrinkWrap: true,
+                            children: _grouped(
+                              (option) => ListTile(
+                                key: ValueKey(option.value),
+                                enabled: _enabled && option.enabled,
+                                selected: _selected(option.value),
+                                textColor: t.foreground,
+                                selectedColor: t.foreground,
+                                selectedTileColor: t.neutral,
+                                title: _optionLabel(option),
+                                trailing: _selected(option.value)
+                                    ? Icon(Icons.check, color: t.accent)
+                                    : null,
+                                onTap: _enabled && option.enabled
+                                    ? () {
+                                        if (!canInteract()) return;
+                                        if (_multiple) {
+                                          _choose(option.value);
+                                        } else {
+                                          close(option.value);
+                                        }
                                       }
-                                    }
-                                  : null,
-                            ),
-                          ).toList(),
+                                    : null,
+                              ),
+                            ).toList(),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ),
       );
