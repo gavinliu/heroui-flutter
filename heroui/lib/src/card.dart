@@ -2,6 +2,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'surface.dart';
 import 'theme.dart';
 
 enum HeroCardVariant { defaultSurface, secondary, transparent, tertiary }
@@ -12,58 +13,62 @@ class HeroCard extends StatelessWidget {
     this.header,
     required this.child,
     this.footer,
+    this.title,
+    this.description,
     this.variant = HeroCardVariant.defaultSurface,
     this.padding = const EdgeInsets.all(16),
   });
   final Widget? header, footer;
   final Widget child;
+  final String? title, description;
   final HeroCardVariant variant;
   final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
     final t = HeroTheme.of(context);
-    final raised =
-        variant != HeroCardVariant.transparent &&
-        HeroTheme.brightnessOf(context) == Brightness.light;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: switch (variant) {
-          HeroCardVariant.defaultSurface => t.surface,
-          HeroCardVariant.secondary => t.surfaceSecondary,
-          HeroCardVariant.tertiary => t.surfaceTertiary,
-          HeroCardVariant.transparent => null,
-        },
-        boxShadow: raised
-            ? const [
-                BoxShadow(
-                  color: Color(0x0a000000),
-                  offset: Offset(0, 2),
-                  blurRadius: 4,
-                ),
-                BoxShadow(
-                  color: Color(0x0f000000),
-                  offset: Offset(0, 1),
-                  blurRadius: 2,
-                ),
-              ]
-            : null,
-        borderRadius: BorderRadius.circular(t.surfaceRadius),
-      ),
-      child: Padding(
-        padding: padding,
-        child: DefaultTextStyle.merge(
-          style: TextStyle(color: t.foreground),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (header != null) ...[header!, const SizedBox(height: 12)],
-              child,
-              if (footer != null) ...[const SizedBox(height: 12), footer!],
-            ],
-          ),
-        ),
+    return HeroSurface(
+      variant: switch (variant) {
+        HeroCardVariant.defaultSurface => HeroSurfaceVariant.defaultSurface,
+        HeroCardVariant.secondary => HeroSurfaceVariant.secondary,
+        HeroCardVariant.tertiary => HeroSurfaceVariant.tertiary,
+        HeroCardVariant.transparent => HeroSurfaceVariant.transparent,
+      },
+      padding: padding,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          if (title != null || description != null || header != null)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 4,
+              children: [
+                if (title != null)
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      title!,
+                      style: TextStyle(
+                        color: t.foreground,
+                        fontSize: 18,
+                        height: 28 / 18,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                if (description != null)
+                  Text(
+                    description!,
+                    style: TextStyle(color: t.muted, fontSize: 16, height: 1.5),
+                  ),
+                ?header,
+              ],
+            ),
+          child,
+          ?footer,
+        ],
       ),
     );
   }

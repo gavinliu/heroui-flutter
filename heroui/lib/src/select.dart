@@ -5,18 +5,26 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'field_label.dart';
+import 'close_button.dart';
+import 'field_parts.dart';
 import 'theme.dart';
 import 'touch_input.dart' if (dart.library.js_interop) 'touch_input_web.dart';
 
-enum HeroSelectPresentation { adaptive, popover, bottomSheet }
+enum HeroSelectPresentation { adaptive, popover, bottomSheet, dialog }
 
 @immutable
 class HeroSelectOption<T extends Object> {
-  const HeroSelectOption(this.value, this.label, {this.enabled = true});
+  const HeroSelectOption(
+    this.value,
+    this.label, {
+    this.enabled = true,
+    this.description,
+    this.group,
+  });
   final T value;
   final String label;
   final bool enabled;
+  final String? description, group;
 }
 
 /// A controlled single-select. Menus and sheets share the same item values and
@@ -34,12 +42,31 @@ class HeroSelect<T extends Object> extends StatefulWidget {
     this.requiredField = false,
     this.presentation = HeroSelectPresentation.adaptive,
     this.focusNode,
-  });
+  }) : values = null,
+       onChangedMultiple = null;
+
+  /// A controlled multi-select that reports an immutable selection on each toggle.
+  const HeroSelect.multiple({
+    super.key,
+    required this.label,
+    required this.options,
+    required Set<T> this.values,
+    required this.onChangedMultiple,
+    this.placeholder = 'Select options',
+    this.description,
+    this.errorText,
+    this.requiredField = false,
+    this.presentation = HeroSelectPresentation.adaptive,
+    this.focusNode,
+  }) : value = null,
+       onChanged = null;
 
   final String label, placeholder;
   final List<HeroSelectOption<T>> options;
   final T? value;
   final ValueChanged<T>? onChanged;
+  final Set<T>? values;
+  final ValueChanged<Set<T>>? onChangedMultiple;
   final String? description, errorText;
   final bool requiredField;
   final HeroSelectPresentation presentation;
@@ -60,12 +87,29 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
     debugLabel: 'HeroSelect first option',
   );
   FocusNode get _focus => widget.focusNode ?? _internalFocus;
-  bool _touch = false, _sheetOpen = false, _open = false;
+  final _routeRevision = ValueNotifier<int>(0);
+  bool _touch = false, _routeOpen = false, _open = false;
+
+  bool get _multiple => widget.values != null;
+  bool get _enabled =>
+      _multiple ? widget.onChangedMultiple != null : widget.onChanged != null;
+  bool _selected(T value) =>
+      widget.values?.contains(value) ?? widget.value == value;
+
+  @override
+  void didUpdateWidget(covariant HeroSelect<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_routeOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _routeOpen) _routeRevision.value++;
+      });
+    }
+  }
 
   bool _usesSheet(BuildContext context) {
     return switch (widget.presentation) {
       HeroSelectPresentation.bottomSheet => true,
-      HeroSelectPresentation.popover => false,
+      HeroSelectPresentation.popover || HeroSelectPresentation.dialog => false,
       HeroSelectPresentation.adaptive =>
         kIsWeb
             ? (_touch || hasTouchInput) &&
@@ -76,15 +120,46 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
   }
 
   void _choose(T value) {
-    if (widget.value != value &&
-        widget.options.any((o) => o.enabled && o.value == value)) {
+    if (!_enabled || !widget.options.any((o) => o.enabled && o.value == value)) {
+      return;
+    }
+    if (_multiple) {
+      final next = {...widget.values!};
+      if (!next.remove(value)) next.add(value);
+      widget.onChangedMultiple?.call(Set<T>.unmodifiable(next));
+    } else if (widget.value != value) {
       widget.onChanged?.call(value);
     }
   }
 
+  Widget _groupLabel(String name) => Padding(
+    padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+    child: Semantics(header: true, child: HeroDescription(name)),
+  );
+
+  Widget _optionLabel(HeroSelectOption<T> option) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(option.label),
+      if (option.description != null) HeroDescription(option.description!),
+    ],
+  );
+
+  Iterable<Widget> _grouped(Widget Function(HeroSelectOption<T>) item) sync* {
+    String? previous;
+    for (final option in widget.options) {
+      final group = option.group;
+      if (group != null && group != previous) yield _groupLabel(group);
+      yield item(option);
+      previous = group;
+    }
+  }
+
   Future<void> _activate(BuildContext context) async {
-    if (widget.onChanged == null || _sheetOpen) return;
-    if (!_usesSheet(context)) {
+    if (!_enabled || _routeOpen) return;
+    final dialog = widget.presentation == HeroSelectPresentation.dialog;
+    if (!dialog && !_usesSheet(context)) {
       if (_menu.isOpen) {
         _menu.close();
       } else {
@@ -97,66 +172,101 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
       }
       return;
     }
-    _sheetOpen = true;
-    setState(() => _open = true);
     final t = HeroTheme.of(context);
-    final result = await showModalBottomSheet<T>(
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      backgroundColor: t.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(t.surfaceRadius),
-        ),
-      ),
-      builder: (context) => SafeArea(
-        top: false,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * .65,
-          ),
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
-            children: [
-              ListTile(
-                title: Text(
-                  widget.label,
-                  style: TextStyle(
-                    color: t.foreground,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                trailing: IconButton(
-                  tooltip: 'Close options',
-                  icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.pop(context),
+    final brightness = HeroTheme.brightnessOf(context);
+    _routeOpen = true;
+    setState(() => _open = true);
+    Widget content(BuildContext routeContext) => HeroTheme(
+      mode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+      light: t,
+      dark: t,
+      child: HeroControlScope(
+        child: ValueListenableBuilder(
+          valueListenable: _routeRevision,
+          builder: (context, _, _) => SafeArea(
+            top: false,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * .65,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ListTile(
+                      title: Semantics(header: true, child: Text(widget.label)),
+                      trailing: HeroCloseButton(
+                        semanticLabel: 'Close options',
+                        onPressed: () => Navigator.pop(routeContext),
+                      ),
+                    ),
+                    Flexible(
+                      child: ListView(
+                        shrinkWrap: true,
+                        children: _grouped(
+                          (option) => ListTile(
+                            key: ValueKey(option.value),
+                            enabled: _enabled && option.enabled,
+                            selected: _selected(option.value),
+                            textColor: t.foreground,
+                            selectedColor: t.foreground,
+                            selectedTileColor: t.neutral,
+                            title: _optionLabel(option),
+                            trailing: _selected(option.value)
+                                ? Icon(Icons.check, color: t.accent)
+                                : null,
+                            onTap: _enabled && option.enabled
+                                ? () {
+                                    if (_multiple) {
+                                      _choose(option.value);
+                                    } else {
+                                      Navigator.pop(routeContext, option.value);
+                                    }
+                                  }
+                                : null,
+                          ),
+                        ).toList(),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              for (final option in widget.options)
-                ListTile(
-                  enabled: option.enabled,
-                  selected: option.value == widget.value,
-                  textColor: t.foreground,
-                  selectedColor: t.accent,
-                  title: Text(option.label),
-                  trailing: option.value == widget.value
-                      ? Icon(Icons.check, color: t.accent)
-                      : null,
-                  onTap: option.enabled
-                      ? () => Navigator.pop(context, option.value)
-                      : null,
-                ),
-            ],
+            ),
           ),
         ),
       ),
     );
+    final result = dialog
+        ? await showDialog<T>(
+            context: context,
+            barrierColor: Colors.black26,
+            builder: (context) => Dialog(
+              backgroundColor: t.overlay,
+              surfaceTintColor: Colors.transparent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(t.surfaceRadius),
+              ),
+              child: SizedBox(width: 400, child: content(context)),
+            ),
+          )
+        : await showModalBottomSheet<T>(
+            context: context,
+            useSafeArea: true,
+            isScrollControlled: true,
+            backgroundColor: t.overlay,
+            barrierColor: Colors.black26,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(t.surfaceRadius),
+              ),
+            ),
+            builder: content,
+          );
     if (!mounted) return;
-    _sheetOpen = false;
+    _routeOpen = false;
     setState(() => _open = false);
-    _focus.requestFocus();
+    if (_enabled) _focus.requestFocus();
     if (result != null) _choose(result);
   }
 
@@ -164,17 +274,18 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
   void dispose() {
     _firstOption.dispose();
     _internalFocus.dispose();
+    _routeRevision.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final t = HeroTheme.of(context);
-    final label = widget.options
-        .where((o) => o.value == widget.value)
-        .firstOrNull
-        ?.label;
-    final enabled = widget.onChanged != null;
+    final selected = widget.options.where((o) => _selected(o.value));
+    final label = selected.isEmpty
+        ? null
+        : selected.map((o) => o.label).join(', ');
+    final enabled = _enabled;
     final invalid = widget.errorText != null;
     final firstEnabled = widget.options.where((o) => o.enabled).firstOrNull;
     return HeroControlScope(
@@ -188,14 +299,16 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  HeroFieldLabel(
-                    label: widget.label,
-                    color: invalid
-                        ? t.danger
-                        : enabled
-                        ? t.foreground
-                        : t.muted,
-                    requiredField: widget.requiredField,
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: ExcludeSemantics(
+                      child: HeroLabel(
+                        label: widget.label,
+                        invalid: invalid,
+                        enabled: enabled,
+                        requiredField: widget.requiredField,
+                      ),
+                    ),
                   ),
                   MenuAnchor(
                     controller: _menu,
@@ -211,7 +324,7 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
                     },
                     style: MenuStyle(
                       visualDensity: VisualDensity.standard,
-                      backgroundColor: WidgetStatePropertyAll(t.surface),
+                      backgroundColor: WidgetStatePropertyAll(t.overlay),
                       surfaceTintColor: const WidgetStatePropertyAll(
                         Colors.transparent,
                       ),
@@ -220,37 +333,46 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
                       side: WidgetStatePropertyAll(BorderSide(color: t.border)),
                       shape: WidgetStatePropertyAll(
                         RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(t.controlRadius),
+                          borderRadius: BorderRadius.circular(t.surfaceRadius),
                         ),
                       ),
                     ),
-                    menuChildren: [
-                      for (final option in widget.options)
-                        MenuItemButton(
-                          style: ButtonStyle(
-                            shape: WidgetStatePropertyAll(
-                              RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(
-                                  t.controlRadius / 2,
-                                ),
+                    menuChildren: _grouped(
+                      (option) => MenuItemButton(
+                        key: ValueKey(option.value),
+                        closeOnActivate: !_multiple,
+                        style: ButtonStyle(
+                          foregroundColor: WidgetStateProperty.resolveWith(
+                            (states) => states.contains(WidgetState.disabled)
+                                ? t.muted
+                                : t.foreground,
+                          ),
+                          backgroundColor: _selected(option.value)
+                              ? WidgetStatePropertyAll(t.neutral)
+                              : null,
+                          shape: WidgetStatePropertyAll(
+                            RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(
+                                t.controlRadius,
                               ),
                             ),
                           ),
-                          focusNode: identical(option, firstEnabled)
-                              ? _firstOption
-                              : null,
-                          onPressed: option.enabled
-                              ? () => _choose(option.value)
-                              : null,
-                          trailingIcon: option.value == widget.value
-                              ? Icon(Icons.check, color: t.accent, size: 18)
-                              : null,
-                          child: Semantics(
-                            selected: option.value == widget.value,
-                            child: Text(option.label),
-                          ),
                         ),
-                    ],
+                        focusNode: identical(option, firstEnabled)
+                            ? _firstOption
+                            : null,
+                        onPressed: enabled && option.enabled
+                            ? () => _choose(option.value)
+                            : null,
+                        trailingIcon: _selected(option.value)
+                            ? Icon(Icons.check, color: t.accent, size: 18)
+                            : null,
+                        child: Semantics(
+                          selected: _selected(option.value),
+                          child: _optionLabel(option),
+                        ),
+                      ),
+                    ).toList(),
                     builder: (context, controller, child) => Listener(
                       onPointerDown: (event) =>
                           _touch = event.kind == PointerDeviceKind.touch,
@@ -270,7 +392,9 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
                             ),
                           },
                           child: Semantics(
-                            label: widget.label,
+                            label: widget.requiredField
+                                ? '${widget.label} *'
+                                : widget.label,
                             expanded: _open,
                             child: TextButton(
                               focusNode: _focus,
@@ -297,14 +421,14 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
                                 ),
                                 textStyle: const WidgetStatePropertyAll(
                                   TextStyle(
-                                    fontSize: 15,
+                                    fontSize: 16,
                                     fontWeight: FontWeight.w400,
                                   ),
                                 ),
                                 backgroundColor: WidgetStatePropertyAll(
                                   enabled
-                                      ? t.surface
-                                      : t.surface.withValues(alpha: .55),
+                                      ? t.field
+                                      : t.field.withValues(alpha: .55),
                                 ),
                                 foregroundColor: WidgetStatePropertyAll(
                                   enabled && label != null
@@ -356,16 +480,9 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
                   if (widget.errorText != null || widget.description != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
-                      child: Semantics(
-                        liveRegion: invalid,
-                        child: Text(
-                          widget.errorText ?? widget.description!,
-                          style: TextStyle(
-                            color: invalid ? t.danger : t.muted,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
+                      child: invalid
+                          ? HeroFieldError(widget.errorText!)
+                          : HeroDescription(widget.description!),
                     ),
                 ],
               ),

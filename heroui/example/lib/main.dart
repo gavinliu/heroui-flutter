@@ -18,7 +18,15 @@ enum Demo {
   card('Card', Icons.dashboard_outlined, 'Components'),
   textField('TextField', Icons.text_fields, 'Components'),
   select('Select', Icons.list_alt_outlined, 'Components'),
-  form('Profile form', Icons.person_outline, 'Examples');
+  form('Profile form', Icons.person_outline, 'Examples'),
+  pressable('PressableFeedback', Icons.touch_app_outlined, 'Building blocks'),
+  spinner('Spinner', Icons.refresh, 'Building blocks'),
+  closeButton('CloseButton', Icons.close, 'Building blocks'),
+  surface('Surface', Icons.layers_outlined, 'Building blocks'),
+  label('Label', Icons.label_outline, 'Building blocks'),
+  input('Input', Icons.edit_outlined, 'Building blocks'),
+  description('Description', Icons.notes, 'Building blocks'),
+  fieldError('FieldError', Icons.error_outline, 'Building blocks');
 
   const Demo(this.title, this.icon, this.group);
   final String title, group;
@@ -218,7 +226,12 @@ class _Catalog extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        for (final group in ['Start here', 'Components', 'Examples']) ...[
+        for (final group in [
+          'Start here',
+          'Components',
+          'Examples',
+          'Building blocks',
+        ]) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 14, 0, 7),
             child: Text(
@@ -306,14 +319,26 @@ class _Detail extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Text(switch (demo) {
-                Demo.overview => 'Explore the HeroUI v3 design language through adaptive Flutter components, semantic themes, and a working form.',
+                Demo.overview => 'Explore 12 of 39 Free HeroUI Native entries through adaptive Flutter components, semantic themes, and a working form.',
                 Demo.button => 'Express action hierarchy with variants, size, focus and a loading state.',
                 Demo.card =>
                   'Group content and actions on a consistent surface.',
                 Demo.textField => 'Label inputs, guide users and expose validation alongside their text.',
-                Demo.select => 'Choose one value with an anchored menu or a touch-friendly sheet.',
+                Demo.select => 'Choose one or more values with an adaptive menu, sheet, or explicit dialog.',
                 Demo.form =>
                   'A working example that combines all four components.',
+                Demo.pressable => 'Compose custom actions with press feedback.',
+                Demo.spinner => 'Show progress at three sizes.',
+                Demo.closeButton =>
+                  'Dismiss an item with an accessible action.',
+                Demo.surface =>
+                  'Build containers with independent themed layers.',
+                Demo.label =>
+                  'Identify an input and optionally mark it required.',
+                Demo.input => 'Edit text with a standalone themed input.',
+                Demo.description => 'Give users a hint alongside a field.',
+                Demo.fieldError =>
+                  'Expose validation feedback as a live region.',
               }, style: TextStyle(color: t.muted, height: 1.5, fontSize: 15)),
               const SizedBox(height: 26),
               switch (demo) {
@@ -323,6 +348,7 @@ class _Detail extends StatelessWidget {
                 Demo.textField => const _Fields(),
                 Demo.select => const _SelectDemo(),
                 Demo.form => const ProfileForm(),
+                _ => _BuildingBlock(demo: demo),
               },
             ],
           ),
@@ -395,6 +421,115 @@ class _Overview extends StatelessWidget {
   }
 }
 
+class _BuildingBlock extends StatefulWidget {
+  const _BuildingBlock({required this.demo});
+  final Demo demo;
+
+  @override
+  State<_BuildingBlock> createState() => _BuildingBlockState();
+}
+
+class _BuildingBlockState extends State<_BuildingBlock> {
+  String? action;
+  bool closed = false;
+
+  @override
+  Widget build(BuildContext context) => HeroCard(
+    title: 'Try it',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 16,
+      children: [
+        switch (widget.demo) {
+          Demo.pressable => Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              for (final feedback in HeroFeedback.values)
+                HeroPressableFeedback(
+                  onPressed: () => setState(() => action = feedback.name),
+                  feedback: feedback,
+                  child: Text(feedback.name),
+                ),
+            ],
+          ),
+          Demo.spinner => const Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 16,
+            children: [
+              HeroSpinner(
+                size: HeroSize.small,
+                semanticLabel: 'Small loading indicator',
+              ),
+              HeroSpinner(semanticLabel: 'Medium loading indicator'),
+              HeroSpinner(
+                size: HeroSize.large,
+                semanticLabel: 'Large loading indicator',
+              ),
+            ],
+          ),
+          Demo.closeButton =>
+            closed
+                ? HeroButton(
+                    onPressed: () => setState(() => closed = false),
+                    child: const Text('Restore notice'),
+                  )
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Dismissible notice'),
+                      HeroCloseButton(
+                        onPressed: () => setState(() => closed = true),
+                      ),
+                    ],
+                  ),
+          Demo.surface => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              for (final variant in HeroSurfaceVariant.values)
+                HeroSurface(
+                  variant: variant,
+                  child: Text(switch (variant) {
+                    HeroSurfaceVariant.defaultSurface => 'Default surface',
+                    HeroSurfaceVariant.secondary => 'Secondary surface',
+                    HeroSurfaceVariant.tertiary => 'Tertiary surface',
+                    HeroSurfaceVariant.transparent => 'Transparent surface',
+                  }),
+                ),
+            ],
+          ),
+          Demo.label => const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
+            children: [
+              HeroLabel(label: 'Workspace name', requiredField: true),
+              HeroLabel(label: 'Invalid label', invalid: true),
+              HeroLabel(
+                label: 'Disabled label',
+                requiredField: true,
+                enabled: false,
+              ),
+            ],
+          ),
+          Demo.input => const HeroInput(
+            semanticLabel: 'Standalone workspace',
+            placeholder: 'My workspace',
+          ),
+          Demo.description => const HeroDescription(
+            'Choose a name people will recognize.',
+          ),
+          Demo.fieldError => const HeroFieldError(
+            'A workspace name is required.',
+          ),
+          _ => const SizedBox.shrink(),
+        },
+        if (action != null) Text('Feedback: $action'),
+      ],
+    ),
+  );
+}
+
 class _Heading extends StatelessWidget {
   const _Heading(this.text);
   final String text;
@@ -420,6 +555,13 @@ class _ButtonsState extends State<_Buttons> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        HeroButton(
+          isIconOnly: true,
+          semanticLabel: 'Add item',
+          variant: HeroButtonVariant.outline,
+          onPressed: () => setState(() => last = 'Pressed: Add item'),
+          child: const Icon(Icons.add),
+        ),
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -480,7 +622,8 @@ class _Cards extends StatelessWidget {
       ),
       const HeroCard(
         variant: HeroCardVariant.secondary,
-        header: _Heading('Secondary'),
+        title: 'Secondary',
+        description: 'A workspace snapshot for the Design team.',
         footer: Text('Last updated today'),
         child: Text('The Design workspace has three active projects.'),
       ),
@@ -570,27 +713,68 @@ class _SelectDemo extends StatefulWidget {
 
 class _SelectDemoState extends State<_SelectDemo> {
   final selected = <HeroSelectPresentation, String>{};
+  final multi = <HeroSelectPresentation, Set<String>>{};
+  static const interests = [
+    HeroSelectOption(
+      'motion',
+      'Motion',
+      group: 'Design',
+      description: 'Transitions and timing',
+    ),
+    HeroSelectOption(
+      'color',
+      'Color',
+      group: 'Design',
+      description: 'Palette and contrast',
+    ),
+    HeroSelectOption('tooling', 'Tooling', group: 'Engineering'),
+    HeroSelectOption('labs', 'Labs', group: 'Engineering', enabled: false),
+  ];
+  Widget _single(HeroSelectPresentation mode) => HeroSelect<String>(
+    label: switch (mode) {
+      HeroSelectPresentation.adaptive => 'Adaptive role',
+      HeroSelectPresentation.popover => 'Always popover',
+      HeroSelectPresentation.bottomSheet => 'Always bottom sheet',
+      HeroSelectPresentation.dialog => 'Always dialog',
+    },
+    presentation: mode,
+    options: roles,
+    value: selected[mode],
+    onChanged: (value) => setState(() => selected[mode] = value),
+  );
+
   @override
   Widget build(BuildContext context) => HeroCard(
     variant: HeroCardVariant.transparent,
-    header: const _Heading('Adaptive presentation'),
+    title: 'Adaptive presentation',
+    description:
+        'Multi-select keeps its overlay open while you toggle choices.',
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final mode in HeroSelectPresentation.values) ...[
-          HeroSelect<String>(
-            label: switch (mode) {
-              HeroSelectPresentation.adaptive => 'Adaptive role',
-              HeroSelectPresentation.popover => 'Always popover',
-              HeroSelectPresentation.bottomSheet => 'Always bottom sheet',
-            },
+        for (final mode in [
+          HeroSelectPresentation.adaptive,
+          HeroSelectPresentation.popover,
+        ]) ...[_single(mode), const SizedBox(height: 14)],
+        for (final mode in [
+          HeroSelectPresentation.adaptive,
+          HeroSelectPresentation.dialog,
+        ]) ...[
+          HeroSelect<String>.multiple(
+            label: mode == HeroSelectPresentation.dialog
+                ? 'Dialog interests'
+                : 'Adaptive interests',
             presentation: mode,
-            options: roles,
-            value: selected[mode],
-            onChanged: (value) => setState(() => selected[mode] = value),
+            options: interests,
+            values: multi[mode] ?? const {},
+            onChangedMultiple: (value) => setState(() => multi[mode] = value),
           ),
           const SizedBox(height: 14),
         ],
+        for (final mode in [
+          HeroSelectPresentation.bottomSheet,
+          HeroSelectPresentation.dialog,
+        ]) ...[_single(mode), const SizedBox(height: 14)],
         const HeroSelect<String>(
           label: 'Disabled select',
           options: roles,

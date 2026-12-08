@@ -22,7 +22,7 @@ void main() {
     final capture = find.byKey(const ValueKey('card-paint'));
     const modes = [
       (ThemeMode.light, [0xffffffff, 0xefeff0ff, 0xeaeaebff, 0xab96d8ff]),
-      (ThemeMode.dark, [0x202023ff, 0x232325ff, 0x262728ff, 0xab96d8ff]),
+      (ThemeMode.dark, [0x18181bff, 0x232325ff, 0x262728ff, 0xab96d8ff]),
     ];
     for (final (mode, colors) in modes) {
       await tester.pumpWidget(
@@ -100,8 +100,8 @@ void main() {
     final capture = find.byKey(paint);
     const scopedBorder = Color(0xffa678be);
     for (final (mode, light, expectedBorder, expectedSurface) in [
-      (ThemeMode.light, null, 0xdedee3ff, 0xffffffff),
-      (ThemeMode.dark, null, 0x3a3a41ff, 0x202023ff),
+      (ThemeMode.light, null, 0xdedee0ff, 0xffffffff),
+      (ThemeMode.dark, null, 0x28282cff, 0x18181bff),
       (
         ThemeMode.light,
         HeroTokens.light.copyWith(border: scopedBorder),
