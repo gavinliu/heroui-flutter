@@ -91,7 +91,7 @@ void main() {
       }
 
       for (final (mode, foreground) in [
-        ('Dark', const Color(0xfffafafa)),
+        ('Dark', const Color(0xfffcfcfc)),
         ('Light', const Color(0xff18181b)),
       ]) {
         await tester.tap(find.byTooltip('Appearance'));

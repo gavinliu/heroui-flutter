@@ -39,7 +39,7 @@ void main() {
     ];
     const appearances = [
       ('Light', Color(0xff18181b)),
-      ('Dark', Color(0xfffafafa)),
+      ('Dark', Color(0xfffcfcfc)),
     ];
     for (final (appearance, foreground) in appearances) {
       await tester.tap(find.byTooltip('Appearance'));
