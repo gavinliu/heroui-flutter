@@ -327,7 +327,7 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
           let element = document.activeElement;
           while (element?.shadowRoot?.activeElement) element = element.shadowRoot.activeElement;
           return element?.matches('input, textarea, [contenteditable=true]') &&
-            element.getAttribute('autocorrect') === 'off';
+            element.getAttribute('name') === 'one-time-code';
         });
         await afterFeedbackFrame();
         await capture('code-editor-' + kind + '-' + appearanceMode.toLowerCase());

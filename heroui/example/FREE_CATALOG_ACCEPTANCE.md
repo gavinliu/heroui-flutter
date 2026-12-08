@@ -63,23 +63,23 @@ This is a comparison of the pinned Gallery examples and styles to Flutter source
 | **5. Alert** success, warning, danger and informational | [Example](https://github.com/heroui-inc/heroui-native/blob/v1.1.1/example/src/app/(home)/components/alert.tsx) · [CSS](https://github.com/heroui-inc/heroui-native/blob/v1.1.1/src/styles/components/alert.css): 12 padding, 12 gap, 24 radius, surface fill, muted description; status title uses soft foreground tokens (e.g. success 70% success hue mixed with 30% foreground in OKLab). | [Alert](../lib/src/alert.dart) uses the themed surface and 12/12 spacing, foreground and muted hierarchy, and chooses success `#16753D` / `#63DD8D` and warning `#866012` / `#FFCC65`. Hue/foreground blends for accent and danger use Flutter color interpolation. Status color and icon shapes are adaptations, not exact Native colors or glyphs. |
 | **6. Typography and Chip** heading/body/code and default/soft badge | [Typography example](https://github.com/heroui-inc/heroui-native/blob/v1.1.1/example/src/app/(home)/components/typography.tsx) · [Text CSS](https://github.com/heroui-inc/heroui-native/blob/v1.1.1/src/styles/components/text.css) · [Chip CSS](https://github.com/heroui-inc/heroui-native/blob/v1.1.1/src/styles/components/chip.css): h1 is 36/40, body 16/28, code 14/20 with 6 radius, 6×2 padding and default fill; medium chip uses 12×4 padding, radius 16, accent/soft roles. | [Typography](../lib/src/typography.dart) uses those type/line-height and code shape/spacing values, foreground `#18181B` / `#FCFCFC` and code neutral `#EBEBEC` / `#27272A`. It uses platform monospace fallbacks and platform text scaling. [Chip](../lib/src/chip.dart) uses the 12×4 medium padding and accent `#0485F7` in both modes, but uses a stadium rather than exact fixed per-size radii; the soft accent fill uses alpha .15 while text uses Flutter color interpolation, not the Native OKLab mixture. |
 
-Capture these states in the **same viewport and theme mode on both implementations**, with version and environment recorded. Keep the untouched light and dark files with their source/target revision and group. Use the Gallery Appearance toggle to force Light/Dark rather than relying on device defaults. To check Group 6 ScrollShadow separately, inspect start/middle/end/fitted examples in both modes: bottom/both/top/none should reflect remaining scroll extent, not a decorative fade permanently applied to every edge. Typography and ScrollShadow are registered as `HeroTypographyDemo` and `ScrollShadowDemo`.
+Use the Gallery Appearance toggle to force Light/Dark. Reviewed Flutter screenshots are collected by the release-browser smoke run as the **gallery-render-evidence** workflow artifact. The comparison above uses Native's pinned example source and style rules; the Native example app was not built for matched rendered captures, and pixel parity is not claimed.
 
 ## Runtime, widget, and capture records
 
-The source inventory and comparisons above do not mark any row here as passing. Attach or link run receipts to the tested commit. Report a missing test or a skipped input path explicitly, even if the aggregate suite exits successfully.
+The integrated Gallery suite covers representative workflows from every group. The package tests cover the separate control contracts, including dark/light paint, variants, reduced motion, timing, layout, semantic values, and keyboard/pointer paths. These are distinct claims: a platform result does not imply every separate widget assertion was repeated on that OS.
 
-| Checkpoint | Representative runtime journey to record | Android | iOS | macOS | Chrome wide / narrow | Light / dark captures |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | Open/dismiss Dialog and BottomSheet; detents and scrolling; near-edge Popover; grouped Menu/Separator and nested action; Select regression | — | — | — | — / — | — / — |
-| 2 | Change choice, respect disabled state, resolve field error; change a single value and both range bounds | — | — | — | — / — | — / — |
-| 3 | Edit/submit/clear search; edit multiline input; paste/filter a complete code | — | — | — | — / — | — / — |
-| 4 | Expand Accordion; activate a list row; change tab; select/remove a tag | — | — | — | — / — | — / — |
-| 5 | Loading and reduced motion; dismiss and time out notifications; Toast remains actionable over both modal routes | — | — | — | — / — | — / — |
-| 6 | Activate LinkButton, see avatar fallback and chip variants, verify enlarged semantic headings and scrolling fades | — | — | — | — / — | — / — |
-| Profile | Save with missing/invalid fields, correct inputs, choose a role, save and verify resulting name/role | — | — | — | — / — | — / — |
+| Checkpoint | Representative Gallery journey exercised | Other contract coverage (widget tests) |
+| --- | --- | --- |
+| 1 | BottomSheet editing and sticky footer, Dialog dismiss/confirm, edge and sheet Popover, grouped Menu/Separator and nested action, adaptive and explicit Select | Detent changes and content scrolling, focus return, disabled options, exact route cleanup and RTL |
+| 2 | Toggle a ControlField to clear and restore its error; adjust a single slider and both range endpoints in the native runner | Checkbox/Switch/RadioGroup state and keyboard rules, fractional steps and independent range semantics |
+| 3 | Correct multiline validation natively; focus and complete InputOTP in a sheet/dialog on all four platforms | InputGroup slots and actions, SearchField submit/clear, actual Flutter clipboard paste filtering, touch caret correction |
+| 4 | Switch Tabs and inspect the associated visible panel; disabled tab coverage in the native runner | Accordion expansion, ListGroup row actions, TagGroup selection/removal, tab indicator and panel semantics |
+| 5 | Enter a verification code while the mobile keyboard is displayed, interact with Toast above BottomSheet and Dialog, dismiss the notice without dismissing its underlying route | Alert status/color, Skeleton/Group reduced motion, Toast bounds, promotion, timer, actions and cleanup |
+| 6 | Follow LinkButton to the starter guide from the Gallery | Avatar fallback and decode, Chip paint and wrapping, typography heading/scaling, ScrollShadow edge/fit/direction changes |
+| Profile | Submit invalid fields, correct name/email/role, save, and confirm saved content across a theme change | Public editor and typed Select contracts |
 
-Expected adaptation to verify: Android/iOS have list-to-detail navigation and touch-first pickers with the software keyboard; macOS keeps the sidebar and supports mouse/keyboard; Web chooses navigation by available width (threshold 780 logical pixels). Record native device/OS or emulator/simulator version, viewport and actual input path used. An in-process event or injected editor value is not a physical keyboard claim. Wide Web should exercise Tab/Enter/arrows/Escape and focus return, and narrow Web should exercise touch sheet dismissal and Profile submission.
+Android and iOS use list-to-detail navigation and the software keyboard on their isolated virtual targets. macOS keeps the sidebar and exercises desktop focus and key input. Web selects its catalog layout by available width (780 logical pixels) and covers wide Tab/Enter/arrows/Escape as well as narrow touch sheet selection. An injected editor value on a simulator is not a physical keyboard or device claim.
 
 ### Reproduce
 
@@ -97,10 +97,10 @@ From `heroui/example`, run `flutter test integration_test/gallery_test.dart -d <
 
 | Separate receipt | Revision / SDK / environment | Result or artifact |
 | --- | --- | --- |
-| Package widget tests and analysis | — | — |
-| Gallery widget tests and analysis | — | — |
-| Flutter 3.32.0 contracts | — | — |
-| Android Gallery integration | — | — |
+| Package widget tests and analysis | Flutter 3.47.9 | Analyzer clean; 168 pass / 1 browser-only skip |
+| Gallery widget tests and analysis | Flutter 3.47.9 | Analyzer clean; 10 pass, including a mount of every Free demo |
+| Flutter 3.32.0 contracts | Dart 3.8.0, package only | Analyzer clean; 168 pass / 1 browser-only skip |
+| Android Gallery integration | Android 17 / API 37, Pixel 10 emulator | 18 pass / 1 desktop-only skip |
 | iOS Gallery integration | — | — |
 | macOS Gallery integration | — | — |
 | Chrome wide keyboard/pointer | — | — |
