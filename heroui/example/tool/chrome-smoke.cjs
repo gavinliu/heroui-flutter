@@ -1,5 +1,7 @@
 // Run against a served release build. Requires Playwright and Chromium.
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { chromium } = require('playwright');
 const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutter/';
 
@@ -9,6 +11,9 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
     args: ['--no-sandbox', '--enable-webgl', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
   try {
+    console.log('Chromium ' + browser.version());
+    const screenshots = process.env.HERO_SCREENSHOTS;
+    if (screenshots) fs.mkdirSync(screenshots, { recursive: true });
     for (const touch of [false, true]) {
       const viewport = touch ? { width: 390, height: 844 } : { width: 1280, height: 900 };
       const page = await browser.newPage({ viewport, hasTouch: touch, colorScheme: 'light' });
@@ -26,6 +31,13 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
           if (await locator.evaluate((element) => document.activeElement === element)) return;
         }
         assert.fail(`${label} is reachable by Tab`);
+      };
+      const capture = async (name) => {
+        if (screenshots) await page.screenshot({ path: path.join(screenshots, viewport.width + '-' + name + '.png') });
+      };
+      const openAppearance = async (mode) => {
+        await use(accessible('Appearance'));
+        await use(page.getByRole('menuitem', { name: mode, exact: true }));
       };
       const enter = async (input, label, value) => {
         await use(input);
@@ -66,10 +78,15 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
         await page.keyboard.press('Enter');
       }
       await visible('Pressed: primary').waitFor();
+      await capture('button-light');
+      await use(accessible('Add item'));
+      await visible('Pressed: Add item').waitFor();
+      await use(primary);
       for (const mode of ['Dark', 'Light', 'System']) {
         await use(appearance);
         await use(page.getByRole('menuitem', { name: mode, exact: true }));
         await visible('Pressed: primary').waitFor();
+        if (mode === 'Dark') await capture('button-dark');
       }
       if (touch) await use(back);
       console.log(`PASS Chrome ${viewport.width}×${viewport.height} Button catalog, activation and appearance`);
@@ -82,6 +99,7 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
       await use(save);
       await visible('Enter your name.').waitFor();
       await visible('Choose a role.').waitFor();
+      await capture('profile-invalid-light');
       const fields = page.getByRole('textbox');
       await enter(fields.nth(0), 'Name *', 'Alex Rivera');
       await enter(fields.nth(1), 'Email *', 'alex@example.com');
@@ -110,10 +128,44 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
       await use(accessible('Appearance'));
       await use(page.getByRole('menuitem', { name: 'Dark', exact: true }));
       await visible("Profile saved for Alex Rivera · Engineer").waitFor();
+      await capture('profile-saved-dark');
       if (touch) {
         await use(back);
         await visible('Profile form').waitFor();
       }
+      await page.goto(base);
+      await use(accessible('Select').first());
+      const adaptive = page.getByRole('button', { name: /Adaptive interests/ });
+      const dialog = page.getByRole('button', { name: /Dialog interests/ });
+      const group = visible('Design');
+      const motion = () => page.getByText('Motion', { exact: true }).first();
+      const color = () => page.getByText('Color', { exact: true }).first();
+      await openAppearance('Light');
+      await use(adaptive);
+      await group.waitFor();
+      assert.equal(await close.count(), touch ? 1 : 0);
+      await capture('adaptive-open-light');
+      await use(motion());
+      await use(color());
+      await group.waitFor();
+      await use(motion());
+      await group.waitFor();
+      if (touch) await use(close);
+      else await page.keyboard.press('Escape');
+      await group.waitFor({ state: 'hidden' });
+      assert.match(await adaptive.getAttribute('aria-label'), /Color/);
+      await openAppearance('Dark');
+      await use(dialog);
+      await group.waitFor();
+      await close.waitFor();
+      await use(motion());
+      await use(color());
+      await group.waitFor();
+      await capture('dialog-dark');
+      await use(close);
+      await group.waitFor({ state: 'hidden' });
+      assert.match(await dialog.getAttribute('aria-label'), /Motion, Color/);
+      console.log('PASS ' + viewport.width + ' adaptive multi-select, deselect, and explicit dialog');
       assert.deepEqual(errors, []);
       await page.close();
       console.log(`PASS Chromium ${viewport.width}×${viewport.height} ${touch ? 'touch sheet' : 'keyboard popover and focus return'}`);

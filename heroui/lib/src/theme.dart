@@ -15,39 +15,43 @@ class HeroTokens {
     required this.accentForeground,
     required this.danger,
     Color? neutral,
+    Color? field,
+    Color? overlay,
     Color? surfaceSecondary,
     Color? surfaceTertiary,
-    this.controlRadius = 12,
-    this.surfaceRadius = 20,
+    this.controlRadius = 14,
+    this.surfaceRadius = 24,
   }) : _neutral = neutral,
+       _field = field,
+       _overlay = overlay,
        _surfaceSecondary = surfaceSecondary,
        _surfaceTertiary = surfaceTertiary;
 
   static const light = HeroTokens(
-    background: Color(0xfff7f7f8),
+    background: Color(0xfff5f5f5),
     surface: Colors.white,
     surfaceSecondary: Color(0xffefeff0),
     surfaceTertiary: Color(0xffeaeaeb),
     neutral: Color(0xffebebec),
     foreground: Color(0xff18181b),
-    muted: Color(0xff62626b),
-    border: Color(0xffdedee3),
-    accent: Color(0xff006fee),
-    accentForeground: Colors.white,
-    danger: Color(0xffc81048),
+    muted: Color(0xff71717a),
+    border: Color(0xffdedee0),
+    accent: Color(0xff0485f7),
+    accentForeground: Color(0xfffcfcfc),
+    danger: Color(0xffff383c),
   );
   static const dark = HeroTokens(
-    background: Color(0xff111113),
-    surface: Color(0xff202023),
+    background: Color(0xff060607),
+    surface: Color(0xff18181b),
     surfaceSecondary: Color(0xff232325),
     surfaceTertiary: Color(0xff262728),
     neutral: Color(0xff27272a),
-    foreground: Color(0xfffafafa),
-    muted: Color(0xffa5a5ae),
-    border: Color(0xff3a3a41),
-    accent: Color(0xff006fee),
-    accentForeground: Colors.white,
-    danger: Color(0xffff789f),
+    foreground: Color(0xfffcfcfc),
+    muted: Color(0xff9f9fa9),
+    border: Color(0xff28282c),
+    accent: Color(0xff0485f7),
+    accentForeground: Color(0xfffcfcfc),
+    danger: Color(0xffdb3b3e),
   );
 
   final Color background,
@@ -59,7 +63,10 @@ class HeroTokens {
       accentForeground,
       danger;
   final double controlRadius, surfaceRadius;
-  final Color? _neutral, _surfaceSecondary, _surfaceTertiary;
+  final Color? _neutral, _surfaceSecondary, _surfaceTertiary, _field, _overlay;
+
+  Color get field => _field ?? surface;
+  Color get overlay => _overlay ?? surface;
 
   /// Fill for secondary surfaces.
   Color get surfaceSecondary => _surfaceSecondary ?? background;
@@ -80,6 +87,8 @@ class HeroTokens {
     Color? accentForeground,
     Color? danger,
     Color? neutral,
+    Color? field,
+    Color? overlay,
     Color? surfaceSecondary,
     Color? surfaceTertiary,
     double? controlRadius,
@@ -94,6 +103,8 @@ class HeroTokens {
     accentForeground: accentForeground ?? this.accentForeground,
     danger: danger ?? this.danger,
     neutral: neutral ?? _neutral,
+    field: field ?? _field,
+    overlay: overlay ?? _overlay,
     surfaceSecondary: surfaceSecondary ?? _surfaceSecondary,
     surfaceTertiary: surfaceTertiary ?? _surfaceTertiary,
     controlRadius: controlRadius ?? this.controlRadius,

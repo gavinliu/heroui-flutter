@@ -37,6 +37,21 @@ jobs:
           flutter analyze --no-pub
           flutter test --no-pub
           flutter build web --no-pub --release --no-web-resources-cdn --pwa-strategy=none --base-href "/${GITHUB_REPOSITORY#*/}/"
+      - name: Verify Chrome interactions
+        run: |
+          smoke_deps="$RUNNER_TEMP/gallery-smoke"
+          npm install --prefix "$smoke_deps" --no-audit --no-fund --ignore-scripts playwright@1.65.2
+          "$smoke_deps/node_modules/.bin/playwright" install chromium --only-shell
+          root="$RUNNER_TEMP/gallery-site"
+          mkdir -p "$root"
+          ln -s "$GITHUB_WORKSPACE/heroui/example/build/web" "$root/${GITHUB_REPOSITORY#*/}"
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory "$root" &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          export NODE_PATH="$smoke_deps/node_modules"
+          export HERO_GALLERY_URL="http://127.0.0.1:8765/${GITHUB_REPOSITORY#*/}/"
+          curl --silent --fail --retry 10 --retry-connrefused "$HERO_GALLERY_URL" >/dev/null
+          node heroui/example/tool/chrome-smoke.cjs
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:

@@ -2,10 +2,11 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
-import 'field_label.dart';
-import 'theme.dart';
+import 'field_parts.dart';
+import 'input.dart';
 
-enum HeroFieldVariant { primary, secondary }
+export 'input.dart' show HeroFieldVariant;
+import 'theme.dart';
 
 class HeroTextField extends StatefulWidget {
   const HeroTextField({
@@ -77,21 +78,8 @@ class _HeroTextFieldState extends State<HeroTextField> {
 
   @override
   Widget build(BuildContext context) {
-    final t = HeroTheme.of(context);
     final focusNode = widget.focusNode ?? _localFocusNode;
     final hasError = widget.errorText != null || _hasValidationError;
-    final labelColor = !widget.enabled
-        ? t.muted
-        : hasError
-        ? t.danger
-        : t.foreground;
-    final primary = widget.variant == HeroFieldVariant.primary;
-    OutlineInputBorder outline(Color color, [double width = 1]) =>
-        OutlineInputBorder(
-          borderRadius: BorderRadius.circular(t.controlRadius),
-          borderSide: BorderSide(color: color, width: width),
-        );
-    final restingBorder = outline(t.border);
     return HeroControlScope(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -101,57 +89,38 @@ class _HeroTextFieldState extends State<HeroTextField> {
             child: TextFieldTapRegion(
               child: GestureDetector(
                 onTap: widget.enabled ? focusNode.requestFocus : null,
-                child: HeroFieldLabel(
-                  label: widget.label,
-                  color: labelColor,
-                  requiredField: widget.requiredField,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: HeroLabel(
+                    label: widget.label,
+                    invalid: hasError,
+                    enabled: widget.enabled,
+                    requiredField: widget.requiredField,
+                  ),
                 ),
               ),
             ),
           ),
-          Semantics(
-            label: widget.requiredField ? '${widget.label} *' : widget.label,
-            child: TextFormField(
-              controller: widget.controller,
-              initialValue: widget.initialValue,
-              focusNode: focusNode,
-              statesController: _states,
-              onChanged: widget.onChanged,
-              onSaved: widget.onSaved,
-              validator: widget.validator,
-              forceErrorText: widget.errorText,
-              enabled: widget.enabled,
-              readOnly: widget.readOnly,
-              obscureText: widget.obscureText,
-              keyboardType: widget.keyboardType,
-              textInputAction: widget.textInputAction,
-              style: TextStyle(
-                color: widget.enabled ? t.foreground : t.muted,
-                fontSize: 15,
-                height: 20 / 15,
-              ),
-              decoration: InputDecoration(
-                hintText: widget.placeholder,
-                hintStyle: TextStyle(color: t.muted),
-                helperText: widget.description,
-                helperStyle: TextStyle(color: t.muted, fontSize: 13),
-                errorStyle: TextStyle(color: t.danger, fontSize: 13),
-                errorMaxLines: 3,
-                filled: true,
-                fillColor: primary && widget.enabled ? t.surface : t.neutral,
-                border: restingBorder,
-                enabledBorder: restingBorder,
-                disabledBorder: outline(Colors.transparent),
-                focusedBorder: outline(t.accent, 2),
-                errorBorder: outline(t.danger),
-                focusedErrorBorder: outline(t.danger, 2),
-                hoverColor: t.foreground.withValues(alpha: .04),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 14,
-                ),
-              ),
-            ),
+          HeroInput(
+            semanticLabel: widget.requiredField
+                ? '${widget.label} *'
+                : widget.label,
+            controller: widget.controller,
+            initialValue: widget.initialValue,
+            focusNode: focusNode,
+            statesController: _states,
+            onChanged: widget.onChanged,
+            onSaved: widget.onSaved,
+            validator: widget.validator,
+            errorText: widget.errorText,
+            description: widget.description,
+            placeholder: widget.placeholder,
+            enabled: widget.enabled,
+            readOnly: widget.readOnly,
+            obscureText: widget.obscureText,
+            keyboardType: widget.keyboardType,
+            textInputAction: widget.textInputAction,
+            variant: widget.variant,
           ),
         ],
       ),

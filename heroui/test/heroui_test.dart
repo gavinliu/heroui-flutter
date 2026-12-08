@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 // Keep the SDK import for Flutter versions before the package split.
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/foundation.dart';
 // Keep the Flutter SDK import for compatibility with Flutter 3.32.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -149,7 +148,7 @@ void main() {
   });
 
   testWidgets(
-    'Button paint preserves platform size',
+    'Button paint uses the Native medium size',
     (tester) async {
       final capture = find.byKey(const ValueKey('button-height'));
       const primaryKey = ValueKey('primary');
@@ -173,7 +172,6 @@ void main() {
       );
       final button = tester.getRect(find.byKey(primaryKey));
       final origin = tester.getTopLeft(capture);
-      final desktop = defaultTargetPlatform == TargetPlatform.macOS;
       final accentRows = await tester.runAsync(() async {
         final image = await tester
             .renderObject<RenderRepaintBoundary>(capture)
@@ -187,7 +185,7 @@ void main() {
             y < (button.bottom - origin.dy).ceil();
             y++
           ) {
-            if (data.getUint32((y * image.width + x) * 4) == 0x006feeff) {
+            if (data.getUint32((y * image.width + x) * 4) == 0x0485f7ff) {
               rows++;
             }
           }
@@ -196,8 +194,8 @@ void main() {
           image.dispose();
         }
       });
-      expect(accentRows, desktop ? 36 : 48);
-      expect(button.height, greaterThanOrEqualTo(desktop ? 36 : 48));
+      expect(accentRows, 48);
+      expect(button.height, greaterThanOrEqualTo(48));
     },
     variant: const TargetPlatformVariant({
       TargetPlatform.android,

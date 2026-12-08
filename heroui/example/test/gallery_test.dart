@@ -8,6 +8,50 @@ import 'package:heroui/heroui.dart';
 import 'package:heroui_example/main.dart';
 
 void main() {
+  testWidgets(
+    'Gallery exposes a runnable demo for each public building block',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(const GalleryApp());
+      for (final (name, widgetType) in [
+        ('pressable', HeroPressableFeedback),
+        ('spinner', HeroSpinner),
+        ('closeButton', HeroCloseButton),
+        ('surface', HeroSurface),
+        ('label', HeroLabel),
+        ('input', HeroInput),
+        ('description', HeroDescription),
+        ('fieldError', HeroFieldError),
+      ]) {
+        final entry = find.byKey(ValueKey('catalog-$name'));
+        // Fixed pumps also work while the Spinner demo is animating.
+        for (var i = 0; entry.evaluate().isEmpty && i < 8; i++) {
+          await tester.drag(
+            find.byType(Scrollable).first,
+            const Offset(0, -120),
+          );
+          await tester.pump(const Duration(milliseconds: 300));
+        }
+        await tester.ensureVisible(entry);
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(entry);
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('detail-scroll')),
+            matching: find.byType(widgetType),
+          ),
+          findsWidgets,
+          reason: name,
+        );
+      }
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.macOS}),
+  );
+
   testWidgets('catalog email clears its validation error when corrected', (
     tester,
   ) async {

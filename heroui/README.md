@@ -1,6 +1,6 @@
 # HeroUI Flutter
 
-A first-milestone Flutter component library inspired by the HeroUI v3 design system. It is designed for incremental adoption inside either a Material or a Cupertino app.
+A Flutter component library inspired by the HeroUI v3 design system. It is designed for incremental adoption inside either a Material or a Cupertino app.
 
 | Component | Public API |
 |---|---|
@@ -8,7 +8,7 @@ A first-milestone Flutter component library inspired by the HeroUI v3 design sys
 | Button | `HeroButton`, `HeroButtonVariant`, `HeroSize`: action hierarchy, disabled and loading |
 | Card | `HeroCard`, `HeroCardVariant`: content, header and footer slots |
 | TextField | `HeroTextField`, `HeroFieldVariant`: native controller, validation, description, disabled and read-only |
-| Select | `HeroSelect<T>`, `HeroSelectOption<T>`, `HeroSelectPresentation`: controlled single selection with adaptive or explicit presentation |
+| Select | `HeroSelect<T>`, `HeroSelectOption<T>`, `HeroSelectPresentation`: controlled single or multiple selection with adaptive or explicit presentation |
 
 ```dart
 import 'package:flutter/material.dart';
@@ -48,4 +48,31 @@ Use `flutter devices` to choose an Android, iOS, or macOS target. The gallery us
 
 ## References
 
-Pinned upstream: [HeroUI React 3.2.8](https://heroui.com/en/docs/react/releases/v3-2-8) for wide catalog, anchored Select and keyboard conventions; [HeroUI Native 1.1.1](https://heroui.com/en/docs/native/releases/v1-1-1) and its [example app](https://github.com/heroui-inc/heroui-native/tree/v1.1.1/example) for the catalog grouping and mobile sheet behavior. Each first-milestone demo uses the public package widgets and corresponds to its upstream Button, Card, TextField or Select. No HeroUI Pro code or assets are included.
+The first alignment batch uses [HeroUI Native 1.1.1](https://heroui.com/en/docs/native/releases/v1-1-1) and its [example app](https://github.com/heroui-inc/heroui-native/tree/v1.1.1/example) as the shared component reference. The wide Gallery and keyboard interaction remain adapted to Flutter desktop and Web. No HeroUI Pro code or assets are included.
+
+## Native 1.1.1 building blocks
+
+Compose an existing screen with `HeroSurface`, `HeroLabel`, `HeroInput`,
+`HeroDescription`, and `HeroFieldError` without using Card or TextField.
+`HeroPressableFeedback`, `HeroSpinner`, and `HeroCloseButton` can be used
+independently. An icon-only `HeroButton` takes a `semanticLabel`.
+
+Existing `HeroSelect<T>` single-value constructors are unchanged. For multi-select,
+own a `Set<T>` in the caller and rebuild with the set supplied by the callback:
+
+```dart
+HeroSelect<String>.multiple(
+  label: 'Interests',
+  options: const [
+    HeroSelectOption('motion', 'Motion', group: 'Design', description: 'Transitions'),
+    HeroSelectOption('color', 'Color', group: 'Design'),
+  ],
+  values: interests,
+  onChangedMultiple: (value) => setState(() => interests = value),
+)
+```
+
+Multi-select stays open after a toggle. Use
+`HeroSelectPresentation.dialog` to request a dialog instead of the default
+adaptive presentation. The enum has a new member; downstream exhaustive
+switches over it must handle the dialog case.
