@@ -58,7 +58,10 @@ class HeroInput extends StatelessWidget {
           borderSide: BorderSide(color: color, width: width),
         );
     final resting = outline(t.border);
-    final input = TextFormField(
+    final input = _HeroFormEditor(
+      semanticLabel: semanticLabel,
+      description: description,
+      requiredField: requiredField,
       controller: controller,
       initialValue: initialValue,
       focusNode: focusNode,
@@ -108,13 +111,47 @@ class HeroInput extends StatelessWidget {
         ),
       ),
     );
-    return HeroControlScope(
-      child: Semantics(
-        label: semanticLabel,
-        isRequired: requiredField ? true : null,
-        hint: description,
-        child: input,
-      ),
-    );
+    return HeroControlScope(child: input);
   }
+}
+
+class _HeroFormEditor extends TextFormField {
+  _HeroFormEditor({
+    required this.semanticLabel,
+    required this.description,
+    required this.requiredField,
+    super.controller,
+    super.initialValue,
+    super.focusNode,
+    super.statesController,
+    super.onChanged,
+    super.onSaved,
+    super.validator,
+    super.forceErrorText,
+    super.errorBuilder,
+    super.enabled,
+    super.readOnly,
+    super.obscureText,
+    super.keyboardType,
+    super.textInputAction,
+    super.style,
+    super.decoration,
+  });
+
+  final String? semanticLabel, description;
+  final bool requiredField;
+
+  // Read the same FormFieldState as Flutter's error decoration. This keeps the
+  // focused editor's hint up to date even when one error changes into another,
+  // without rerunning the validator or bypassing Flutter's form lifecycle.
+  @override
+  FormFieldBuilder<String> get builder => (field) {
+    final hint = [?description, ?field.errorText].join('\n');
+    return Semantics(
+      label: semanticLabel,
+      isRequired: requiredField ? true : null,
+      hint: hint.isEmpty ? null : hint,
+      child: super.builder(field),
+    );
+  };
 }

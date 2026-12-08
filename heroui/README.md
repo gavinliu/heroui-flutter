@@ -72,7 +72,7 @@ HeroSelect<String>.multiple(
 )
 ```
 
-Multi-select stays open after a toggle. Use
-`HeroSelectPresentation.dialog` to request a dialog instead of the default
-adaptive presentation. The enum has a new member; downstream exhaustive
-switches over it must handle the dialog case.
+Multi-select stays open after a toggle. Pass `useDialog: true` to
+`HeroSelect<T>` or `HeroSelect<T>.multiple` to request an explicit dialog.
+Otherwise, `presentation` retains its three choices: adaptive (the default),
+popover, and bottom sheet.

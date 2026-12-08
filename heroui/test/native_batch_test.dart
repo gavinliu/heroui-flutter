@@ -12,13 +12,13 @@ const options = [
 ];
 
 void main() {
-  for (final mode in [
-    HeroSelectPresentation.popover,
-    HeroSelectPresentation.bottomSheet,
-    HeroSelectPresentation.dialog,
+  for (final (name, mode, useDialog) in [
+    ('popover', HeroSelectPresentation.popover, false),
+    ('bottom sheet', HeroSelectPresentation.bottomSheet, false),
+    ('dialog', HeroSelectPresentation.adaptive, true),
   ]) {
     testWidgets(
-      'multiple selection is controlled and stays open in ${mode.name}',
+      'multiple selection is controlled and stays open while toggling in $name',
       (tester) async {
         final focus = FocusNode();
         addTearDown(focus.dispose);
@@ -37,6 +37,7 @@ void main() {
                       values: values,
                       focusNode: focus,
                       presentation: mode,
+                      useDialog: useDialog,
                       onChangedMultiple: (next) => setState(() {
                         updates.add(next);
                         values = next;

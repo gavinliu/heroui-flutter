@@ -10,7 +10,7 @@ import 'field_parts.dart';
 import 'theme.dart';
 import 'touch_input.dart' if (dart.library.js_interop) 'touch_input_web.dart';
 
-enum HeroSelectPresentation { adaptive, popover, bottomSheet, dialog }
+enum HeroSelectPresentation { adaptive, popover, bottomSheet }
 
 @immutable
 class HeroSelectOption<T extends Object> {
@@ -41,6 +41,7 @@ class HeroSelect<T extends Object> extends StatefulWidget {
     this.errorText,
     this.requiredField = false,
     this.presentation = HeroSelectPresentation.adaptive,
+    this.useDialog = false,
     this.focusNode,
   }) : values = null,
        onChangedMultiple = null;
@@ -57,6 +58,7 @@ class HeroSelect<T extends Object> extends StatefulWidget {
     this.errorText,
     this.requiredField = false,
     this.presentation = HeroSelectPresentation.adaptive,
+    this.useDialog = false,
     this.focusNode,
   }) : value = null,
        onChanged = null;
@@ -70,6 +72,11 @@ class HeroSelect<T extends Object> extends StatefulWidget {
   final String? description, errorText;
   final bool requiredField;
   final HeroSelectPresentation presentation;
+
+  /// Presents the options in a dialog instead of using [presentation].
+  ///
+  /// This takes precedence over adaptive, popover, and bottom sheet modes.
+  final bool useDialog;
   final FocusNode? focusNode;
 
   @override
@@ -88,7 +95,8 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
   );
   FocusNode get _focus => widget.focusNode ?? _internalFocus;
   final _routeRevision = ValueNotifier<int>(0);
-  bool _touch = false, _routeOpen = false, _open = false;
+  ModalRoute<T>? _modalRoute;
+  bool _touch = false, _open = false;
 
   bool get _multiple => widget.values != null;
   bool get _enabled =>
@@ -99,9 +107,10 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
   @override
   void didUpdateWidget(covariant HeroSelect<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_routeOpen) {
+    final route = _modalRoute;
+    if (route != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _routeOpen) _routeRevision.value++;
+        if (mounted && identical(_modalRoute, route)) _routeRevision.value++;
       });
     }
   }
@@ -109,7 +118,7 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
   bool _usesSheet(BuildContext context) {
     return switch (widget.presentation) {
       HeroSelectPresentation.bottomSheet => true,
-      HeroSelectPresentation.popover || HeroSelectPresentation.dialog => false,
+      HeroSelectPresentation.popover => false,
       HeroSelectPresentation.adaptive =>
         kIsWeb
             ? (_touch || hasTouchInput) &&
@@ -120,7 +129,8 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
   }
 
   void _choose(T value) {
-    if (!_enabled || !widget.options.any((o) => o.enabled && o.value == value)) {
+    if (!_enabled ||
+        !widget.options.any((o) => o.enabled && o.value == value)) {
       return;
     }
     if (_multiple) {
@@ -157,8 +167,8 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
   }
 
   Future<void> _activate(BuildContext context) async {
-    if (!_enabled || _routeOpen) return;
-    final dialog = widget.presentation == HeroSelectPresentation.dialog;
+    if (!_enabled || _modalRoute != null) return;
+    final dialog = widget.useDialog;
     if (!dialog && !_usesSheet(context)) {
       if (_menu.isOpen) {
         _menu.close();
@@ -174,72 +184,94 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
     }
     final t = HeroTheme.of(context);
     final brightness = HeroTheme.brightnessOf(context);
-    _routeOpen = true;
-    setState(() => _open = true);
-    Widget content(BuildContext routeContext) => HeroTheme(
-      mode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
-      light: t,
-      dark: t,
-      child: HeroControlScope(
-        child: ValueListenableBuilder(
-          valueListenable: _routeRevision,
-          builder: (context, _, _) => SafeArea(
-            top: false,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height * .65,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ListTile(
-                      title: Semantics(header: true, child: Text(widget.label)),
-                      trailing: HeroCloseButton(
-                        semanticLabel: 'Close options',
-                        onPressed: () => Navigator.pop(routeContext),
+    final navigator = Navigator.of(context, rootNavigator: dialog);
+    final triggerRoute = ModalRoute.of(context);
+    final capturedThemes = InheritedTheme.capture(
+      from: context,
+      to: navigator.context,
+    );
+    final localizations = MaterialLocalizations.of(context);
+    late final ModalRoute<T> route;
+    bool canInteract() =>
+        mounted && identical(_modalRoute, route) && route.isCurrent;
+    void close([T? result]) {
+      if (canInteract()) navigator.pop(result);
+    }
+
+    Widget content(BuildContext routeContext) {
+      if (!mounted) return const SizedBox.shrink();
+      return HeroTheme(
+        mode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+        light: t,
+        dark: t,
+        child: HeroControlScope(
+          child: ValueListenableBuilder(
+            valueListenable: _routeRevision,
+            builder: (context, _, _) => SafeArea(
+              top: false,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * .65,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ListTile(
+                        title: Semantics(
+                          header: true,
+                          child: Text(widget.label),
+                        ),
+                        trailing: HeroCloseButton(
+                          semanticLabel: 'Close options',
+                          onPressed: close,
+                        ),
                       ),
-                    ),
-                    Flexible(
-                      child: ListView(
-                        shrinkWrap: true,
-                        children: _grouped(
-                          (option) => ListTile(
-                            key: ValueKey(option.value),
-                            enabled: _enabled && option.enabled,
-                            selected: _selected(option.value),
-                            textColor: t.foreground,
-                            selectedColor: t.foreground,
-                            selectedTileColor: t.neutral,
-                            title: _optionLabel(option),
-                            trailing: _selected(option.value)
-                                ? Icon(Icons.check, color: t.accent)
-                                : null,
-                            onTap: _enabled && option.enabled
-                                ? () {
-                                    if (_multiple) {
-                                      _choose(option.value);
-                                    } else {
-                                      Navigator.pop(routeContext, option.value);
+                      Flexible(
+                        child: ListView(
+                          shrinkWrap: true,
+                          children: _grouped(
+                            (option) => ListTile(
+                              key: ValueKey(option.value),
+                              enabled: _enabled && option.enabled,
+                              selected: _selected(option.value),
+                              textColor: t.foreground,
+                              selectedColor: t.foreground,
+                              selectedTileColor: t.neutral,
+                              title: _optionLabel(option),
+                              trailing: _selected(option.value)
+                                  ? Icon(Icons.check, color: t.accent)
+                                  : null,
+                              onTap: _enabled && option.enabled
+                                  ? () {
+                                      if (!canInteract()) return;
+                                      if (_multiple) {
+                                        _choose(option.value);
+                                      } else {
+                                        close(option.value);
+                                      }
                                     }
-                                  }
-                                : null,
-                          ),
-                        ).toList(),
+                                  : null,
+                            ),
+                          ).toList(),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
         ),
-      ),
-    );
-    final result = dialog
-        ? await showDialog<T>(
+      );
+    }
+
+    route = dialog
+        ? DialogRoute<T>(
             context: context,
+            themes: capturedThemes,
+            traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
             barrierColor: Colors.black26,
             builder: (context) => Dialog(
               backgroundColor: t.overlay,
@@ -250,12 +282,16 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
               child: SizedBox(width: 400, child: content(context)),
             ),
           )
-        : await showModalBottomSheet<T>(
-            context: context,
+        : ModalBottomSheetRoute<T>(
+            capturedThemes: capturedThemes,
+            barrierLabel: localizations.scrimLabel,
+            barrierOnTapHint: localizations.scrimOnTapHint(
+              localizations.bottomSheetLabel,
+            ),
             useSafeArea: true,
             isScrollControlled: true,
             backgroundColor: t.overlay,
-            barrierColor: Colors.black26,
+            modalBarrierColor: Colors.black26,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.vertical(
                 top: Radius.circular(t.surfaceRadius),
@@ -263,15 +299,34 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>> {
             ),
             builder: content,
           );
-    if (!mounted) return;
-    _routeOpen = false;
+    _modalRoute = route;
+    setState(() => _open = true);
+    final result = await navigator.push(route);
+    if (!mounted || !identical(_modalRoute, route)) return;
+    _modalRoute = null;
     setState(() => _open = false);
-    if (_enabled) _focus.requestFocus();
+    if (_enabled &&
+        _focus.context != null &&
+        triggerRoute?.isCurrent != false) {
+      _focus.requestFocus();
+    }
     if (result != null) _choose(result);
   }
 
   @override
   void dispose() {
+    final route = _modalRoute;
+    _modalRoute = null;
+    if (route != null) {
+      // Disposal may run while the Navigator is building. Remove this
+      // specific route after the frame, not whichever route is then on top.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final navigator = route.navigator;
+        if (navigator != null && navigator.mounted && route.isActive) {
+          navigator.removeRoute(route);
+        }
+      });
+    }
     _firstOption.dispose();
     _internalFocus.dispose();
     _routeRevision.dispose();

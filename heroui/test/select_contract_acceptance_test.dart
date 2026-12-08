@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -21,7 +22,27 @@ Widget _host(Widget field) => MaterialApp(
   ),
 );
 
+bool _hasFlag(SemanticsData data, SemanticsFlag flag) =>
+    // ignore: deprecated_member_use
+    data.hasFlag(flag);
+
+// An unchanged caller from the original single-select API can still use an
+// exhaustive switch expression without a default case.
+String _legacyPresentationName(HeroSelectPresentation mode) => switch (mode) {
+  HeroSelectPresentation.adaptive => 'adaptive',
+  HeroSelectPresentation.popover => 'popover',
+  HeroSelectPresentation.bottomSheet => 'bottom sheet',
+};
+
 void main() {
+  test('the original Select presentation switch remains exhaustive', () {
+    expect(HeroSelectPresentation.values.map(_legacyPresentationName), [
+      'adaptive',
+      'popover',
+      'bottom sheet',
+    ]);
+  });
+
   testWidgets(
     'single dialog ignores disabled and repeated choices, emits a new typed choice, and restores focus',
     (tester) async {
@@ -37,7 +58,7 @@ void main() {
               options: _options,
               value: value,
               focusNode: focus,
-              presentation: HeroSelectPresentation.dialog,
+              useDialog: true,
               onChanged: (next) => setState(() {
                 updates.add(next);
                 value = next;
@@ -83,13 +104,112 @@ void main() {
     },
   );
 
-  for (final presentation in [
-    HeroSelectPresentation.dialog,
-    HeroSelectPresentation.bottomSheet,
-    HeroSelectPresentation.popover,
+  testWidgets(
+    'adaptive single-select presents for the platform and returns the typed choice',
+    (tester) async {
+      final updates = <_Shape>[];
+      final focus = FocusNode();
+      addTearDown(focus.dispose);
+      await tester.pumpWidget(
+        _host(
+          HeroSelect<_Shape>(
+            label: 'Shape',
+            options: _options,
+            value: null,
+            focusNode: focus,
+            onChanged: updates.add,
+          ),
+        ),
+      );
+      await tester.tap(find.text('Select an option'));
+      await tester.pumpAndSettle();
+
+      final mobile = defaultTargetPlatform == TargetPlatform.android;
+      expect(find.byType(BottomSheet), mobile ? findsOneWidget : findsNothing);
+      expect(find.byType(Dialog), findsNothing);
+      await tester.tap(find.text('Square'));
+      await tester.pumpAndSettle();
+
+      expect(updates, [_Shape.square]);
+      expect(find.text('Square'), findsNothing);
+      expect(focus.hasFocus, isTrue);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.macOS,
+    }),
+  );
+
+  for (final (name, useDialog) in [('dialog', true), ('bottom sheet', false)]) {
+    testWidgets('removing the trigger retires its $name', (tester) async {
+      final focus = FocusNode();
+      final fallback = FocusNode();
+      addTearDown(focus.dispose);
+      addTearDown(fallback.dispose);
+      final updates = <Set<_Shape>>[];
+      late VoidCallback remove;
+      var visible = true;
+      await tester.pumpWidget(
+        _host(
+          StatefulBuilder(
+            builder: (_, setVisible) {
+              remove = () => setVisible(() => visible = false);
+              return Column(
+                children: [
+                  TextButton(
+                    autofocus: true,
+                    focusNode: fallback,
+                    onPressed: () {},
+                    child: const Text('Other action'),
+                  ),
+                  if (visible)
+                    HeroSelect<_Shape>.multiple(
+                      label: 'Shapes',
+                      options: _options,
+                      values: const {},
+                      focusNode: focus,
+                      presentation: HeroSelectPresentation.bottomSheet,
+                      useDialog: useDialog,
+                      onChangedMultiple: updates.add,
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      );
+      final overlay = find.byType(useDialog ? Dialog : BottomSheet);
+      await tester.tap(find.text('Select options'));
+      await tester.pumpAndSettle();
+      expect(overlay, findsOneWidget);
+
+      // Remove the trigger while the modal still owns keyboard focus. Until
+      // its route is gone, a stale option must not deliver a change.
+      remove();
+      await tester.pump();
+      final staleOption = find.text('Square').hitTestable();
+      if (staleOption.evaluate().isNotEmpty) {
+        await tester.tap(staleOption);
+      }
+      await tester.pumpAndSettle();
+
+      expect(updates, isEmpty);
+      expect(overlay, findsNothing);
+      expect(focus.hasFocus, isFalse);
+      await tester.tap(find.text('Other action'));
+      await tester.pumpAndSettle();
+      expect(fallback.hasFocus, isTrue);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final (name, presentation, useDialog) in [
+    ('dialog', HeroSelectPresentation.adaptive, true),
+    ('bottom sheet', HeroSelectPresentation.bottomSheet, false),
+    ('popover', HeroSelectPresentation.popover, false),
   ]) {
     testWidgets(
-      'multiple ${presentation.name} exposes option state and restores the placeholder after clearing the last selection',
+      'multiple $name exposes option state and restores the placeholder after clearing the last selection',
       (tester) async {
         final focus = FocusNode();
         addTearDown(focus.dispose);
@@ -104,6 +224,7 @@ void main() {
                 values: values,
                 focusNode: focus,
                 presentation: presentation,
+                useDialog: useDialog,
                 onChangedMultiple: (next) => setState(() {
                   updates.add(next);
                   values = next;
@@ -119,23 +240,13 @@ void main() {
           required bool selected,
           bool enabled = true,
         }) {
-          // The trigger repeats the current option label but has no selected
-          // state; the option itself must expose that state to assistive tech.
-          final options = find.semantics.byPredicate(
-            (node) =>
-                node.label == label &&
-                node
-                        .getSemanticsData()
-                        .flagsCollection
-                        .isSelected
-                        .toBoolOrNull() !=
-                    null,
-            describeMatch: (_) => 'selectable option "$label"',
-          );
-          expect(options, findsOne);
-          final data = options.evaluate().single.getSemanticsData();
-          expect(data.flagsCollection.isSelected.toBoolOrNull(), selected);
-          expect(data.flagsCollection.isEnabled.toBoolOrNull(), enabled);
+          // Read the option's merged semantic node rather than matching a
+          // label globally: the trigger can repeat the selected choice.
+          final data = tester.getSemantics(option(label)).getSemanticsData();
+          expect(data.label, label);
+          expect(_hasFlag(data, SemanticsFlag.hasEnabledState), isTrue);
+          expect(_hasFlag(data, SemanticsFlag.isSelected), selected);
+          expect(_hasFlag(data, SemanticsFlag.isEnabled), enabled);
           expect(data.hasAction(SemanticsAction.tap), enabled);
         }
 

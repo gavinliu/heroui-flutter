@@ -30,11 +30,13 @@ void main() {
   });
 
   testWidgets(
-    'validation exposes an invalid editor and a live error until corrected',
+    'validation error is discoverable on editor refocus until corrected',
     (tester) async {
       final form = GlobalKey<FormState>();
       final focus = FocusNode();
+      final controller = TextEditingController();
       addTearDown(focus.dispose);
+      addTearDown(controller.dispose);
       var lastChange = '';
       String? saved;
       await tester.pumpWidget(
@@ -46,6 +48,8 @@ void main() {
                 label: 'Email',
                 requiredField: true,
                 focusNode: focus,
+                controller: controller,
+                description: 'Used for account notices',
                 onChanged: (value) => lastChange = value,
                 onSaved: (value) => saved = value,
                 validator: (value) =>
@@ -72,13 +76,40 @@ void main() {
         isTrue,
       );
 
+      focus.unfocus();
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(label).hasFlag(SemanticsFlag.isFocused),
+        isFalse,
+      );
+      await tester.tap(find.text('Email *'));
+      await tester.pumpAndSettle();
+      final focusedEditor = tester.getSemantics(label);
+      expect(focusedEditor.hasFlag(SemanticsFlag.isTextField), isTrue);
+      expect(focusedEditor.hasFlag(SemanticsFlag.isFocused), isTrue);
+      expect(
+        focusedEditor.getSemanticsData().hint,
+        contains('Used for account notices'),
+      );
+      expect(
+        focusedEditor.getSemanticsData().hint,
+        contains('Enter a valid email'),
+      );
+      expect(find.text('Enter a valid email').hitTestable(), findsOneWidget);
+
       await tester.enterText(find.byType(EditableText), 'alex@example.com');
       expect(lastChange, 'alex@example.com');
+      expect(controller.text, 'alex@example.com');
       expect(form.currentState!.validate(), isTrue);
       form.currentState!.save();
       await tester.pumpAndSettle();
       expect(saved, 'alex@example.com');
       expect(error, findsNothing);
+      expect(find.text('Enter a valid email'), findsNothing);
+      expect(
+        tester.getSemantics(label).getSemanticsData().hint,
+        'Used for account notices',
+      );
       expect(
         tester.getSemantics(label).getSemanticsData().validationResult,
         SemanticsValidationResult.valid,

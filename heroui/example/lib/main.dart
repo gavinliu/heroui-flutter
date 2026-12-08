@@ -762,8 +762,8 @@ class _SelectDemo extends StatefulWidget {
 }
 
 class _SelectDemoState extends State<_SelectDemo> {
-  final selected = <HeroSelectPresentation, String>{};
-  final multi = <HeroSelectPresentation, Set<String>>{};
+  final selected = <(HeroSelectPresentation, bool), String>{};
+  final multi = <bool, Set<String>>{};
   static const interests = [
     HeroSelectOption(
       'motion',
@@ -780,18 +780,22 @@ class _SelectDemoState extends State<_SelectDemo> {
     HeroSelectOption('tooling', 'Tooling', group: 'Engineering'),
     HeroSelectOption('labs', 'Labs', group: 'Engineering', enabled: false),
   ];
-  Widget _single(HeroSelectPresentation mode) => HeroSelect<String>(
-    label: switch (mode) {
-      HeroSelectPresentation.adaptive => 'Adaptive role',
-      HeroSelectPresentation.popover => 'Always popover',
-      HeroSelectPresentation.bottomSheet => 'Always bottom sheet',
-      HeroSelectPresentation.dialog => 'Always dialog',
-    },
-    presentation: mode,
-    options: roles,
-    value: selected[mode],
-    onChanged: (value) => setState(() => selected[mode] = value),
-  );
+  Widget _single(HeroSelectPresentation mode, {bool useDialog = false}) =>
+      HeroSelect<String>(
+        label: useDialog
+            ? 'Always dialog'
+            : switch (mode) {
+                HeroSelectPresentation.adaptive => 'Adaptive role',
+                HeroSelectPresentation.popover => 'Always popover',
+                HeroSelectPresentation.bottomSheet => 'Always bottom sheet',
+              },
+        presentation: mode,
+        useDialog: useDialog,
+        options: roles,
+        value: selected[(mode, useDialog)],
+        onChanged: (value) =>
+            setState(() => selected[(mode, useDialog)] = value),
+      );
 
   @override
   Widget build(BuildContext context) => HeroCard(
@@ -806,25 +810,21 @@ class _SelectDemoState extends State<_SelectDemo> {
           HeroSelectPresentation.adaptive,
           HeroSelectPresentation.popover,
         ]) ...[_single(mode), const SizedBox(height: 14)],
-        for (final mode in [
-          HeroSelectPresentation.adaptive,
-          HeroSelectPresentation.dialog,
-        ]) ...[
+        for (final useDialog in [false, true]) ...[
           HeroSelect<String>.multiple(
-            label: mode == HeroSelectPresentation.dialog
-                ? 'Dialog interests'
-                : 'Adaptive interests',
-            presentation: mode,
+            label: useDialog ? 'Dialog interests' : 'Adaptive interests',
+            useDialog: useDialog,
             options: interests,
-            values: multi[mode] ?? const {},
-            onChangedMultiple: (value) => setState(() => multi[mode] = value),
+            values: multi[useDialog] ?? const {},
+            onChangedMultiple: (value) =>
+                setState(() => multi[useDialog] = value),
           ),
           const SizedBox(height: 14),
         ],
-        for (final mode in [
-          HeroSelectPresentation.bottomSheet,
-          HeroSelectPresentation.dialog,
-        ]) ...[_single(mode), const SizedBox(height: 14)],
+        _single(HeroSelectPresentation.bottomSheet),
+        const SizedBox(height: 14),
+        _single(HeroSelectPresentation.adaptive, useDialog: true),
+        const SizedBox(height: 14),
         const HeroSelect<String>(
           label: 'Disabled select',
           options: roles,
