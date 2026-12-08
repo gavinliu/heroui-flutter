@@ -5,6 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:heroui/heroui.dart';
 
+import 'catalog/boolean_demo.dart';
+import 'catalog/bottom_sheet_demo.dart';
+import 'catalog/dialog_demo.dart';
+import 'catalog/separator_demo.dart';
+import 'catalog/radio_demo.dart';
+import 'catalog/slider_demo.dart';
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   // Keep the public gallery immediately usable by browser assistive tools.
@@ -26,7 +33,14 @@ enum Demo {
   label('Label', Icons.label_outline, 'Building blocks'),
   input('Input', Icons.edit_outlined, 'Building blocks'),
   description('Description', Icons.notes, 'Building blocks'),
-  fieldError('FieldError', Icons.error_outline, 'Building blocks');
+  fieldError('FieldError', Icons.error_outline, 'Building blocks'),
+  bottomSheet('BottomSheet', Icons.vertical_align_bottom, 'Overlays'),
+  dialog('Dialog', Icons.chat_bubble_outline, 'Overlays'),
+  separator('Separator', Icons.horizontal_rule, 'Building blocks'),
+  checkbox('Checkbox', Icons.check_box_outlined, 'Form controls'),
+  toggleSwitch('Switch', Icons.toggle_on_outlined, 'Form controls'),
+  radio('RadioGroup', Icons.radio_button_checked, 'Form controls'),
+  slider('Slider', Icons.tune, 'Form controls');
 
   const Demo(this.title, this.icon, this.group);
   final String title, group;
@@ -231,6 +245,8 @@ class _Catalog extends StatelessWidget {
           'Components',
           'Examples',
           'Building blocks',
+          'Overlays',
+          'Form controls',
         ]) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 14, 0, 7),
@@ -319,7 +335,8 @@ class _Detail extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Text(switch (demo) {
-                Demo.overview => 'Explore 12 of 39 Free HeroUI Native entries through adaptive Flutter components, semantic themes, and a working form.',
+                Demo.overview =>
+                  'Explore ${Demo.values.length - 2} of 39 Free HeroUI Native entries through adaptive Flutter components, semantic themes, and a working form.',
                 Demo.button => 'Express action hierarchy with variants, size, focus and a loading state.',
                 Demo.card =>
                   'Group content and actions on a consistent surface.',
@@ -339,6 +356,16 @@ class _Detail extends StatelessWidget {
                 Demo.description => 'Give users a hint alongside a field.',
                 Demo.fieldError =>
                   'Expose validation feedback as a live region.',
+                Demo.bottomSheet => 'Open a modal sheet with scrollable content and fixed actions.',
+                Demo.dialog => 'Confirm or cancel an action in a named modal.',
+                Demo.separator =>
+                  'Separate related areas with a thin or thick divider.',
+                Demo.checkbox =>
+                  'Toggle a controlled choice using touch or keyboard.',
+                Demo.toggleSwitch => 'Turn a setting on or off.',
+                Demo.radio => 'Pick one choice from a typed group.',
+                Demo.slider =>
+                  'Adjust a value or range using touch or keyboard.',
               }, style: TextStyle(color: t.muted, height: 1.5, fontSize: 15)),
               const SizedBox(height: 26),
               switch (demo) {
@@ -349,6 +376,13 @@ class _Detail extends StatelessWidget {
                 Demo.select => const _SelectDemo(),
                 Demo.surface => const _Surfaces(),
                 Demo.form => const ProfileForm(),
+                Demo.bottomSheet => const BottomSheetDemo(),
+                Demo.dialog => const DialogDemo(),
+                Demo.separator => const SeparatorDemo(),
+                Demo.checkbox => const CheckboxDemo(),
+                Demo.toggleSwitch => const SwitchDemo(),
+                Demo.radio => const HeroRadioDemo(),
+                Demo.slider => const SliderDemo(),
                 _ => _BuildingBlock(demo: demo),
               },
             ],

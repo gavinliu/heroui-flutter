@@ -1,3 +1,4 @@
+import 'overlay_smoke_test.dart' as overlay;
 import 'button_test.dart' as button;
 import 'card_test.dart' as card;
 import 'native_batch_acceptance_test.dart' as native_batch;
@@ -12,4 +13,5 @@ void main() {
   select.main();
   profile.main();
   native_batch.main();
+  overlay.main();
 }
