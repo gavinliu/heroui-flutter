@@ -82,7 +82,7 @@ jobs:
       - name: Exercise Select on the support floor
         working-directory: heroui
         run: |
-          flutter pub get
+          flutter pub get --no-example
           flutter test --no-pub test/select*.dart
 
   deploy:
