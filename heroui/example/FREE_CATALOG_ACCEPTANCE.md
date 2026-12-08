@@ -67,6 +67,8 @@ Use the Gallery Appearance toggle to force Light/Dark. Reviewed Flutter screensh
 
 ## Runtime, widget, and capture records
 
+Final local package, Gallery unit and native integration receipts were recorded on integration commit `c7670eb`. Hosted-format Chrome release checks used `7fce721`, which differs only in the test waiting for the active OTP autofill element. Subsequent changes to this document do not change runtime code.
+
 The integrated Gallery suite covers representative workflows from every group. The package tests cover the separate control contracts, including dark/light paint, variants, reduced motion, timing, layout, semantic values, and keyboard/pointer paths. These are distinct claims: a platform result does not imply every separate widget assertion was repeated on that OS.
 
 | Checkpoint | Representative Gallery journey exercised | Other contract coverage (widget tests) |
@@ -101,8 +103,8 @@ From `heroui/example`, run `flutter test integration_test/gallery_test.dart -d <
 | Gallery widget tests and analysis | Flutter 3.47.9 | Analyzer clean; 10 pass, including a mount of every Free demo |
 | Flutter 3.32.0 contracts | Dart 3.8.0, package only | Analyzer clean; 168 pass / 1 browser-only skip |
 | Android Gallery integration | Android 17 / API 37, Pixel 10 emulator | 18 pass / 1 desktop-only skip |
-| iOS Gallery integration | — | — |
-| macOS Gallery integration | — | — |
-| Chrome wide keyboard/pointer | — | — |
-| Chrome narrow touch | — | — |
-| Pinned Native and Flutter capture sets | — | — |
+| iOS Gallery integration | iOS 27.2, iPhone 18 Pro simulator | 18 pass / 1 desktop-only skip |
+| macOS Gallery integration | macOS 27.2.1, Apple silicon, 800 logical px | 19 pass / 1 mobile-only skip |
+| Chrome wide keyboard/pointer | Headless Chromium 156.0.8078.4, 1280×900 | Pass: keyboard popover and focus return, composed Profile, Menu, Tabs, code/Toast and LinkButton |
+| Chrome narrow touch | Same Chromium, 390×844 with touch | Pass: shared sheet, grouped actions, composed Profile, code/Toast and LinkButton |
+| Flutter rendering and pinned Native comparison | 52 release-Chromium captures across both widths; Native v1.1.1 source | Flutter screenshots retained by the workflow; Native comparison is source-based, not a pixel diff |
