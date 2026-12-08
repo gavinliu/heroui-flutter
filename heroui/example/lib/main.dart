@@ -622,7 +622,8 @@ class _Cards extends StatelessWidget {
       ),
       const HeroCard(
         variant: HeroCardVariant.secondary,
-        header: _Heading('Secondary'),
+        title: 'Secondary',
+        description: 'A workspace snapshot for the Design team.',
         footer: Text('Last updated today'),
         child: Text('The Design workspace has three active projects.'),
       ),
