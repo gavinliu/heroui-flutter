@@ -35,6 +35,16 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
       const capture = async (name) => {
         if (screenshots) await page.screenshot({ path: path.join(screenshots, viewport.width + '-' + name + '.png') });
       };
+      const afterFeedbackFrame = () => page.evaluate(() => new Promise((resolve) => {
+        // Wait out the style/ink animation on the Flutter canvas, not just the
+        // semantics update. The loading spinner outside the clip never settles.
+        const deadline = performance.now() + 300;
+        const frame = (time) => {
+          if (time < deadline) requestAnimationFrame(frame);
+          else resolve();
+        };
+        requestAnimationFrame(frame);
+      }));
       const openAppearance = async (mode) => {
         await use(accessible('Appearance'));
         await use(page.getByRole('menuitem', { name: mode, exact: true }));
@@ -80,8 +90,32 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
       } else {
         await accessible('Card').waitFor();
         assert.equal(await back.count(), 0, 'wide detail keeps the catalog visible');
+        await page.mouse.move(0, 0);
+        const box = await primary.boundingBox();
+        assert.ok(box, 'Primary Button has a rendered bounding box');
+        const centerX = Math.round(box.x + box.width / 2);
+        const centerY = Math.round(box.y + box.height / 2);
+        // Sample the fill away from the label, and a separate strip where the
+        // keyboard focus outline paints. Neither clip includes other widgets.
+        const fill = { x: Math.ceil(box.x) + 6, y: centerY - 4, width: 6, height: 8 };
+        const edge = { x: centerX - 8, y: Math.floor(box.y), width: 16, height: 4 };
+        await afterFeedbackFrame();
+        const restingFill = await page.screenshot({ clip: fill });
+        const restingEdge = await page.screenshot({ clip: edge });
         await primary.hover();
+        await afterFeedbackFrame();
+        assert.notDeepEqual(await page.screenshot({ clip: fill }), restingFill,
+          'pointer hover visibly changes the Primary Button fill');
+        await page.mouse.move(0, 0);
+        await afterFeedbackFrame();
+        assert.deepEqual(await page.screenshot({ clip: fill }), restingFill,
+          'leaving the Primary Button restores its fill');
         await tabTo(primary, 'Primary Button');
+        await afterFeedbackFrame();
+        assert.notDeepEqual(await page.screenshot({ clip: edge }), restingEdge,
+          'keyboard Tab visibly changes the Primary Button outline');
+        assert.deepEqual(await page.screenshot({ clip: fill }), restingFill,
+          'keyboard focus leaves the non-hovered fill unchanged');
         await page.keyboard.press('Enter');
       }
       await visible('Pressed: primary').waitFor();
@@ -173,6 +207,21 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
       await group.waitFor({ state: 'hidden' });
       await dialog.and(accessible('Motion, Color')).waitFor();
       console.log('PASS ' + viewport.width + ' adaptive multi-select, deselect, and explicit dialog');
+      if (screenshots) {
+        for (const [demo, content] of [
+          ['Card', 'Manage your name, email, and role.'],
+          ['Surface', 'Default surface'],
+        ]) {
+          await page.goto(base);
+          await use(accessible(demo).first());
+          await visible(content).waitFor();
+          for (const mode of ['Light', 'Dark']) {
+            await openAppearance(mode);
+            await afterFeedbackFrame();
+            await capture(demo.toLowerCase() + '-' + mode.toLowerCase());
+          }
+        }
+      }
       assert.deepEqual(errors, []);
       await page.close();
       console.log(`PASS Chromium ${viewport.width}×${viewport.height} ${touch ? 'touch sheet' : 'keyboard popover and focus return'}`);

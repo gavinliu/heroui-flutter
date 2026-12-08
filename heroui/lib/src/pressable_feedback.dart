@@ -4,7 +4,19 @@ import 'package:flutter/scheduler.dart';
 import 'theme.dart';
 
 /// Native-inspired visual feedback for a press.
-enum HeroFeedback { highlight, ripple, scale, none }
+enum HeroFeedback {
+  /// A slight scale and an even tint across the control.
+  highlight,
+
+  /// A slight scale and a ripple originating at the press.
+  ripple,
+
+  /// A slight scale, without ink.
+  scale,
+
+  /// No press effect.
+  none,
+}
 
 /// A keyboard-focusable, independently usable pressable control.
 class HeroPressableFeedback extends StatelessWidget {
@@ -24,6 +36,8 @@ class HeroPressableFeedback extends StatelessWidget {
   final FocusNode? focusNode;
   final String? semanticLabel;
   final HeroFeedback feedback;
+
+  /// Enables visual effects on press, independent of hover and keyboard focus.
   final bool animate;
   final ButtonStyle? style;
 
@@ -32,21 +46,25 @@ class HeroPressableFeedback extends StatelessWidget {
     final tokens = HeroTheme.of(context);
     final animations =
         animate && !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+    final ripple = animations && feedback == HeroFeedback.ripple;
+    // Reduced motion keeps a tint in place of the moving ripple. An explicit
+    // opt-out, unlike reduced motion, removes all press effects.
+    final highlight =
+        animate &&
+        (feedback == HeroFeedback.highlight ||
+            (feedback == HeroFeedback.ripple && !animations));
     final defaults = ButtonStyle(
       foregroundColor: WidgetStatePropertyAll(tokens.foreground),
       minimumSize: const WidgetStatePropertyAll(Size(40, 40)),
-      splashFactory: feedback == HeroFeedback.ripple && animations
-          ? InkRipple.splashFactory
+      splashFactory: ripple
+          ? const _PressRippleFactory()
           : NoSplash.splashFactory,
       animationDuration: animations
           ? const Duration(milliseconds: 100)
           : Duration.zero,
       overlayColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.pressed)) {
-          return feedback == HeroFeedback.highlight ||
-                  feedback == HeroFeedback.ripple
-              ? tokens.foreground.withValues(alpha: .12)
-              : Colors.transparent;
+          return tokens.foreground.withValues(alpha: highlight ? .12 : 0);
         }
         return states.contains(WidgetState.hovered)
             ? tokens.foreground.withValues(alpha: .08)
@@ -58,6 +76,7 @@ class HeroPressableFeedback extends StatelessWidget {
             : BorderSide.none,
       ),
     );
+    final resolvedStyle = style?.merge(defaults) ?? defaults;
     return HeroControlScope(
       child: _Pressable(
         onPressed: onPressed,
@@ -66,12 +85,57 @@ class HeroPressableFeedback extends StatelessWidget {
         scale:
             animations &&
             (feedback == HeroFeedback.highlight ||
-                feedback == HeroFeedback.scale),
-        style: style?.merge(defaults) ?? defaults,
+                feedback == HeroFeedback.scale ||
+                feedback == HeroFeedback.ripple),
+        style: animations
+            ? resolvedStyle
+            : resolvedStyle.copyWith(
+                splashFactory: NoSplash.splashFactory,
+                animationDuration: Duration.zero,
+                overlayColor: WidgetStateProperty.resolveWith((states) {
+                  if (!animate && states.contains(WidgetState.pressed)) {
+                    return Colors.transparent;
+                  }
+                  return resolvedStyle.overlayColor?.resolve(states);
+                }),
+              ),
         child: child,
       ),
     );
   }
+}
+
+// InkWell uses the pressed overlay for both its full-surface highlight and
+// its splash. Keep that overlay transparent and give the splash its own alpha.
+class _PressRippleFactory extends InteractiveInkFeatureFactory {
+  const _PressRippleFactory();
+
+  @override
+  InteractiveInkFeature create({
+    required MaterialInkController controller,
+    required RenderBox referenceBox,
+    required Offset position,
+    required Color color,
+    required TextDirection textDirection,
+    bool containedInkWell = false,
+    RectCallback? rectCallback,
+    BorderRadius? borderRadius,
+    ShapeBorder? customBorder,
+    double? radius,
+    VoidCallback? onRemoved,
+  }) => InkRipple.splashFactory.create(
+    controller: controller,
+    referenceBox: referenceBox,
+    position: position,
+    color: color.withValues(alpha: .12),
+    textDirection: textDirection,
+    containedInkWell: containedInkWell,
+    rectCallback: rectCallback,
+    borderRadius: borderRadius,
+    customBorder: customBorder,
+    radius: radius,
+    onRemoved: onRemoved,
+  );
 }
 
 class _Pressable extends StatefulWidget {

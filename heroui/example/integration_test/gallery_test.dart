@@ -1,5 +1,6 @@
 import 'button_test.dart' as button;
 import 'card_test.dart' as card;
+import 'native_batch_acceptance_test.dart' as native_batch;
 import 'profile_test.dart' as profile;
 import 'select_test.dart' as select;
 import 'text_field_test.dart' as text_field;
@@ -10,4 +11,5 @@ void main() {
   text_field.main();
   select.main();
   profile.main();
+  native_batch.main();
 }

@@ -6,4 +6,4 @@ The first Native 1.1.1 batch implements 12 of the target catalog's 39 Free entri
 
 ## GitHub Pages
 
-The [gallery workflow](.github/workflows/pages.yml) verifies the package and builds the Web app into the repository subpath. The publishing source is **GitHub Actions** in the repository's Pages settings. See [foundation acceptance](heroui/example/ACCEPTANCE.md) for the first milestone, and [Native batch Web acceptance](heroui/example/NATIVE_BATCH_WEB.md) for the newer batch.
+The [gallery workflow](.github/workflows/pages.yml) verifies the package and builds the Web app into the repository subpath. The publishing source is **GitHub Actions** in the repository's Pages settings. See [foundation acceptance](heroui/example/ACCEPTANCE.md) for the first milestone, and the Native 1.1.1 batch records for [Web](heroui/example/NATIVE_BATCH_WEB.md) and [Android, iOS, and macOS](heroui/example/NATIVE_BATCH_RUNTIME.md).

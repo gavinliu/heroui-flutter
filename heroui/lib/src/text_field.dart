@@ -105,6 +105,7 @@ class _HeroTextFieldState extends State<HeroTextField> {
             semanticLabel: widget.requiredField
                 ? '${widget.label} *'
                 : widget.label,
+            requiredField: widget.requiredField,
             controller: widget.controller,
             initialValue: widget.initialValue,
             focusNode: focusNode,

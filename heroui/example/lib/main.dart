@@ -347,6 +347,7 @@ class _Detail extends StatelessWidget {
                 Demo.card => _Cards(openProfile: () => choose(Demo.form)),
                 Demo.textField => const _Fields(),
                 Demo.select => const _SelectDemo(),
+                Demo.surface => const _Surfaces(),
                 Demo.form => const ProfileForm(),
                 _ => _BuildingBlock(demo: demo),
               },
@@ -483,22 +484,6 @@ class _BuildingBlockState extends State<_BuildingBlock> {
                       ),
                     ],
                   ),
-          Demo.surface => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 12,
-            children: [
-              for (final variant in HeroSurfaceVariant.values)
-                HeroSurface(
-                  variant: variant,
-                  child: Text(switch (variant) {
-                    HeroSurfaceVariant.defaultSurface => 'Default surface',
-                    HeroSurfaceVariant.secondary => 'Secondary surface',
-                    HeroSurfaceVariant.tertiary => 'Tertiary surface',
-                    HeroSurfaceVariant.transparent => 'Transparent surface',
-                  }),
-                ),
-            ],
-          ),
           Demo.label => const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 8,
@@ -528,6 +513,71 @@ class _BuildingBlockState extends State<_BuildingBlock> {
       ],
     ),
   );
+}
+
+class _Surfaces extends StatelessWidget {
+  const _Surfaces();
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = HeroTheme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        for (final variant in HeroSurfaceVariant.values)
+          HeroSurface(
+            variant: variant,
+            child: Text(switch (variant) {
+              HeroSurfaceVariant.defaultSurface => 'Default surface',
+              HeroSurfaceVariant.secondary => 'Secondary surface',
+              HeroSurfaceVariant.tertiary => 'Tertiary surface',
+              HeroSurfaceVariant.transparent => 'Transparent surface',
+            }),
+          ),
+        const SizedBox(height: 4),
+        Text(
+          'Scoped token override',
+          style: TextStyle(
+            color: tokens.foreground,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        Text(
+          'Only the examples below override the secondary fill and foreground. '
+          'The standalone examples above keep the gallery theme.',
+          style: TextStyle(color: tokens.muted),
+        ),
+        // This demo inherits the gallery's mode. Rebuilding on a parent mode
+        // change starts from that mode's active palette before applying the two
+        // local overrides shown below.
+        HeroTheme(
+          light: tokens.copyWith(
+            surfaceSecondary: const Color(0xffede2ff),
+            foreground: const Color(0xff3b1f5b),
+          ),
+          dark: tokens.copyWith(
+            surfaceSecondary: const Color(0xff36234f),
+            foreground: const Color(0xfff2e7ff),
+          ),
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              HeroSurface(
+                variant: HeroSurfaceVariant.secondary,
+                child: Text('Local secondary Surface'),
+              ),
+              HeroCard(
+                variant: HeroCardVariant.secondary,
+                child: Text('Local secondary Card'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _Heading extends StatelessWidget {

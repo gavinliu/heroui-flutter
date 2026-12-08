@@ -21,6 +21,7 @@ class HeroInput extends StatelessWidget {
     this.placeholder,
     this.semanticLabel,
     this.enabled = true,
+    this.requiredField = false,
     this.readOnly = false,
     this.obscureText = false,
     this.keyboardType,
@@ -40,6 +41,10 @@ class HeroInput extends StatelessWidget {
       placeholder,
       semanticLabel;
   final bool enabled, readOnly, obscureText;
+
+  /// Marks this editor as required for assistive technology.
+  /// Supply a [validator] to enforce the field requirement on submission.
+  final bool requiredField;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final HeroFieldVariant variant;
@@ -82,7 +87,10 @@ class HeroInput extends StatelessWidget {
               )
             : null,
         hintStyle: TextStyle(color: t.muted),
-        helper: description == null ? null : HeroDescription(description!),
+        // The editor announces this as its hint; avoid a second reading stop.
+        helper: description == null
+            ? null
+            : ExcludeSemantics(child: HeroDescription(description!)),
         filled: true,
         fillColor: variant == HeroFieldVariant.primary && enabled
             ? t.field
@@ -101,9 +109,12 @@ class HeroInput extends StatelessWidget {
       ),
     );
     return HeroControlScope(
-      child: semanticLabel == null
-          ? input
-          : Semantics(label: semanticLabel, child: input),
+      child: Semantics(
+        label: semanticLabel,
+        isRequired: requiredField ? true : null,
+        hint: description,
+        child: input,
+      ),
     );
   }
 }

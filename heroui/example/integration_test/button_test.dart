@@ -46,6 +46,9 @@ void main() {
       }
 
       final primary = find.text('primary');
+      RenderRepaintBoundary? focusBoundary;
+      Offset? focusEdge;
+      int? restingEdge;
       if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
         final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
         await mouse.addPointer();
@@ -62,6 +65,13 @@ void main() {
         await mouse.moveTo(Offset.zero);
         await _frame(tester);
         expect(await _readPixel(boundary, point), resting);
+
+        final button = tester.getRect(
+          find.ancestor(of: primary, matching: find.byType(TextButton)).first,
+        );
+        focusBoundary = boundary;
+        focusEdge = button.topCenter + const Offset(0, 1);
+        restingEdge = await _readPixel(boundary, focusEdge);
       }
 
       if (usesSidebar) {
@@ -70,6 +80,13 @@ void main() {
           await _frame(tester);
         }
         expect(_isFocused(tester, primary), isTrue);
+        if (focusBoundary != null) {
+          expect(
+            await _readPixel(focusBoundary, focusEdge!),
+            isNot(restingEdge),
+            reason: 'Keyboard focus visibly changes the button outline.',
+          );
+        }
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       } else {
         await tester.tap(primary);
@@ -91,7 +108,7 @@ void main() {
       }
 
       for (final (mode, foreground) in [
-        ('Dark', const Color(0xfffafafa)),
+        ('Dark', const Color(0xfffcfcfc)),
         ('Light', const Color(0xff18181b)),
       ]) {
         await tester.tap(find.byTooltip('Appearance'));
