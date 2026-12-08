@@ -49,9 +49,18 @@ jobs:
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           export NODE_PATH="$smoke_deps/node_modules"
+          export HERO_SCREENSHOTS="$RUNNER_TEMP/gallery-render-evidence"
           export HERO_GALLERY_URL="http://127.0.0.1:8765/${GITHUB_REPOSITORY#*/}/"
           curl --silent --fail --retry 10 --retry-connrefused "$HERO_GALLERY_URL" >/dev/null
           node heroui/example/tool/chrome-smoke.cjs
+      - name: Keep gallery render evidence
+        if: success() || failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gallery-render-evidence
+          path: ${{ runner.temp }}/gallery-render-evidence
+          retention-days: 14
+          if-no-files-found: ignore
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:

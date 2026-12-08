@@ -4,28 +4,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:heroui/heroui.dart';
-import 'package:heroui_example/main.dart' show Demo, GalleryApp;
 import 'package:integration_test/integration_test.dart';
 
 import 'gallery_navigation.dart';
 
-Finder selectLabeled(String label) => find.byWidgetPredicate(
-  (widget) => widget is HeroSelect<String> && widget.label == label,
-);
-
-Finder visibleValue(Finder select, String value) =>
-    find.descendant(of: select, matching: find.text(value));
-
-Future<void> openSelectDemo(WidgetTester tester) async {
-  await tester.pumpWidget(const GalleryApp());
-  await tester.pumpAndSettle();
-  final demo = find.byKey(const ValueKey('catalog-select'));
-  await tester.ensureVisible(demo);
-  await tester.tap(demo);
-  await tester.pumpAndSettle();
-  expectDemoNavigation(tester, Demo.select);
-}
+import 'select_test_helpers.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -78,10 +61,7 @@ void main() {
   ) async {
     await openSelectDemo(tester);
     final adaptive = selectLabeled('Adaptive role');
-    final trigger = find.descendant(
-      of: adaptive,
-      matching: find.byType(TextButton),
-    );
+    final trigger = selectTrigger(adaptive);
     bool hasTriggerFocus() =>
         tester.widget<TextButton>(trigger).focusNode?.hasPrimaryFocus ?? false;
     for (var i = 0; i < 20 && !hasTriggerFocus(); i++) {

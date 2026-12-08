@@ -7,7 +7,7 @@ import 'package:heroui_example/main.dart' show Demo, GalleryApp;
 import 'package:integration_test/integration_test.dart';
 
 import 'gallery_navigation.dart';
-import 'select_test.dart' show openSelectDemo, selectLabeled;
+import 'select_test_helpers.dart';
 
 Future<void> tap(WidgetTester tester, Finder finder) async {
   expect(finder, findsOneWidget);
@@ -17,25 +17,12 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
-Finder visibleValue(Finder select, String value) => find.descendant(
-  of: select,
-  // An anchored popover is also a descendant of Select on macOS.
+Finder option(String name) => find.ancestor(
+  of: find.text(name),
   matching: find.byWidgetPredicate(
-    (widget) =>
-        widget is Text &&
-        widget.data == value &&
-        widget.overflow == TextOverflow.ellipsis,
+    (widget) => widget is MenuItemButton || widget is ListTile,
   ),
 );
-
-Finder option(String name) => find
-    .ancestor(
-      of: find.text(name),
-      matching: find.byWidgetPredicate(
-        (w) => w is MenuItemButton || w is ListTile,
-      ),
-    )
-    .first;
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -76,6 +63,20 @@ void main() {
         findsWidgets,
         reason: demo.name,
       );
+      if (demo == Demo.surface) {
+        for (final (label, variant) in [
+          ('Default surface', HeroSurfaceVariant.defaultSurface),
+          ('Secondary surface', HeroSurfaceVariant.secondary),
+          ('Tertiary surface', HeroSurfaceVariant.tertiary),
+          ('Transparent surface', HeroSurfaceVariant.transparent),
+        ]) {
+          final sample = find.ancestor(
+            of: find.text(label),
+            matching: find.byType(HeroSurface),
+          );
+          expect(tester.widget<HeroSurface>(sample).variant, variant);
+        }
+      }
       if (!expectDemoNavigation(tester, demo)) {
         await tester.tap(find.byTooltip('Back to catalog'));
         await tester.pump(const Duration(milliseconds: 320));
@@ -117,11 +118,11 @@ void main() {
       expect(find.text('Design'), findsNothing);
       trigger = visibleValue(control, 'Color');
       expect(trigger, findsOneWidget);
-      final button = find.descendant(
-        of: control,
-        matching: find.byType(TextButton),
+      final button = selectTrigger(control);
+      expect(
+        tester.widget<TextButton>(button).focusNode?.hasPrimaryFocus,
+        isTrue,
       );
-      expect(tester.widget<TextButton>(button).focusNode?.hasFocus, isTrue);
       await tap(tester, trigger);
       expect(find.byIcon(Icons.check), findsOneWidget);
       await tap(tester, option('Color'));
