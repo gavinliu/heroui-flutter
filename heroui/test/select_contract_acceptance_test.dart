@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -124,8 +125,14 @@ void main() {
       await tester.tap(find.text('Select an option'));
       await tester.pumpAndSettle();
 
-      final mobile = defaultTargetPlatform == TargetPlatform.android;
-      expect(find.byType(BottomSheet), mobile ? findsOneWidget : findsNothing);
+      final mobile =
+          !kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS);
+      expect(
+        find.bySemanticsLabel('Resize sheet'),
+        mobile ? findsOneWidget : findsNothing,
+      );
       expect(find.byType(Dialog), findsNothing);
       await tester.tap(find.text('Square'));
       await tester.pumpAndSettle();
@@ -136,11 +143,182 @@ void main() {
     },
     variant: const TargetPlatformVariant({
       TargetPlatform.android,
+      TargetPlatform.iOS,
       TargetPlatform.macOS,
     }),
   );
 
-  for (final (name, useDialog) in [('dialog', true), ('bottom sheet', false)]) {
+  testWidgets('popover arrow navigation skips a disabled option', (
+    tester,
+  ) async {
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
+    final updates = <_Shape>[];
+    await tester.pumpWidget(
+      _host(
+        HeroSelect<_Shape>(
+          label: 'Shape',
+          options: _options,
+          value: null,
+          focusNode: focus,
+          presentation: HeroSelectPresentation.popover,
+          onChanged: updates.add,
+        ),
+      ),
+    );
+    focus.requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(updates, [_Shape.square]);
+    expect(find.text('Square'), findsNothing);
+    expect(focus.hasFocus, isTrue);
+  });
+
+  testWidgets('adaptive Select uses a sheet for narrow Web touch', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 700);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
+    await tester.pumpWidget(
+      _host(
+        HeroSelect<_Shape>(
+          label: 'Shape',
+          options: _options,
+          value: null,
+          focusNode: focus,
+          onChanged: (_) {},
+        ),
+      ),
+    );
+    await tester.tap(
+      find.text('Select an option'),
+      kind: PointerDeviceKind.touch,
+    );
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Resize sheet'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Square'), findsNothing);
+    expect(focus.hasFocus, isTrue);
+  }, skip: !kIsWeb);
+
+  testWidgets('explicit dialog belongs to the root navigator', (tester) async {
+    final root = GlobalKey<NavigatorState>();
+    final nested = GlobalKey<NavigatorState>();
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: root,
+        home: Navigator(
+          key: nested,
+          onGenerateRoute: (_) => MaterialPageRoute(
+            builder: (_) => Scaffold(
+              body: HeroSelect<_Shape>(
+                label: 'Shape',
+                options: _options,
+                value: null,
+                useDialog: true,
+                focusNode: focus,
+                onChanged: (_) {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Select an option'));
+    await tester.pumpAndSettle();
+    expect(root.currentState!.canPop(), isTrue);
+    expect(nested.currentState!.canPop(), isFalse);
+    root.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('Square'), findsNothing);
+    expect(focus.hasFocus, isTrue);
+  });
+
+  testWidgets('sheet Select exposes the shared resize action', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HeroSelect<_Shape>(
+            label: 'Shape',
+            options: _options,
+            value: null,
+            presentation: HeroSelectPresentation.bottomSheet,
+            onChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Select an option'));
+    await tester.pumpAndSettle();
+    final resize = find.bySemanticsLabel('Resize sheet');
+    final before = tester.getTopLeft(resize).dy;
+    await tester.drag(resize, const Offset(0, -180));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(resize).dy, lessThan(before));
+  });
+
+  testWidgets('removing Select under a newer route leaves that route intact', (
+    tester,
+  ) async {
+    final navigator = GlobalKey<NavigatorState>();
+    final updates = <_Shape>[];
+    var visible = true;
+    late VoidCallback removeTrigger;
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navigator,
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (_, setState) {
+              removeTrigger = () => setState(() => visible = false);
+              return visible
+                  ? HeroSelect<_Shape>(
+                      label: 'Shape',
+                      options: _options,
+                      value: null,
+                      presentation: HeroSelectPresentation.popover,
+                      onChanged: updates.add,
+                    )
+                  : const Text('Home');
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Select an option'));
+    await tester.pumpAndSettle();
+    final observer = navigator.currentState!;
+    observer.push<void>(
+      MaterialPageRoute(builder: (_) => const Scaffold(body: Text('New page'))),
+    );
+    await tester.pumpAndSettle();
+    removeTrigger();
+    await tester.pumpAndSettle();
+    expect(find.text('New page'), findsOneWidget);
+    observer.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Square'), findsNothing);
+    expect(updates, isEmpty);
+  });
+
+  for (final (name, presentation, useDialog) in [
+    ('dialog', HeroSelectPresentation.adaptive, true),
+    ('bottom sheet', HeroSelectPresentation.bottomSheet, false),
+    ('popover', HeroSelectPresentation.popover, false),
+  ]) {
     testWidgets('removing the trigger retires its $name', (tester) async {
       final focus = FocusNode();
       final fallback = FocusNode();
@@ -168,7 +346,7 @@ void main() {
                       options: _options,
                       values: const {},
                       focusNode: focus,
-                      presentation: HeroSelectPresentation.bottomSheet,
+                      presentation: presentation,
                       useDialog: useDialog,
                       onChangedMultiple: updates.add,
                     ),
@@ -178,7 +356,7 @@ void main() {
           ),
         ),
       );
-      final overlay = find.byType(useDialog ? Dialog : BottomSheet);
+      final overlay = find.text('Square');
       await tester.tap(find.text('Select options'));
       await tester.pumpAndSettle();
       expect(overlay, findsOneWidget);
@@ -260,6 +438,7 @@ void main() {
         await tester.tap(option('Circle'));
         await tester.pumpAndSettle();
         expect(updates, [<_Shape>{}]);
+        expect(() => updates.single.add(_Shape.square), throwsUnsupportedError);
         expectOption('Circle', selected: false);
 
         Future<void> dismiss() async {

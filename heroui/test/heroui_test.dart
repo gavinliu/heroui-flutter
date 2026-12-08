@@ -404,7 +404,7 @@ void main() {
       await tester.tap(find.text('Select an option'));
       await tester.pumpAndSettle();
       expect(
-        find.byType(BottomSheet),
+        find.bySemanticsLabel('Resize sheet'),
         presentation == HeroSelectPresentation.bottomSheet
             ? findsOneWidget
             : findsNothing,

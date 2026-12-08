@@ -5,7 +5,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:heroui/heroui.dart';
 
+import 'catalog/identity_demo.dart';
+import 'catalog/toast_demo.dart';
+import 'catalog/link_button_demo.dart';
+import 'catalog/skeleton_demo.dart';
+import 'catalog/alert_demo.dart';
+import 'catalog/tabs_demo.dart';
+import 'catalog/tag_group_demo.dart';
+import 'catalog/menu_demo.dart';
+import 'catalog/list_group_demo.dart';
 import 'catalog/popover_demo.dart';
+import 'catalog/overlay_feedback_demo.dart';
 import 'catalog/accordion_demo.dart';
 import 'catalog/control_field_demo.dart';
 import 'catalog/input_group_demo.dart';
@@ -53,7 +63,18 @@ enum Demo {
   inputOtp('InputOTP', Icons.pin_outlined, 'Text editing'),
   controlField('ControlField', Icons.checklist, 'Form controls'),
   accordion('Accordion', Icons.unfold_more, 'Navigation'),
-  popover('Popover', Icons.web_asset_outlined, 'Overlays');
+  popover('Popover', Icons.web_asset_outlined, 'Overlays'),
+  listGroup('ListGroup', Icons.list, 'Navigation'),
+  menu('Menu', Icons.menu_open, 'Overlays'),
+  tagGroup('TagGroup', Icons.label_outline, 'Navigation'),
+  tabs('Tabs', Icons.tab, 'Navigation'),
+  alert('Alert', Icons.info_outline, 'Feedback'),
+  skeleton('Skeleton', Icons.view_agenda_outlined, 'Feedback'),
+  skeletonGroup('SkeletonGroup', Icons.view_list_outlined, 'Feedback'),
+  linkButton('LinkButton', Icons.link, 'General'),
+  toast('Toast', Icons.notifications_outlined, 'Feedback'),
+  avatar('Avatar', Icons.account_circle_outlined, 'General'),
+  chip('Chip', Icons.local_offer_outlined, 'General');
 
   const Demo(this.title, this.icon, this.group);
   final String title, group;
@@ -75,13 +96,11 @@ class _GalleryAppState extends State<GalleryApp> {
     themeMode: mode,
     theme: ThemeData(useMaterial3: true, brightness: Brightness.light),
     darkTheme: ThemeData(useMaterial3: true, brightness: Brightness.dark),
-    home: HeroTheme(
+    builder: (context, child) => HeroTheme(
       mode: mode,
-      child: Gallery(
-        mode: mode,
-        onMode: (value) => setState(() => mode = value),
-      ),
+      child: HeroToastHost(child: child!),
     ),
+    home: Gallery(mode: mode, onMode: (value) => setState(() => mode = value)),
   );
 }
 
@@ -261,8 +280,10 @@ class _Catalog extends StatelessWidget {
           'Building blocks',
           'Overlays',
           'Form controls',
-          'Navigation',
           'Text editing',
+          'Navigation',
+          'Feedback',
+          'General',
         ]) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 14, 0, 7),
@@ -394,6 +415,23 @@ class _Detail extends StatelessWidget {
                   'Expand one or several sections via touch or keyboard.',
                 Demo.popover =>
                   'Show supplementary content near a trigger or in a sheet.',
+                Demo.listGroup => 'Group actionable rows on a themed surface.',
+                Demo.menu =>
+                  'Present grouped actions with nested content and selection.',
+                Demo.tagGroup =>
+                  'Select and remove tags with independent actions.',
+                Demo.tabs => 'Switch between tabs and their associated panels.',
+                Demo.alert =>
+                  'Give persistent status feedback in light and dark themes.',
+                Demo.skeleton =>
+                  'Show a loading placeholder before revealing content.',
+                Demo.skeletonGroup =>
+                  'Keep related loading placeholders synchronized.',
+                Demo.linkButton => 'Trigger a link-styled action with the Button interaction model.',
+                Demo.toast =>
+                  'Show bounded notifications across screens and overlays.',
+                Demo.avatar => 'Show an identified image or fallback initials.',
+                Demo.chip => 'Show a compact badge in Native display variants.',
               }, style: TextStyle(color: t.muted, height: 1.5, fontSize: 15)),
               const SizedBox(height: 26),
               switch (demo) {
@@ -418,6 +456,24 @@ class _Detail extends StatelessWidget {
                 Demo.controlField => const HeroControlFieldDemo(),
                 Demo.accordion => const AccordionDemo(),
                 Demo.popover => const PopoverDemo(),
+                Demo.listGroup => const ListGroupDemo(),
+                Demo.menu => const MenuDemo(),
+                Demo.tagGroup => const HeroTagGroupDemo(),
+                Demo.tabs => const HeroTabsDemo(),
+                Demo.alert => const AlertDemo(),
+                Demo.skeleton => const HeroSkeletonDemo(),
+                Demo.skeletonGroup => const HeroSkeletonGroupDemo(),
+                Demo.linkButton => const HeroLinkButtonDemo(),
+                Demo.toast => const Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    OverlayFeedbackDemo(),
+                    SizedBox(height: 20),
+                    ToastDemo(),
+                  ],
+                ),
+                Demo.avatar => const CatalogAvatarDemo(),
+                Demo.chip => const CatalogChipDemo(),
                 _ => _BuildingBlock(demo: demo),
               },
             ],

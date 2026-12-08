@@ -24,7 +24,7 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
       const accessible = (name) => page.getByRole('button', { name, exact: true });
       const visible = (text) => page.getByText(text, { exact: true }).first();
       const tabTo = async (locator, label) => {
-        for (let step = 0; step < 32; step++) {
+        for (let step = 0; step < 70; step++) {
           await page.keyboard.press('Tab');
           // Flutter updates focus and the browser accessibility tree on a frame.
           await page.evaluate(() => new Promise(requestAnimationFrame));
@@ -158,6 +158,8 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
         assert.equal(await close.count(), 0, 'desktop uses anchored menu');
         await page.keyboard.press('Escape');
         await visible('Engineer').waitFor({ state: 'hidden' });
+        await afterFeedbackFrame();
+        await trigger.and(page.locator(':focus')).waitFor();
         await page.keyboard.press('Enter');
         await visible('Engineer').waitFor();
         await page.keyboard.press('ArrowDown');
@@ -212,7 +214,7 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
         await accessible('Button').first().waitFor();
         const item = accessible(name).first();
         await page.mouse.move(120, viewport.height - 130);
-        for (let step = 0; step < 8 && !(await item.isVisible()); step++) {
+        for (let step = 0; step < 14 && !(await item.isVisible()); step++) {
           await page.mouse.wheel(0, 230);
           await afterFeedbackFrame();
         }
@@ -242,6 +244,101 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
       await use(accessible('Publish'));
       await visible('Draft published').waitFor();
       console.log('PASS ' + viewport.width + ' BottomSheet typed result and Dialog cancel/publish');
+      await chooseCatalogEntry('Popover');
+      await openAppearance('Light');
+      await use(accessible('Open near edge'));
+      await visible('Workspace notes').waitFor();
+      const panelTitle = await visible('Workspace notes').boundingBox();
+      assert.ok(panelTitle && panelTitle.x >= 0 && panelTitle.x + panelTitle.width <= viewport.width);
+      await afterFeedbackFrame();
+      await capture('popover-anchored-light');
+      if (touch) await use(accessible('Close'));
+      else await page.keyboard.press('Escape');
+      await visible('Workspace notes').waitFor({ state: 'hidden' });
+      await openAppearance('Dark');
+      await use(accessible('Open as sheet'));
+      await visible('Workspace notes').waitFor();
+      await afterFeedbackFrame();
+      await capture('popover-sheet-dark');
+      await use(accessible('Close'));
+      await visible('Workspace notes').waitFor({ state: 'hidden' });
+
+      await chooseCatalogEntry('Menu');
+      await openAppearance('Light');
+      const menuItem = (name) => page.getByRole('menuitem', { name, exact: true });
+      await use(accessible('Open anchored menu'));
+      await menuItem('Display density').waitFor();
+      assert.equal(await menuItem('Archive').isDisabled(), true);
+      await afterFeedbackFrame();
+      await capture('menu-anchored-light');
+      if (touch) await use(menuItem('Display density'));
+      else {
+        await tabTo(menuItem('Display density'), 'Display density');
+        await page.keyboard.press('ArrowRight');
+      }
+      await use(menuItem('Compact'));
+      await visible('Display density: Compact').waitFor();
+      await openAppearance('Dark');
+      await use(accessible('Open menu as sheet'));
+      await menuItem('Copy link').waitFor();
+      await afterFeedbackFrame();
+      await capture('menu-sheet-dark');
+      await use(menuItem('Copy link'));
+      await visible('Last action: Copy link').waitFor();
+      console.log('PASS ' + viewport.width + ' Menu grouped, nested and sheet actions');
+
+      await chooseCatalogEntry('ControlField');
+      await openAppearance('Light');
+      const terms = page.getByRole('checkbox', { name: 'Accept the terms', exact: true });
+      assert.equal(await terms.getAttribute('aria-checked'), 'false');
+      await afterFeedbackFrame();
+      await capture('control-field-error-light');
+      if (touch) await use(terms);
+      else {
+        await tabTo(terms, 'Accept the terms');
+        await page.keyboard.press('Space');
+      }
+      await terms.and(page.locator('[aria-checked="true"]')).waitFor();
+      await openAppearance('Dark');
+      await afterFeedbackFrame();
+      await capture('control-field-checked-dark');
+      console.log('PASS ' + viewport.width + ' Popover presentations and ControlField activation');
+      await chooseCatalogEntry('Tabs');
+      await openAppearance('Light');
+      const activity = page.getByRole('tab', { name: 'Activity', exact: true });
+      await use(activity);
+      await visible('Two teammates updated the project today.').waitFor();
+      await page.getByRole('tab', { name: 'Activity', selected: true }).waitFor();
+      await afterFeedbackFrame();
+      await capture('tabs-active-light');
+      await openAppearance('Dark');
+      await afterFeedbackFrame();
+      await capture('tabs-active-dark');
+
+      await chooseCatalogEntry('Toast');
+      for (const [kind, appearanceMode] of [['sheet', 'Light'], ['dialog', 'Dark']]) {
+        await openAppearance(appearanceMode);
+        const launch = accessible('Open verification ' + kind);
+        await use(launch);
+        const editor = page.getByRole('textbox', { name: /Verification code/ });
+        await use(editor);
+        await page.waitForFunction(() => {
+          let element = document.activeElement;
+          while (element?.shadowRoot?.activeElement) element = element.shadowRoot.activeElement;
+          return element?.matches('input, textarea, [contenteditable=true]');
+        });
+        await page.keyboard.insertText('12-3456');
+        const feedback = visible('Verification code accepted');
+        await feedback.waitFor();
+        await afterFeedbackFrame();
+        await capture('code-toast-' + kind + '-' + appearanceMode.toLowerCase());
+        await use(accessible('Dismiss verification notification'));
+        await feedback.waitFor({ state: 'hidden' });
+        await editor.waitFor();
+        await use(accessible('Close verification ' + kind));
+        await launch.waitFor();
+      }
+      console.log('PASS ' + viewport.width + ' Tabs and code completion feedback over Sheet/Dialog');
       if (screenshots) {
         for (const [demo, content] of [
           ['Card', 'Manage your name, email, and role.'],

@@ -1,0 +1,468 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+
+import 'button.dart';
+import 'pressable_feedback.dart';
+import 'theme.dart';
+
+/// Intent of a toast notification.
+enum HeroToastVariant { neutral, accent, success, warning, danger }
+
+/// Edge occupied by the toast stack.
+enum HeroToastPlacement { top, bottom }
+
+/// Provides a nonmodal toast layer and a controller to its descendants.
+///
+/// Wrap the root Navigator using the app's builder, rather than a page's body,
+/// to let the same host serve pages, dialogs, and bottom sheets:
+///
+/// ```dart
+/// MaterialApp(
+///   builder: (context, child) => HeroToastHost(child: child!),
+///   home: const MyHomePage(),
+/// )
+/// ```
+///
+/// The toast layer paints above all routes in [child], has no modal barrier,
+/// and does not request focus when a notification appears.
+class HeroToastHost extends StatefulWidget {
+  const HeroToastHost({
+    super.key,
+    required this.child,
+    this.maxVisible = 3,
+    this.maxQueued = 24,
+    this.placement = HeroToastPlacement.top,
+  }) : assert(maxVisible > 0),
+       assert(maxQueued >= 0);
+
+  final Widget child;
+
+  /// Maximum number of simultaneous notifications.
+  final int maxVisible;
+
+  /// Additional notifications retained in FIFO order. On overflow the oldest
+  /// waiting notification is dropped without displacing any displayed toast.
+  final int maxQueued;
+
+  final HeroToastPlacement placement;
+
+  static HeroToastController of(BuildContext context) {
+    final result = maybeOf(context);
+    if (result != null) return result;
+    throw FlutterError(
+      'No HeroToastHost found. Wrap the root Navigator with HeroToastHost.',
+    );
+  }
+
+  static HeroToastController? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_ToastScope>()?.controller;
+
+  @override
+  State<HeroToastHost> createState() => _HeroToastHostState();
+}
+
+/// Shows and dismisses notifications for a single [HeroToastHost].
+class HeroToastController {
+  HeroToastController._(this._notify, this._maxVisible, this._maxQueued);
+
+  VoidCallback? _notify;
+  int _maxVisible;
+  int _maxQueued;
+  int _nextId = 0;
+  final List<_ToastEntry> _entries = <_ToastEntry>[];
+
+  /// Enqueues a message and returns its ID. A null [duration] is persistent.
+  ///
+  /// The timeout starts when the toast is shown, not while it is waiting.
+  /// Interacting with a displayed toast pauses its remaining time. If
+  /// [onAction] and [actionLabel] are supplied, activating the action dismisses
+  /// that toast before invoking the callback.
+  int show(
+    String title, {
+    String? description,
+    HeroToastVariant variant = HeroToastVariant.neutral,
+    Duration? duration = const Duration(seconds: 4),
+    String? actionLabel,
+    VoidCallback? onAction,
+    bool showCloseButton = true,
+    String dismissLabel = 'Dismiss notification',
+  }) {
+    if (_notify == null) {
+      throw StateError('The HeroToastHost is no longer mounted.');
+    }
+    assert(duration == null || !duration.isNegative);
+    assert((actionLabel == null) == (onAction == null));
+    final entry = _ToastEntry(
+      ++_nextId,
+      title,
+      description,
+      variant,
+      duration,
+      actionLabel,
+      onAction,
+      showCloseButton,
+      dismissLabel,
+    );
+    _entries.add(entry);
+    _reconcile();
+    _notify!();
+    return entry.id;
+  }
+
+  /// Dismisses a displayed or queued notification. Unknown IDs are ignored.
+  void dismiss(int id) {
+    final index = _entries.indexWhere((entry) => entry.id == id);
+    if (index == -1) return;
+    _entries.removeAt(index).hide();
+    _reconcile();
+    _notify?.call();
+  }
+
+  /// Dismisses all displayed and waiting notifications.
+  void dismissAll() {
+    if (_entries.isEmpty) return;
+    _clear();
+    _notify?.call();
+  }
+
+  void _clear() {
+    for (final entry in _entries) {
+      entry.hide();
+    }
+    _entries.clear();
+  }
+
+  void _reconcile() {
+    while (_entries.length > _maxVisible + _maxQueued) {
+      _entries.removeAt(_maxVisible).hide();
+    }
+    for (final (index, entry) in _entries.indexed) {
+      entry.visible = index < _maxVisible;
+      if (entry.visible) {
+        entry.resumeTimeout(() => dismiss(entry.id));
+      } else {
+        entry.pauseTimeout();
+        entry.holds.clear();
+      }
+    }
+  }
+}
+
+enum _ToastHold { hover, focus, drag, pointer }
+
+class _ToastEntry {
+  _ToastEntry(
+    this.id,
+    this.title,
+    this.description,
+    this.variant,
+    this.remaining,
+    this.actionLabel,
+    this.onAction,
+    this.showCloseButton,
+    this.dismissLabel,
+  );
+
+  final int id;
+  final String title;
+  final String? description;
+  final HeroToastVariant variant;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final bool showCloseButton;
+  final String dismissLabel;
+  final Set<_ToastHold> holds = {};
+  Duration? remaining;
+  bool visible = false;
+  Timer? _timer;
+  final Stopwatch _elapsed = Stopwatch();
+
+  void resumeTimeout(VoidCallback onTimeout) {
+    final delay = remaining;
+    if (!visible || delay == null || holds.isNotEmpty || _timer != null) return;
+    _elapsed
+      ..reset()
+      ..start();
+    _timer = Timer(delay, onTimeout);
+  }
+
+  void pauseTimeout() {
+    final delay = remaining;
+    if (delay == null || _timer == null) return;
+    final elapsed = _elapsed.elapsed;
+    remaining = elapsed < delay ? delay - elapsed : Duration.zero;
+    cancelTimeout();
+  }
+
+  void hide() {
+    visible = false;
+    cancelTimeout();
+  }
+
+  void cancelTimeout() {
+    _timer?.cancel();
+    _timer = null;
+    _elapsed.stop();
+  }
+}
+
+class _ToastScope extends InheritedWidget {
+  const _ToastScope({required this.controller, required super.child});
+  final HeroToastController controller;
+
+  @override
+  bool updateShouldNotify(_ToastScope oldWidget) =>
+      controller != oldWidget.controller;
+}
+
+class _HeroToastHostState extends State<HeroToastHost> {
+  late final HeroToastController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = HeroToastController._(
+      () => setState(() {}),
+      widget.maxVisible,
+      widget.maxQueued,
+    );
+  }
+
+  @override
+  void didUpdateWidget(HeroToastHost oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _controller
+      .._maxVisible = widget.maxVisible
+      .._maxQueued = widget.maxQueued
+      .._reconcile();
+  }
+
+  @override
+  void dispose() {
+    _controller
+      .._notify = null
+      .._clear();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final toasts = _controller._entries.take(widget.maxVisible);
+    final bottom = widget.placement == HeroToastPlacement.bottom;
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    return _ToastScope(
+      controller: _controller,
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          widget.child,
+          if (toasts.isNotEmpty)
+            Positioned.fill(
+              child: SafeArea(
+                minimum: const EdgeInsets.all(12),
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: keyboardInset),
+                  child: Align(
+                    alignment: bottom
+                        ? Alignment.bottomCenter
+                        : Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 440),
+                      child: SingleChildScrollView(
+                        primary: false,
+                        hitTestBehavior: HitTestBehavior.deferToChild,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final entry in toasts)
+                              Padding(
+                                key: ValueKey(entry.id),
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: _ToastCard(
+                                  entry: entry,
+                                  dismiss: () => _controller.dismiss(entry.id),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ToastCard extends StatefulWidget {
+  const _ToastCard({required this.entry, required this.dismiss});
+  final _ToastEntry entry;
+  final VoidCallback dismiss;
+
+  @override
+  State<_ToastCard> createState() => _ToastCardState();
+}
+
+class _ToastCardState extends State<_ToastCard> {
+  double _dragX = 0;
+
+  void _hold(_ToastHold reason, bool holding) {
+    final entry = widget.entry;
+    if (holding) {
+      entry.holds.add(reason);
+      entry.pauseTimeout();
+    } else {
+      entry.holds.remove(reason);
+      entry.resumeTimeout(widget.dismiss);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final entry = widget.entry;
+    final tokens = HeroTheme.of(context);
+    final dark = HeroTheme.brightnessOf(context) == Brightness.dark;
+    final (icon, intentColor) = switch (entry.variant) {
+      HeroToastVariant.neutral => (null, tokens.foreground),
+      HeroToastVariant.accent => (Icons.info_outline, tokens.accent),
+      HeroToastVariant.success => (
+        Icons.check_circle_outline,
+        dark ? const Color(0xff74df94) : const Color(0xff087b36),
+      ),
+      HeroToastVariant.warning => (
+        Icons.warning_amber_rounded,
+        dark ? const Color(0xffffce63) : const Color(0xff805600),
+      ),
+      HeroToastVariant.danger => (Icons.error_outline, tokens.danger),
+    };
+    return MouseRegion(
+      opaque: false,
+      onEnter: (_) => _hold(_ToastHold.hover, true),
+      onExit: (_) => _hold(_ToastHold.hover, false),
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onFocusChange: (focused) => _hold(_ToastHold.focus, focused),
+        child: Listener(
+          onPointerDown: (_) => _hold(_ToastHold.pointer, true),
+          onPointerUp: (_) => _hold(_ToastHold.pointer, false),
+          onPointerCancel: (_) => _hold(_ToastHold.pointer, false),
+          child: GestureDetector(
+            supportedDevices: const {
+              PointerDeviceKind.touch,
+              PointerDeviceKind.stylus,
+              PointerDeviceKind.invertedStylus,
+            },
+            excludeFromSemantics: true,
+            onHorizontalDragStart: (_) => _hold(_ToastHold.drag, true),
+            onHorizontalDragUpdate: (details) =>
+                setState(() => _dragX += details.delta.dx),
+            onHorizontalDragCancel: () {
+              setState(() => _dragX = 0);
+              _hold(_ToastHold.drag, false);
+            },
+            onHorizontalDragEnd: (_) {
+              if (_dragX.abs() >= 64) {
+                widget.dismiss();
+              } else {
+                setState(() => _dragX = 0);
+                _hold(_ToastHold.drag, false);
+              }
+            },
+            child: Transform.translate(
+              offset: Offset(_dragX, 0),
+              transformHitTests: false,
+              child: Material(
+                elevation: 5,
+                color: tokens.overlay,
+                borderRadius: BorderRadius.circular(tokens.surfaceRadius),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (icon != null)
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            end: 8,
+                            top: 2,
+                          ),
+                          child: Icon(icon, color: intentColor, size: 20),
+                        ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Semantics(
+                              container: true,
+                              liveRegion: true,
+                              label: entry.description == null
+                                  ? entry.title
+                                  : '${entry.title}\n${entry.description}',
+                              excludeSemantics: true,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    entry.title,
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                      color: tokens.foreground,
+                                    ),
+                                  ),
+                                  if (entry.description case final description?)
+                                    Text(
+                                      description,
+                                      style: TextStyle(color: tokens.muted),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            if (entry.actionLabel case final label?)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: HeroButton(
+                                  size: HeroSize.small,
+                                  variant: HeroButtonVariant.secondary,
+                                  onPressed: entry.onAction == null
+                                      ? null
+                                      : () {
+                                          widget.dismiss();
+                                          entry.onAction?.call();
+                                        },
+                                  child: Text(label),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (entry.showCloseButton)
+                        HeroPressableFeedback(
+                          semanticLabel: entry.dismissLabel,
+                          onPressed: widget.dismiss,
+                          style: const ButtonStyle(
+                            minimumSize: WidgetStatePropertyAll(
+                              Size.square(44),
+                            ),
+                            padding: WidgetStatePropertyAll(EdgeInsets.zero),
+                          ),
+                          child: const Icon(Icons.close, size: 16),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

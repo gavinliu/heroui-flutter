@@ -41,7 +41,8 @@ abstract final class HeroDialog {
   /// Creates the same modal route as [show], without pushing it.
   ///
   /// Use this when the caller needs to track or remove its own route. Push
-  /// it on the nearest [Navigator] for the supplied context.
+  /// it on the nearest [Navigator] for the supplied context, or the root
+  /// navigator when [useRootNavigator] is true.
   static DialogRoute<T> route<T>(
     BuildContext context, {
     required Widget title,
@@ -50,6 +51,7 @@ abstract final class HeroDialog {
     FocusNode? initialFocus,
     bool dismissible = true,
     String closeLabel = 'Close',
+    bool useRootNavigator = false,
   }) {
     final tokens = HeroTheme.of(context);
     final brightness = HeroTheme.brightnessOf(context);
@@ -63,7 +65,7 @@ abstract final class HeroDialog {
       context: context,
       themes: InheritedTheme.capture(
         from: context,
-        to: Navigator.of(context).context,
+        to: Navigator.of(context, rootNavigator: useRootNavigator).context,
       ),
       requestFocus: true,
       traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
