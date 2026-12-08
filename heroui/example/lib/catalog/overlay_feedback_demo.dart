@@ -91,8 +91,8 @@ class _OverlayFeedbackDemoState extends State<OverlayFeedbackDemo> {
       children: [
         const HeroLabel(label: 'Code entry in overlays'),
         const HeroDescription(
-          'Keyboard: Alt+Shift+N runs the first visible notification action; '
-          'Alt+Shift+X dismisses the first closable notification.',
+          'Keyboard: Alt+Shift+F8 runs the first visible notification action; '
+          'Alt+Shift+F9 dismisses the first closable notification.',
         ),
         const SizedBox(height: 8),
         Wrap(

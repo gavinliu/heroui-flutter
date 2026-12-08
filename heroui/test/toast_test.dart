@@ -303,14 +303,23 @@ void main() {
         await tester.pump();
         expect(input.hasPrimaryFocus, isTrue);
 
+        // These Option+Shift combinations can enter text on macOS.
         await _sendToastCommand(tester, LogicalKeyboardKey.keyN);
+        await _sendToastCommand(tester, LogicalKeyboardKey.keyX);
+        await tester.pumpAndSettle();
+        expect(undo, 0);
+        expect(find.text('Undo message'), findsOneWidget);
+        expect(find.text('Notice'), findsOneWidget);
+        expect(input.hasPrimaryFocus, isTrue);
+
+        await _sendToastCommand(tester, LogicalKeyboardKey.f8);
         await tester.pumpAndSettle();
         expect(undo, 1);
         expect(find.text('Undo message'), findsNothing);
         expect(find.text('Notice'), findsOneWidget);
         expect(input.hasPrimaryFocus, isTrue);
 
-        await _sendToastCommand(tester, LogicalKeyboardKey.keyX);
+        await _sendToastCommand(tester, LogicalKeyboardKey.f9);
         await tester.pumpAndSettle();
         expect(find.text('Notice'), findsNothing);
         expect(find.text('Protected'), findsOneWidget);

@@ -29,8 +29,8 @@ enum HeroToastPlacement { top, bottom }
 /// The toast layer paints above all routes in [child], has no modal barrier,
 /// and does not request focus when a notification appears.
 ///
-/// While focus is in this host, Alt+Shift+N runs the first visible toast
-/// action and Alt+Shift+X dismisses the first visible closable toast. The
+/// While focus is in this host, Alt+Shift+F8 runs the first visible toast
+/// action and Alt+Shift+F9 dismisses the first visible closable toast. The
 /// commands also work from a focused dialog or sheet without leaving its focus
 /// scope or changing Tab order.
 class HeroToastHost extends StatefulWidget {
@@ -314,7 +314,7 @@ class _HeroToastHostState extends State<HeroToastHost> {
         bindings: <ShortcutActivator, VoidCallback>{
           if (firstAction != null)
             const SingleActivator(
-              LogicalKeyboardKey.keyN,
+              LogicalKeyboardKey.f8,
               alt: true,
               shift: true,
               includeRepeats: false,
@@ -322,7 +322,7 @@ class _HeroToastHostState extends State<HeroToastHost> {
                 _queue.activate(firstAction),
           if (firstDismissible != null)
             const SingleActivator(
-              LogicalKeyboardKey.keyX,
+              LogicalKeyboardKey.f9,
               alt: true,
               shift: true,
               includeRepeats: false,
@@ -379,12 +379,12 @@ class _HeroToastHostState extends State<HeroToastHost> {
                                         dismiss: () => _queue.dismiss(entry.id),
                                         keyboardHint: [
                                           if (identical(entry, firstAction))
-                                            'Alt+Shift+N: ${entry.actionLabel}',
+                                            'Alt+Shift+F8: ${entry.actionLabel}',
                                           if (identical(
                                             entry,
                                             firstDismissible,
                                           ))
-                                            'Alt+Shift+X: ${entry.dismissLabel}',
+                                            'Alt+Shift+F9: ${entry.dismissLabel}',
                                         ].join('. '),
                                       ),
                                     ),

@@ -5,15 +5,13 @@ import 'package:flutter/widgets.dart';
 void restoreOverlayTriggerFocus(
   Future<dynamic> completed,
   ModalRoute<dynamic>? origin,
-  FocusNode? trigger, {
-  bool Function()? shouldRestore,
-}) {
+  FocusNode? trigger,
+) {
   if (trigger == null) return;
   completed.then((_) {
     if (origin?.isCurrent == true &&
         trigger.context?.mounted == true &&
-        trigger.canRequestFocus &&
-        (shouldRestore?.call() ?? true)) {
+        trigger.canRequestFocus) {
       trigger.requestFocus();
     }
   });

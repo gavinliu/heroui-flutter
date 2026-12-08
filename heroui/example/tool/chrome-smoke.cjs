@@ -397,11 +397,11 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
         await afterFeedbackFrame();
         await capture('code-toast-' + kind + '-' + appearanceMode.toLowerCase());
         if (!touch && kind === 'dialog') {
-          await page.keyboard.press('Alt+Shift+KeyN');
+          await page.keyboard.press('Alt+Shift+F8');
           const acknowledgement = accessible('Dismiss acknowledgement');
           await acknowledgement.waitFor();
           await feedback.waitFor({ state: 'hidden' });
-          await page.keyboard.press('Alt+Shift+KeyX');
+          await page.keyboard.press('Alt+Shift+F9');
           await acknowledgement.waitFor({ state: 'hidden' });
           const editorStillFocused = await page.evaluate(() => {
             let element = document.activeElement;
@@ -418,7 +418,7 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
           });
           await page.keyboard.insertText('6');
           await dismissVerification.waitFor();
-          await page.keyboard.press('Alt+Shift+KeyX');
+          await page.keyboard.press('Alt+Shift+F9');
           await dismissVerification.waitFor({ state: 'hidden' });
         } else {
           await use(dismissVerification);

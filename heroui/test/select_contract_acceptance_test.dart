@@ -38,6 +38,120 @@ String _legacyPresentationName(HeroSelectPresentation mode) => switch (mode) {
 };
 
 void main() {
+  for (final closeButton in [true, false]) {
+    testWidgets(
+      'anchored Select preserves the surrounding dialog action (close button: $closeButton)',
+      (tester) async {
+        String? result;
+        var completed = false;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (context) {
+                return Scaffold(
+                  body: TextButton(
+                    onPressed: () async {
+                      result = await HeroDialog.show<String>(
+                        context,
+                        title: const Text('Edit document'),
+                        body: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Builder(
+                              builder: (context) => TextButton(
+                                onPressed: () =>
+                                    Navigator.of(context).pop<String>('saved'),
+                                child: const Text('Save document'),
+                              ),
+                            ),
+                            HeroSelect<int>(
+                              label: 'Status',
+                              options: const [HeroSelectOption(1, 'Published')],
+                              value: null,
+                              onChanged: (_) {},
+                              presentation: HeroSelectPresentation.popover,
+                            ),
+                          ],
+                        ),
+                      );
+                      completed = true;
+                    },
+                    child: const Text('Open dialog'),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+        await tester.tap(
+          find.text('Open dialog'),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.text('Select an option'),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Published'), findsOneWidget);
+        await tester.tap(
+          closeButton
+              ? find.byType(HeroCloseButton)
+              : find.text('Save document'),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(completed, isTrue);
+        expect(result, closeButton ? null : 'saved');
+      },
+    );
+  }
+
+  testWidgets(
+    'outside click keeps focus on an editor outside the Select focus scope',
+    (tester) async {
+      final editorFocus = FocusNode();
+      addTearDown(editorFocus.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                TextField(
+                  focusNode: editorFocus,
+                  decoration: const InputDecoration(labelText: 'Draft editor'),
+                ),
+                FocusScope(
+                  child: HeroSelect<int>(
+                    label: 'Status',
+                    options: const [HeroSelectOption(1, 'Published')],
+                    value: null,
+                    onChanged: (_) {},
+                    presentation: HeroSelectPresentation.popover,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.tap(
+        find.text('Select an option'),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Published'), findsOneWidget);
+      await tester.tap(
+        find.byType(EditableText),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Published'), findsNothing);
+      expect(editorFocus.hasPrimaryFocus, isTrue);
+    },
+  );
+
   testWidgets('Select can reopen after its change callback throws', (
     tester,
   ) async {
