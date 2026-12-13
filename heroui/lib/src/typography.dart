@@ -1,8 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
-import 'android_text_layout.dart';
-import 'android_text_scaler.dart';
 import 'ios_text_layout.dart';
 import 'theme.dart';
 
@@ -135,7 +133,7 @@ class HeroTypography extends StatelessWidget {
     final code = type == HeroTypographyType.code;
     final tokens = HeroTheme.of(context);
     final lineLimit = maxLines ?? (truncate ? 1 : null);
-    var textStyle = TextStyle(
+    final textStyle = TextStyle(
       color: color == HeroTypographyColor.muted
           ? tokens.muted
           : tokens.foreground,
@@ -146,37 +144,14 @@ class HeroTypography extends StatelessWidget {
       letterSpacing: heading ? size * -.025 : 0,
     ).merge(style);
     TextScaler? textScaler;
-    var pixelDensity = 1.0;
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
       textScaler = _iosTypographyScaler(
         context,
         textStyle.fontSize,
         _usesDynamicTypeRamp ? _IosTypographyRamp.forType(type) : null,
       );
-    } else if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      final density =
-          MediaQuery.maybeDevicePixelRatioOf(context) ??
-          View.maybeOf(context)?.devicePixelRatio;
-      final fontSize = textStyle.fontSize;
-      if (density != null && fontSize != null && fontSize > 0) {
-        final scaler = AndroidTextScaler(
-          MediaQuery.textScalerOf(context),
-          density,
-        );
-        textStyle = scaler.roundStyle(textStyle);
-        textScaler = TextScaler.noScaling;
-        // Measure preset line boxes in the same units as Android. Custom
-        // styles keep their logical units for paint and spacing overrides.
-        if (style == null) {
-          pixelDensity = density;
-          textStyle = textStyle.copyWith(
-            letterSpacing: textStyle.letterSpacing! * density,
-          );
-          textScaler = TextScaler.linear(density);
-        }
-      }
     }
-    final label = Text(
+    final text = Text(
       data,
       textAlign: textAlign,
       softWrap: true,
@@ -186,10 +161,6 @@ class HeroTypography extends StatelessWidget {
       style: textStyle,
       textScaler: textScaler,
     );
-    final text = pixelDensity == 1
-        ? label
-        : AndroidTextPixelLayout(density: pixelDensity, child: label);
-
     if (heading) {
       return Semantics(
         container: true,

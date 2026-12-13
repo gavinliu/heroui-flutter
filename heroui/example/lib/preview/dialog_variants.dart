@@ -606,9 +606,6 @@ class _PreviewLongDialogText extends StatefulWidget {
 
 class _PreviewLongDialogTextState extends State<_PreviewLongDialogText> {
   final _scroll = _PreviewListScrollController();
-  ({int width, int fontSize, String language})? _layout;
-  Future<List<String>?>? _wrapped;
-
   @override
   void dispose() {
     _scroll.dispose();
@@ -635,72 +632,24 @@ class _PreviewLongDialogTextState extends State<_PreviewLongDialogText> {
       height: android ? 16.3 / _fontSize : 1.18,
       letterSpacing: 0,
     );
-    Widget text([List<String>? wrapped]) => _PreviewText(
+    Widget text() => _PreviewText(
       [..._paragraphs, ..._paragraphs].join('\n\n'),
-      wrappedText: wrapped == null
-          ? null
-          : [...wrapped, ...wrapped].join('\n\n'),
-      layoutInDevicePixels: android,
       textAlign: TextAlign.center,
       style: style,
     );
     final content = SingleChildScrollView(
       controller: _scroll,
-      dragStartBehavior: ios || android
-          ? DragStartBehavior.down
-          : DragStartBehavior.start,
-      physics: switch ((ios, android)) {
-        (true, _) => const _PreviewListScrollPhysics(),
-        (_, true) => _PreviewAndroidListScrollPhysics(
-          touchSlop: media.gestureSettings.touchSlop ?? 8,
-        ),
-        _ => null,
-      },
+      dragStartBehavior: ios ? DragStartBehavior.down : DragStartBehavior.start,
+      physics: ios ? const _PreviewListScrollPhysics() : null,
       padding: EdgeInsets.fromLTRB(24, android ? 2 : 0, 24, 0),
-      child: android
-          ? LayoutBuilder(
-              builder: (context, constraints) {
-                final density = media.devicePixelRatio;
-                if (!constraints.hasBoundedWidth || constraints.maxWidth <= 0) {
-                  return text();
-                }
-                final layout = (
-                  width: (constraints.maxWidth * density).ceil(),
-                  fontSize: (media.textScaler.scale(_fontSize) * density)
-                      .ceil(),
-                  language: _PreviewLanguage.of(context),
-                );
-                if (layout != _layout) {
-                  _layout = layout;
-                  _wrapped = _wrapAndroidPreviewParagraphs(
-                    width: layout.width,
-                    fontSize: layout.fontSize,
-                    language: layout.language,
-                    paragraphs: _paragraphs,
-                  );
-                }
-                return FutureBuilder<List<String>?>(
-                  future: _wrapped,
-                  builder: (_, result) => text(result.data),
-                );
-              },
-            )
-          : text(),
+      child: text(),
     );
-    final behavior = ios || android
+    final behavior = ios
         ? const _PreviewListScrollBehavior()
         : ScrollConfiguration.of(context);
     final scroll = ScrollConfiguration(
       behavior: behavior.copyWith(scrollbars: false),
-      child: android
-          ? AndroidScrollIndicator(
-              controller: _scroll,
-              thumbColor: HeroTheme.brightnessOf(context) == Brightness.dark
-                  ? const Color(0x5dffffff)
-                  : const Color(0x4f000000),
-              child: content,
-            )
-          : Scrollbar(controller: _scroll, child: content),
+      child: Scrollbar(controller: _scroll, child: content),
     );
     return SizedBox(
       width: double.infinity,

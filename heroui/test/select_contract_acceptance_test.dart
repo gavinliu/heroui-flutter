@@ -391,88 +391,55 @@ void main() {
     );
   }
 
-  testWidgets(
-    'Android Select flashes the scroll thumb on open and when scrolling',
-    (tester) async {
-      await tester.pumpWidget(
-        _host(
-          HeroSelect<int>(
-            label: 'State',
-            value: null,
-            options: [
-              for (var i = 0; i < 10; i++) HeroSelectOption(i, 'Row $i'),
-            ],
-            onChanged: (_) {},
-            presentation: HeroSelectPresentation.popover,
-            popoverHeight: 150,
-            optionHeight: 44,
-            centerSelectedOption: true,
-            firstPopoverCenterIndex: 1,
-            consumeOutsideTaps: true,
-          ),
+  testWidgets('Select shows its scrollbar when scrolling', (tester) async {
+    await tester.pumpWidget(
+      _host(
+        HeroSelect<int>(
+          label: 'State',
+          value: null,
+          options: [for (var i = 0; i < 10; i++) HeroSelectOption(i, 'Row $i')],
+          onChanged: (_) {},
+          presentation: HeroSelectPresentation.popover,
+          popoverHeight: 150,
+          optionHeight: 44,
+          centerSelectedOption: true,
+          firstPopoverCenterIndex: 1,
+          consumeOutsideTaps: true,
         ),
-      );
+      ),
+    );
 
-      final scrollbar = find.byWidgetPredicate(
-        (widget) =>
-            widget is CustomPaint &&
-            widget.foregroundPainter is ScrollbarPainter,
-      );
-      double opacity() {
-        final painter =
-            tester.widget<CustomPaint>(scrollbar).foregroundPainter!
-                as ScrollbarPainter;
-        return painter.fadeoutOpacityAnimation.value;
-      }
+    final scrollbar = find.byWidgetPredicate(
+      (widget) =>
+          widget is CustomPaint && widget.foregroundPainter is ScrollbarPainter,
+    );
+    double opacity() {
+      final painter =
+          tester.widget<CustomPaint>(scrollbar).foregroundPainter!
+              as ScrollbarPainter;
+      return painter.fadeoutOpacityAnimation.value;
+    }
 
-      await tester.tap(find.text('Select an option'));
-      await tester.pump();
-      expect(opacity(), 1);
-      final controller = tester
-          .widget<SingleChildScrollView>(find.byType(SingleChildScrollView))
-          .controller!;
-      expect(controller.offset, 0);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(controller.offset, closeTo(3, .001));
-      await tester.pump(const Duration(milliseconds: 1299));
-      expect(opacity(), 1);
-      await tester.pump(const Duration(milliseconds: 1));
-      await tester.pump(const Duration(milliseconds: 125));
-      expect(opacity(), closeTo(.5, .01));
-      await tester.pump(const Duration(milliseconds: 125));
-      expect(opacity(), 0);
+    await tester.tap(find.text('Select an option'));
+    await tester.pumpAndSettle();
+    final scroll = find.byType(SingleChildScrollView);
+    final controller = tester.widget<SingleChildScrollView>(scroll).controller!;
+    expect(controller.offset, closeTo(3, .001));
+    expect(opacity(), 0);
 
-      controller.jumpTo(70);
-      await tester.pump();
-      expect(opacity(), 1);
-      await tester.pump(const Duration(milliseconds: 740));
-      expect(opacity(), 1);
-      controller.jumpTo(95);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 399));
-      expect(opacity(), 1);
-      await tester.pump(const Duration(milliseconds: 1));
-      await tester.pump(const Duration(milliseconds: 125));
-      expect(opacity(), closeTo(.5, .01));
-      await tester.pump(const Duration(milliseconds: 125));
-      expect(opacity(), 0);
+    await tester.drag(scroll, const Offset(0, -80));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(controller.offset, greaterThan(3));
+    expect(opacity(), greaterThan(0));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(opacity(), 0);
 
-      await tester.tapAt(const Offset(32, 410));
-      await tester.pumpAndSettle();
-      expect(scrollbar, findsNothing);
-      await tester.tap(find.text('Select an option'));
-      await tester.pump();
-      expect(opacity(), 1);
-      expect(controller.offset, 0);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(controller.offset, closeTo(3, .001));
-      await tester.tapAt(const Offset(32, 410));
-      await tester.pumpAndSettle();
-    },
-    variant: const TargetPlatformVariant({TargetPlatform.android}),
-  );
+    await tester.tapAt(const Offset(32, 410));
+    await tester.pumpAndSettle();
+    expect(scrollbar, findsNothing);
+  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
   testWidgets(
     'iOS Select positions the first selection without waking its scroll thumb',
@@ -1600,9 +1567,7 @@ void main() {
     expect(choice, 5);
   }, variant: TargetPlatformVariant({TargetPlatform.iOS}));
 
-  testWidgets('an Android popover retains release velocity through a hold', (
-    tester,
-  ) async {
+  testWidgets('a held Select list stops on release', (tester) async {
     tester.view.devicePixelRatio = 2.625;
     tester.view.physicalSize = const Size(2100, 1575);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -1646,7 +1611,7 @@ void main() {
     await gesture.up(timeStamp: timestamp + hold);
     await tester.pumpAndSettle();
 
-    expect(controller.offset - heldOffset, closeTo(19.4, 1));
+    expect(controller.offset - heldOffset, closeTo(0, .01));
   }, variant: TargetPlatformVariant({TargetPlatform.android}));
 
   testWidgets(

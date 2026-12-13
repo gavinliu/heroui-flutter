@@ -1,56 +1,11 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
-import 'android_text_layout.dart';
-import 'android_text_scaler.dart';
 import 'layout_transition.dart';
 import 'theme.dart';
 
-AndroidTextScaler? _androidFieldTextScaler(BuildContext context) {
-  if (kIsWeb || Theme.of(context).platform != TargetPlatform.android) {
-    return null;
-  }
-  final media = MediaQuery.maybeOf(context);
-  return media == null
-      ? null
-      : AndroidTextScaler(media.textScaler, media.devicePixelRatio);
-}
-
-StrutStyle? _androidFieldStrut(BuildContext context, TextStyle style) {
-  final height = style.height;
-  if (height == null || height <= 0 || !height.isFinite) return null;
-  return StrutStyle.fromTextStyle(
-    DefaultTextStyle.of(context).style.merge(style),
-    forceStrutHeight: true,
-  );
-}
-
-Widget _fieldTextPixels(Widget child, double density) => density == 1
-    ? child
-    : AndroidTextPixelLayout(density: density, child: child);
-
-Widget _fieldCaption(
-  BuildContext context,
-  String text,
-  TextStyle preset,
-  TextStyle? override,
-) {
-  final style = preset.merge(override);
-  final scaler = _androidFieldTextScaler(context);
-  if (scaler == null) return Text(text, style: style);
-  final scaled = scaler.roundStyle(style);
-  // Keep custom paint styles in logical units, as for HeroTypography.
-  final density = override == null ? scaler.devicePixelRatio : 1.0;
-  return _fieldTextPixels(
-    Text(
-      text,
-      style: scaled,
-      textScaler: TextScaler.linear(density),
-      strutStyle: _androidFieldStrut(context, scaled),
-    ),
-    density,
-  );
-}
+Widget _fieldCaption(String text, TextStyle preset, TextStyle? override) =>
+    Text(text, style: preset.merge(override));
 
 class HeroLabel extends StatelessWidget {
   const HeroLabel({
@@ -75,7 +30,6 @@ class HeroLabel extends StatelessWidget {
   final TextScaler? asteriskTextScaler;
 
   TextStyle _scaleStyle(TextStyle style, TextScaler? scaler) {
-    if (scaler is AndroidTextScaler) return scaler.roundStyle(style);
     final size = style.fontSize;
     return size == null || scaler == null
         ? style
@@ -99,20 +53,12 @@ class HeroLabel extends StatelessWidget {
       height: 24 / 18,
       fontWeight: FontWeight.w400,
     ).merge(asteriskStyle);
-    final androidScaler = _androidFieldTextScaler(context);
     final markerOverride = requiredField ? asteriskTextScaler : null;
-    final labelScaler =
-        androidScaler ??
-        (markerOverride == null
-            ? null
-            : MediaQuery.maybeTextScalerOf(context) ?? TextScaler.noScaling);
-    final markerScaler = markerOverride == null
-        ? androidScaler
-        : androidScaler == null
-        ? markerOverride
-        : AndroidTextScaler(markerOverride, androidScaler.devicePixelRatio);
+    final labelScaler = markerOverride == null
+        ? null
+        : MediaQuery.maybeTextScalerOf(context) ?? TextScaler.noScaling;
     final scaledLabel = _scaleStyle(labelStyle, labelScaler);
-    final scaledMarker = _scaleStyle(markerStyle, markerScaler);
+    final scaledMarker = _scaleStyle(markerStyle, markerOverride);
     final labelHeight = (scaledLabel.fontSize ?? 0) * (scaledLabel.height ?? 0);
     final markerHeight =
         (scaledMarker.fontSize ?? 0) * (scaledMarker.height ?? 0);
@@ -122,15 +68,8 @@ class HeroLabel extends StatelessWidget {
         markerOverride != null &&
         labelHeight > 0 &&
         markerHeight > labelHeight;
-    final density = style == null && (!requiredField || asteriskStyle == null)
-        ? androidScaler?.devicePixelRatio ?? 1.0
-        : 1.0;
     final strut = fixedIosLineHeight
-        // UIKit uses the outer label's line height for the whole paragraph.
         ? StrutStyle.fromTextStyle(scaledLabel, forceStrutHeight: true)
-        : androidScaler != null &&
-              (!requiredField || markerHeight <= labelHeight)
-        ? _androidFieldStrut(context, scaledLabel)
         : null;
     final text = Text.rich(
       TextSpan(
@@ -140,11 +79,10 @@ class HeroLabel extends StatelessWidget {
         ],
       ),
       style: scaledLabel,
-      textScaler: labelScaler == null ? null : TextScaler.linear(density),
+      textScaler: labelScaler == null ? null : TextScaler.noScaling,
       strutStyle: strut,
     );
-    final content = _fieldTextPixels(text, density);
-    return enabled ? content : Opacity(opacity: .5, child: content);
+    return enabled ? text : Opacity(opacity: .5, child: text);
   }
 }
 
@@ -209,7 +147,6 @@ class HeroDescription extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = HeroTheme.of(context);
     Widget caption = _fieldCaption(
-      context,
       text,
       TextStyle(
         color: invalid ? tokens.danger : tokens.muted,
@@ -309,7 +246,6 @@ class HeroFieldError extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = _fieldCaption(
-      context,
       text,
       TextStyle(
         color: HeroTheme.of(context).danger,

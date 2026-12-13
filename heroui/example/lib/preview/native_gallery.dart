@@ -333,31 +333,20 @@ class _NativeGalleryState extends State<_NativeGallery> {
                                 padding: EdgeInsets.only(
                                   top: formSheet ? 6 : 0,
                                 ),
-                                child: android
-                                    ? _PreviewAndroidNavigationTitle(
-                                        navigationTitle!,
-                                        // Read the system scale outside
-                                        // AppBar's Material title clamp.
-                                        scaler: AndroidTextScaler(
-                                          MediaQuery.textScalerOf(context),
-                                          MediaQuery.devicePixelRatioOf(
-                                            context,
-                                          ),
-                                        ),
-                                      )
-                                    : Text(
-                                        navigationTitle!,
-                                        maxLines: 1,
-                                        textScaler: ios
-                                            ? TextScaler.noScaling
-                                            : null,
-                                        style: TextStyle(
-                                          fontFamily: 'Inter',
-                                          fontSize: ios ? 17 : 20,
-                                          fontWeight: FontWeight.w600,
-                                          letterSpacing: 0,
-                                        ),
-                                      ),
+                                child: Text(
+                                  navigationTitle!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textScaler: ios
+                                      ? TextScaler.noScaling
+                                      : MediaQuery.textScalerOf(context),
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: ios ? 17 : 20,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: 0,
+                                  ),
+                                ),
                               ),
                         leading: formSheet
                             ? null
@@ -1030,23 +1019,16 @@ class _PreviewListScrollController extends ScrollController {
 }
 
 class _PreviewListScrollBehavior extends MaterialScrollBehavior {
-  const _PreviewListScrollBehavior({
-    this.androidTouchTracker,
-    this.iosTouchTracker,
-  });
+  const _PreviewListScrollBehavior({this.iosTouchTracker});
 
-  final GestureVelocityTrackerBuilder? androidTouchTracker;
   final GestureVelocityTrackerBuilder? iosTouchTracker;
 
   @override
   GestureVelocityTrackerBuilder velocityTrackerBuilder(BuildContext context) {
     final fallback = super.velocityTrackerBuilder(context);
-    final android = getPlatform(context) == TargetPlatform.android;
+    final ios = getPlatform(context) == TargetPlatform.iOS;
     return (event) => switch (event.kind) {
-      PointerDeviceKind.touch when android =>
-        androidTouchTracker?.call(event) ??
-            AndroidScrollVelocityTracker(event.kind),
-      PointerDeviceKind.touch =>
+      PointerDeviceKind.touch when ios =>
         iosTouchTracker?.call(event) ?? _PreviewHeldVelocityTracker(event.kind),
       _ => fallback(event),
     };
@@ -1186,33 +1168,12 @@ class _PreviewListScrollPosition extends ScrollPositionWithSingleContext {
     super.oldPosition,
   });
 
-  bool _interruptedAndroidScroll = false;
-
-  @override
-  ScrollHoldController hold(VoidCallback holdCancelCallback) {
-    _interruptedAndroidScroll =
-        physics is _PreviewAndroidListScrollPhysics &&
-        (activity?.isScrolling ?? false);
-    return super.hold(holdCancelCallback);
-  }
-
   @override
   Drag drag(DragStartDetails details, VoidCallback dragCancelCallback) {
     final drag = super.drag(details, dragCancelCallback);
     if (details.kind != PointerDeviceKind.touch) return drag;
     return switch (physics) {
       _PreviewListScrollPhysics() => _PreviewListTouchDrag(drag, axis),
-      _PreviewAndroidListScrollPhysics(:final touchSlop) =>
-        _PreviewAndroidListTouchDrag(
-          drag,
-          axis,
-          devicePixelRatio: devicePixelRatio,
-          touchSlop: touchSlop,
-          start: axis == Axis.horizontal
-              ? details.globalPosition.dx
-              : details.globalPosition.dy,
-          interruptedScroll: _interruptedAndroidScroll,
-        ),
       _ => drag,
     };
   }
@@ -1257,84 +1218,6 @@ class _PreviewListTouchDrag implements Drag {
 
   @override
   void end(DragEndDetails details) => _drag.end(details);
-
-  @override
-  void cancel() => _drag.cancel();
-}
-
-class _PreviewAndroidListScrollPhysics extends AndroidScrollPhysics {
-  const _PreviewAndroidListScrollPhysics({
-    required this.touchSlop,
-    super.parent,
-  });
-
-  final double touchSlop;
-
-  @override
-  _PreviewAndroidListScrollPhysics applyTo(ScrollPhysics? ancestor) =>
-      _PreviewAndroidListScrollPhysics(
-        touchSlop: touchSlop,
-        parent: buildParent(ancestor),
-      );
-}
-
-class _PreviewAndroidListTouchDrag implements Drag {
-  _PreviewAndroidListTouchDrag(
-    this._drag,
-    this._axis, {
-    required this.devicePixelRatio,
-    required double touchSlop,
-    required double start,
-    required bool interruptedScroll,
-  }) : _touchSlopPixels = (touchSlop * devicePixelRatio).round(),
-       _pointer = start * devicePixelRatio,
-       _lastPixel = (start * devicePixelRatio).floor(),
-       _intercepted = interruptedScroll;
-
-  final Drag _drag;
-  final Axis _axis;
-  final double devicePixelRatio;
-  final int _touchSlopPixels;
-  double _pointer;
-  int _lastPixel;
-  bool _intercepted;
-
-  @override
-  void update(DragUpdateDetails details) {
-    _pointer += details.primaryDelta! * devicePixelRatio;
-    final pixel = _pointer.floor();
-    final deltaPixels = pixel - _lastPixel;
-    if (!_intercepted) {
-      if (deltaPixels.abs() > _touchSlopPixels) {
-        // Android ScrollView establishes a new origin when it intercepts MOVE.
-        _intercepted = true;
-        _lastPixel = pixel;
-      }
-      return;
-    }
-    if (deltaPixels == 0) return;
-    _lastPixel = pixel;
-    final delta = deltaPixels / devicePixelRatio;
-    _drag.update(
-      DragUpdateDetails(
-        globalPosition: details.globalPosition,
-        localPosition: details.localPosition,
-        sourceTimeStamp: details.sourceTimeStamp,
-        delta: _axis == Axis.horizontal ? Offset(delta, 0) : Offset(0, delta),
-        primaryDelta: delta,
-        kind: details.kind,
-      ),
-    );
-  }
-
-  @override
-  void end(DragEndDetails details) {
-    if (_intercepted) {
-      _drag.end(details);
-    } else {
-      _drag.cancel();
-    }
-  }
 
   @override
   void cancel() => _drag.cancel();
@@ -1403,24 +1286,8 @@ class _PreviewScroll extends StatelessWidget {
         : SingleChildScrollView(
             padding: insets,
             primary: android ? true : null,
-            dragStartBehavior: android
-                ? DragStartBehavior.down
-                : DragStartBehavior.start,
-            physics: android
-                ? _PreviewAndroidListScrollPhysics(
-                    touchSlop: media.gestureSettings.touchSlop ?? 8,
-                  )
-                : null,
             child: content,
           );
-    if (android) {
-      return _PreviewListScrollScope(
-        child: ScrollConfiguration(
-          behavior: const _PreviewListScrollBehavior(),
-          child: showScrollIndicator ? Scrollbar(child: scroll) : scroll,
-        ),
-      );
-    }
     if (!showScrollIndicator) return scroll;
     return switch (Theme.of(context).platform) {
       TargetPlatform.iOS when ios && liquidGlassNavigation =>
@@ -1835,19 +1702,7 @@ class _SettingsSheet extends StatelessWidget {
       letterSpacing: 0,
       color: HeroTheme.of(context).muted,
     );
-    if (kIsWeb || Theme.of(context).platform != TargetPlatform.android) {
-      return _PreviewDescription(text, style: style);
-    }
-    // Fabric holds the caption's line height even when it draws fallback
-    // glyphs for a different script.
-    return Builder(
-      builder: (context) => AndroidParagraphText(
-        _previewText(context, text),
-        layoutInDevicePixels: true,
-        forceStrutHeight: true,
-        style: style.copyWith(fontFamily: 'Roboto'),
-      ),
-    );
+    return _PreviewDescription(text, style: style);
   }
 
   @override

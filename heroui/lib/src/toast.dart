@@ -15,7 +15,6 @@ import 'package:flutter/rendering.dart'
         RenderProxyBox;
 import 'package:flutter/services.dart';
 
-import 'android_paragraph_layout.dart';
 import 'animation_curve.dart';
 import 'button.dart';
 import 'glass_view.dart';
@@ -1094,7 +1093,7 @@ class _ToastCardState extends State<_ToastCard> {
                                   ),
                                   if (entry.description case final description?)
                                     vertical
-                                        ? AndroidParagraphText(
+                                        ? Text(
                                             description,
                                             style: TextStyle(
                                               fontFamily: entry.fontFamily,

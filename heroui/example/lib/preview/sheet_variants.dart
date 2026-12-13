@@ -1095,13 +1095,7 @@ class _SheetBodyScrollbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (Theme.of(context).platform) {
-    TargetPlatform.android => AndroidScrollIndicator(
-      controller: controller,
-      thumbColor: HeroTheme.brightnessOf(context) == Brightness.dark
-          ? const Color(0x5dffffff)
-          : const Color(0x4f000000),
-      child: child,
-    ),
+    TargetPlatform.android => Scrollbar(controller: controller, child: child),
     TargetPlatform.iOS => CupertinoScrollbar(
       controller: controller,
       child: child,

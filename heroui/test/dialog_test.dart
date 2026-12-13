@@ -1,10 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heroui/heroui.dart';
+import 'package:heroui/src/glass_view.dart';
 
 void main() {
   testWidgets('a default-open dialog can close and reopen from its trigger', (
@@ -404,32 +405,8 @@ void main() {
   testWidgets('an explicit iOS blur backdrop clears as the panel moves', (
     tester,
   ) async {
-    final messenger = tester.binding.defaultBinaryMessenger;
-    final blurSettings = <Map<Object?, Object?>>[];
-    final channels = <MethodChannel>[];
-    messenger.setMockMethodCallHandler(SystemChannels.platform_views, (
-      call,
-    ) async {
-      if (call.method == 'create') {
-        final viewType = call.arguments['viewType'];
-        final viewId = call.arguments['id'];
-        final channel = MethodChannel('$viewType/$viewId');
-        channels.add(channel);
-        messenger.setMockMethodCallHandler(channel, (call) async {
-          if (call.method == 'configure') {
-            blurSettings.add(call.arguments as Map<Object?, Object?>);
-          }
-          return null;
-        });
-      }
-      return null;
-    });
-    addTearDown(() {
-      for (final channel in channels) {
-        messenger.setMockMethodCallHandler(channel, null);
-      }
-      messenger.setMockMethodCallHandler(SystemChannels.platform_views, null);
-    });
+    HeroBlurView blur() =>
+        tester.widget<HeroBlurView>(find.byType(HeroBlurView));
     await tester.pumpWidget(
       _host(
         (context) => TextButton(
@@ -445,8 +422,9 @@ void main() {
     );
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
-    expect(blurSettings.last['intensity'], 50);
-    expect(blurSettings.last['tint'], 'systemUltraThinMaterialDark');
+    expect(find.byType(BackdropFilter), findsOneWidget);
+    expect(blur().intensity, 50);
+    expect(blur().tint, HeroGlassTint.systemUltraThinMaterialDark);
 
     final pull = await tester.startGesture(
       tester.getCenter(find.text('Panel')),
@@ -454,10 +432,10 @@ void main() {
     await pull.moveBy(const Offset(0, 12));
     await pull.moveBy(const Offset(0, 28));
     await tester.pump();
-    expect(blurSettings.last['intensity'] as num, inExclusiveRange(1, 50));
+    expect(blur().intensity, inExclusiveRange(1, 50));
     await pull.up();
     await tester.pumpAndSettle();
-    expect(blurSettings.last['intensity'] as num, closeTo(50, .01));
+    expect(blur().intensity, closeTo(50, .01));
 
     await tester.tapAt(const Offset(8, 8));
     await tester.pumpAndSettle();

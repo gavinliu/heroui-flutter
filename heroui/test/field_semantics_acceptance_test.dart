@@ -93,7 +93,7 @@ void main() {
     expect(tester.widget<EditableText>(editor).controller, blocked.controller);
   });
 
-  testWidgets('Description rounds Android text and line height to pixels', (
+  testWidgets('Description uses its logical font and line height', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 2.625;
@@ -105,12 +105,17 @@ void main() {
       ),
     );
     final caption = tester.widget<Text>(find.text('Recommended format'));
-    final size = caption.textScaler!.scale(caption.style!.fontSize!);
-    expect(size, closeTo(37, .001));
-    expect(size * caption.style!.height!, closeTo(53, .001));
+    final size =
+        (caption.textScaler ??
+                MediaQuery.textScalerOf(
+                  tester.element(find.byType(HeroDescription)),
+                ))
+            .scale(caption.style!.fontSize!);
+    expect(size, closeTo(14, .001));
+    expect(size * caption.style!.height!, closeTo(20, .001));
   });
 
-  testWidgets('Android field text keeps its line height with fallback glyphs', (
+  testWidgets('Translated field text scales with its supporting lines', (
     tester,
   ) async {
     const density = 2.625;
@@ -154,12 +159,11 @@ void main() {
             )
             .height *
         density;
-    double lineHeight(double height) =>
-        (height * density * textScale).ceilToDouble();
+    double lineHeight(double height) => height * density * textScale;
 
-    expect(paintedHeight(HeroLabel), closeTo(lineHeight(24), 1));
-    expect(paintedHeight(HeroDescription), closeTo(lineHeight(20), 1));
-    expect(paintedHeight(HeroFieldError), closeTo(2 * lineHeight(20), 1));
+    expect(paintedHeight(HeroLabel), closeTo(lineHeight(24), 3));
+    expect(paintedHeight(HeroDescription), closeTo(lineHeight(20), 3));
+    expect(paintedHeight(HeroFieldError), closeTo(2 * lineHeight(20), 5));
   });
 
   testWidgets('description hides on invalid with a native 150 ms fade', (

@@ -115,10 +115,6 @@ class _AccordionPreviewState extends State<_AccordionPreview> {
   late Set<int> _open = widget.initiallyOpen;
   Stopwatch? _depthSpinClock;
   bool _depth = true;
-  ({int width, int fontSize, String language, bool depthExample, int limit})?
-  _answerLayout;
-  List<String>? _wrappedAnswers;
-
   @override
   Widget build(BuildContext context) {
     final horizontalPadding = widget.depthExample || widget.surface
@@ -127,87 +123,17 @@ class _AccordionPreviewState extends State<_AccordionPreview> {
     final accordion = _withMaxFontSizeMultiplier(
       context,
       1,
-      !kIsWeb && Theme.of(context).platform == TargetPlatform.android
-          ? LayoutBuilder(
-              builder: (context, constraints) {
-                final paragraphWidth =
-                    constraints.maxWidth -
-                    2 * (horizontalPadding + (widget.surface ? 1 : 0));
-                unawaited(_measureAnswers(context, paragraphWidth));
-                return _buildAccordion(context, horizontalPadding);
-              },
-            )
-          : Builder(
-              builder: (context) => _buildAccordion(context, horizontalPadding),
-            ),
+      _buildAccordion(context, horizontalPadding),
     );
     if (!widget.depthExample) return _SampleColumn(children: [accordion]);
 
-    final android =
-        !kIsWeb && Theme.of(context).platform == TargetPlatform.android;
     return _PreviewStateToggle(
       label: 'Depth',
       description: 'Enable depth effect for the accordion',
       value: _depth,
       onChanged: (value) => setState(() => _depth = value),
-      child: SingleChildScrollView(
-        primary: false,
-        child: android
-            ? _AccordionPixelAlignedOrigin(
-                density: MediaQuery.devicePixelRatioOf(context),
-                child: accordion,
-              )
-            : accordion,
-      ),
+      child: SingleChildScrollView(primary: false, child: accordion),
     );
-  }
-
-  Future<void> _measureAnswers(
-    BuildContext context,
-    double paragraphWidth,
-  ) async {
-    final inset = widget.depthExample ? 0.0 : _answerInset;
-    if (!paragraphWidth.isFinite || paragraphWidth <= 2 * inset) {
-      _answerLayout = null;
-      _wrappedAnswers = null;
-      return;
-    }
-    final dpr = MediaQuery.devicePixelRatioOf(context);
-    final width = paragraphWidth * dpr;
-    final viewport = MediaQuery.sizeOf(context).width * dpr;
-    final roundedWidth = width.round();
-    // Yoga rounds fractional text bounds outwards on both edges. Fabric
-    // then floors each padding inset before setting it on the TextView.
-    final boxWidth = (width - roundedWidth).abs() < precisionErrorTolerance
-        ? roundedWidth
-        : ((viewport + width) / 2).ceil() - ((viewport - width) / 2).floor();
-    final layout = (
-      width: boxWidth - 2 * (inset * dpr).floor(),
-      fontSize: (MediaQuery.textScalerOf(context).scale(_answerFontSize) * dpr)
-          .round(),
-      language: _PreviewLanguage.of(context),
-      depthExample: widget.depthExample,
-      limit: widget.limit,
-    );
-    if (_answerLayout == layout) return;
-    _answerLayout = layout;
-    _wrappedAnswers = null;
-    final questions = widget.depthExample ? _craftQuestions : _orderQuestions;
-    final answers = [
-      for (final (_, _, answer) in questions.take(widget.limit))
-        _previewText(context, answer),
-    ];
-
-    // Measure closed panels too, so opening a row has its final line breaks.
-    final wrapped = await _wrapAndroidPreviewParagraphs(
-      width: layout.width,
-      fontSize: layout.fontSize,
-      language: layout.language,
-      paragraphs: answers,
-    );
-    if (mounted && _answerLayout == layout && wrapped != null) {
-      setState(() => _wrappedAnswers = wrapped);
-    }
   }
 
   Widget _buildAccordion(BuildContext context, double horizontalPadding) {
@@ -233,7 +159,6 @@ class _AccordionPreviewState extends State<_AccordionPreview> {
                   child: IosTextLayout(
                     child: _PreviewText(
                       title,
-                      layoutInDevicePixels: true,
                       style: _previewPlatformLabelStyle(
                         TextStyle(
                           color: tokens.foreground,
@@ -253,8 +178,6 @@ class _AccordionPreviewState extends State<_AccordionPreview> {
               child: IosTextLayout(
                 child: _PreviewText(
                   answer,
-                  wrappedText: _wrappedAnswers?[index],
-                  layoutInDevicePixels: true,
                   style: _previewPlatformLabelStyle(
                     TextStyle(
                       color: tokens.muted,
@@ -606,67 +529,6 @@ class _AccordionDepthSpacingState extends State<_AccordionDepthSpacing>
     },
     child: widget.child,
   );
-}
-
-class _AccordionPixelAlignedOrigin extends SingleChildRenderObjectWidget {
-  const _AccordionPixelAlignedOrigin({
-    required this.density,
-    required super.child,
-  });
-
-  final double density;
-
-  @override
-  _RenderAccordionPixelAlignedOrigin createRenderObject(BuildContext context) =>
-      _RenderAccordionPixelAlignedOrigin(density);
-
-  @override
-  void updateRenderObject(
-    BuildContext context,
-    _RenderAccordionPixelAlignedOrigin renderObject,
-  ) => renderObject.density = density;
-}
-
-class _RenderAccordionPixelAlignedOrigin extends RenderProxyBox {
-  _RenderAccordionPixelAlignedOrigin(this._density);
-
-  double _density;
-
-  set density(double value) {
-    if (_density == value) return;
-    _density = value;
-    markNeedsPaint();
-    markNeedsSemanticsUpdate();
-  }
-
-  Offset get _pixelOffset {
-    final origin = MatrixUtils.getAsTranslation(getTransformTo(null));
-    if (origin == null || !origin.isFinite) return Offset.zero;
-    // Yoga snaps the layout origin before the animated row scale is applied.
-    double snap(double value) =>
-        (value * _density + .500001).floor() / _density;
-    return Offset(snap(origin.dx) - origin.dx, snap(origin.dy) - origin.dy);
-  }
-
-  @override
-  void applyPaintTransform(RenderBox child, Matrix4 transform) {
-    final offset = _pixelOffset;
-    transform.translateByDouble(offset.dx, offset.dy, 0, 1);
-  }
-
-  @override
-  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
-      result.addWithPaintOffset(
-        offset: _pixelOffset,
-        position: position,
-        hitTest: (result, position) =>
-            super.hitTestChildren(result, position: position),
-      );
-
-  @override
-  void paint(PaintingContext context, Offset offset) {
-    super.paint(context, offset + _pixelOffset);
-  }
 }
 
 class _AccordionLayerFill extends CustomPainter {

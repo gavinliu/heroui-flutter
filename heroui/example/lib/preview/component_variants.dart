@@ -156,40 +156,27 @@ class _VariantPreviewState extends State<_VariantPreview>
     final tokens = HeroTheme.of(context);
     final safe = MediaQuery.viewPaddingOf(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final android = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
     final blurPages = _ios && !widget.reduceTransparency;
     final dark = HeroTheme.brightnessOf(context) == Brightness.dark;
     final media = MediaQuery.of(context);
-    final touchPaging = (_ios || android) && widget.scrollEnabled;
-    final iosTouchPaging = _ios && touchPaging;
+    final iosTouchPaging = _ios && widget.scrollEnabled;
     final hasVariantChoice = widget.variants.length > 1;
     final triggerOpacity = hasVariantChoice ? 1.0 : .5;
     final pager = PageView.builder(
       key: const ValueKey('variant-pages'),
       controller: _pages,
       scrollDirection: Axis.vertical,
-      pageSnapping: !_ios && !android,
-      dragStartBehavior: touchPaging
+      pageSnapping: !_ios,
+      dragStartBehavior: iosTouchPaging
           ? DragStartBehavior.down
           : DragStartBehavior.start,
-      scrollBehavior: _ios || android
-          ? const _PreviewListScrollBehavior()
-          : null,
+      scrollBehavior: _ios ? const _PreviewListScrollBehavior() : null,
       physics: widget.scrollEnabled
-          ? touchPaging
+          ? iosTouchPaging
                 ? _PreviewTouchSlopPhysics(
                     dragStart: _dragStart,
-                    touchSlop: android
-                        ? media.gestureSettings.touchSlop ?? 8
-                        : _previewListTouchSlop,
-                    discardMove: android,
-                    parent: android
-                        ? const _AndroidSnapScrollPhysics(
-                            // Native checks release speed after interception.
-                            minFlingDistance: -double.minPositive,
-                            idleSnapDelay: Duration(milliseconds: 20),
-                          )
-                        : const _IosVariantPagePhysics(),
+                    touchSlop: _previewListTouchSlop,
+                    parent: const _IosVariantPagePhysics(),
                   )
                 : const PageScrollPhysics()
           : const NeverScrollableScrollPhysics(),
@@ -230,7 +217,7 @@ class _VariantPreviewState extends State<_VariantPreview>
       children: [
         NotificationListener<ScrollNotification>(
           onNotification: (notification) {
-            if (touchPaging) _dragStart.track(notification);
+            if (iosTouchPaging) _dragStart.track(notification);
             if (notification is ScrollUpdateNotification &&
                 notification.depth == 0 &&
                 notification.scrollDelta != 0 &&
@@ -837,9 +824,6 @@ class _VariantPickerState extends State<_VariantPicker>
         : switch (platform) {
             TargetPlatform.iOS => const _PreviewListScrollPhysics(
               minFlingVelocity: 200,
-            ),
-            TargetPlatform.android => _PreviewAndroidListScrollPhysics(
-              touchSlop: MediaQuery.gestureSettingsOf(context).touchSlop ?? 8,
             ),
             _ => null,
           };

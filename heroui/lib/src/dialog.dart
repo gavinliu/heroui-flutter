@@ -225,7 +225,7 @@ final class HeroDialog extends StatefulWidget {
     final brightness = HeroTheme.brightnessOf(context);
     final appearance = HeroTheme.appearanceOf(context);
     final glassBackdrop =
-        heroNativeGlassAvailable &&
+        heroUsesBlurredGlass &&
         (blurBackdrop ?? (appearance == HeroThemeAppearance.glass));
     final direction = Directionality.of(context);
     final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
@@ -607,7 +607,7 @@ class _HeroDialogRoute<T> extends DialogRoute<T> with ControlledDismissal<T> {
           IgnorePointer(
             child: AnimatedBuilder(
               animation: Listenable.merge([motion, _dragProgress]),
-              builder: (_, _) => HeroIosBlurView(
+              builder: (_, _) => HeroBlurView(
                 intensity:
                     (dark ? 75 : 50) *
                     barrierCurve.transform(motion.value) *

@@ -2,7 +2,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
-import 'android_text_layout.dart';
 import 'pressable_feedback.dart';
 import 'size.dart';
 import 'theme.dart';
@@ -126,7 +125,7 @@ class HeroChip extends StatelessWidget {
             if (before != null) Flexible(child: before),
             Flexible(
               flex: 4,
-              child: AndroidTextLayout(
+              child: Text(
                 label,
                 style: TextStyle(
                   color: textColor,

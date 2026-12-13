@@ -305,10 +305,8 @@ Widget _tagPreviewCaption(
         : _PreviewDescription(text, style: TextStyle(fontWeight: weight));
   }
   final tokens = HeroTheme.of(context);
-  return AndroidParagraphText(
+  return Text(
     _previewText(context, text),
-    layoutInDevicePixels: true,
-    forceStrutHeight: true,
     style: TextStyle(
       fontFamily: 'Roboto',
       fontWeight: FontWeight.w400,
@@ -366,7 +364,7 @@ class _TeamTagsState extends State<_TeamTags> {
                       children: [
                         _TagMemberAvatar(entry.value),
                         Flexible(
-                          child: AndroidTextLayout(
+                          child: Text(
                             entry.value.name,
                             style: const TextStyle(
                               fontSize: 14,

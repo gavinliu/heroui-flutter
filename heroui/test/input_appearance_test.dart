@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/cupertino.dart' show CupertinoTheme, CupertinoThemeData;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heroui/heroui.dart';
 import 'package:heroui/src/ios_selection_handles.dart';
@@ -80,26 +79,18 @@ void main() {
     }
   });
 
-  testWidgets('Android single-line height follows the native font bounds', (
+  testWidgets('Single-line input expands for larger Flutter text', (
     tester,
   ) async {
-    const density = 2.625;
-    tester.view.devicePixelRatio = density;
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    for (final (scaledFont, heightInPixels) in [
-      (14.0, 126.0),
-      (18.8, 130.0),
-      (23.6, 146.0),
-      (26.0, 155.0),
-    ]) {
+    final heights = <double>[];
+    for (final scale in [1.0, 1.5, 2.0]) {
       await tester.pumpWidget(
         MaterialApp(
           home: Builder(
             builder: (context) => MediaQuery(
               data: MediaQuery.of(
                 context,
-              ).copyWith(textScaler: TextScaler.linear(scaledFont / 14)),
+              ).copyWith(textScaler: TextScaler.linear(scale)),
               child: const Scaffold(
                 body: HeroInput(placeholder: 'Enter your email'),
               ),
@@ -107,32 +98,17 @@ void main() {
           ),
         ),
       );
-      final height = tester.getSize(find.byType(InputDecorator)).height;
-      expect(
-        height * density,
-        closeTo(heightInPixels, 1),
-        reason: 'Font $scaledFont',
-      );
+      heights.add(tester.getSize(find.byType(InputDecorator)).height);
     }
+    expect(heights.first, greaterThanOrEqualTo(48));
+    expect(heights[1], greaterThan(heights.first));
+    expect(heights.last, greaterThan(heights[1]));
   }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
-  testWidgets('Android single-line height follows the visible fallback text', (
+  testWidgets('Single-line input edits and resets translated text', (
     tester,
   ) async {
     const placeholder = 'أدخل الرمز الترويجي';
-    const channel = MethodChannel('dev.heroui/paragraph_layout');
-    const density = 2.625;
-    final measured = <String>[];
-    final messenger = tester.binding.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      expect(call.method, 'measureInputLine');
-      expect(call.arguments['fontSize'], 57);
-      measured.add(call.arguments['text'] as String);
-      return 100;
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    tester.view.devicePixelRatio = density;
-    addTearDown(tester.view.resetDevicePixelRatio);
     final form = GlobalKey<FormState>();
     final focus = FocusNode();
     final controller = TextEditingController(text: 'SAVE25');
@@ -161,34 +137,25 @@ void main() {
           ),
         );
     final editor = find.byType(EditableText);
-    double heightInPixels() =>
-        tester.getSize(find.byType(InputDecorator)).height * density;
-
     await pumpInput();
     await tester.pumpAndSettle();
+    expect(find.text(placeholder), findsOneWidget);
     final state = tester.state<EditableTextState>(editor);
-    final placeholderHeight = heightInPixels();
-    expect(measured, [placeholder]);
+    final paragraph = state.renderEditable;
 
     await tester.enterText(editor, 'SAVE25');
     await tester.pumpAndSettle();
-    final asciiHeight = heightInPixels();
-    expect(placeholderHeight - asciiHeight, closeTo(23, 2));
+    expect(paragraph.text!.toPlainText(), 'SAVE25');
 
     form.currentState!.reset();
     await tester.pumpAndSettle();
-    expect(heightInPixels(), closeTo(placeholderHeight, 1));
     expect(state.widget.controller.text, isEmpty);
     expect(focus.hasFocus, isTrue);
 
     await pumpInput(controller);
-    await tester.pumpAndSettle();
-    expect(heightInPixels(), closeTo(asciiHeight, 1));
     controller.text = 'הזינו קוד';
     await tester.pumpAndSettle();
-    expect(heightInPixels(), closeTo(placeholderHeight, 1));
-    expect(measured, [placeholder, placeholder, 'הזינו קוד']);
-    expect(tester.state<EditableTextState>(editor), same(state));
+    expect(paragraph.text!.toPlainText(), 'הזינו קוד');
   }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
   testWidgets('iOS enlarged single-line text keeps the native field height', (

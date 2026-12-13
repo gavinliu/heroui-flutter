@@ -1,11 +1,10 @@
-import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui'
     show GestureSettings, ImageByteFormat, PointerDeviceKind, SemanticsFlag;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
-import 'package:flutter/services.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heroui/heroui.dart';
 
@@ -283,24 +282,14 @@ void main() {
     expect(find.text('Previous'), findsNothing);
   });
 
-  testWidgets('Android toast adopts the breaks for its most recent width', (
+  testWidgets('Toast description reflows when the viewport narrows', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 2.625;
     tester.view.physicalSize = const Size(1080, 2424);
     addTearDown(tester.view.reset);
-    const channel = MethodChannel('dev.heroui/paragraph_layout');
-    final messenger = tester.binding.defaultBinaryMessenger;
-    final requests = <MethodCall>[];
-    final replies = <Completer<List<String>>>[];
-    const description = 'Files are available on this device and in the cloud.';
-    messenger.setMockMethodCallHandler(channel, (call) {
-      requests.add(call);
-      final reply = Completer<List<String>>();
-      replies.add(reply);
-      return reply.future;
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    const description =
+        'Files are available on this device and in the cloud. Back up your files to share them securely.';
 
     late HeroToastController toast;
     await _host(
@@ -317,30 +306,13 @@ void main() {
     toast.show('Backup', duration: null, description: description);
     await tester.pump();
     await tester.pump();
-    expect(requests, hasLength(1));
-    final args = requests.single.arguments as Map;
-    expect(requests.single.method, 'wrap');
-    expect(args['paragraphs'], [description]);
-    expect(args['fontSize'], 37);
-    expect(args['rtl'], isFalse);
-    expect(find.text(description), findsOneWidget);
-    tester.view.physicalSize = const Size(840, 2424);
-    await tester.pump();
-    expect(requests, hasLength(2));
-    final resized = requests.last.arguments as Map;
-    expect((args['width'] as int) - (resized['width'] as int), closeTo(240, 1));
+    final caption = find.text(description);
+    final wide = tester.getSize(caption);
+    tester.view.physicalSize = const Size(700, 2424);
+    await tester.pumpAndSettle();
 
-    const current = 'Files are available on this\ndevice and in the cloud.';
-    replies.last.complete([current]);
-    await tester.pumpAndSettle();
-    final wrapped = tester.widget<Text>(find.text(current));
-    expect(wrapped.softWrap, isFalse);
-    expect(wrapped.semanticsLabel, description);
-    replies.first.complete([
-      'Files are available on this device\nand in the cloud.',
-    ]);
-    await tester.pumpAndSettle();
-    expect(find.text(current), findsOneWidget);
+    expect(tester.getSize(caption).width, lessThan(wide.width));
+    expect(tester.getSize(caption).height, greaterThan(wide.height));
     expect(find.bySemanticsLabel('Backup\n$description'), findsOneWidget);
   }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 

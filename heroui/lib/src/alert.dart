@@ -2,7 +2,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-import 'android_text_scaler.dart';
 import 'surface.dart';
 import 'theme.dart';
 import 'theme_background.dart';
@@ -139,15 +138,7 @@ class HeroAlert extends StatelessWidget {
   }
 
   Text _messageText(String value, TextStyle style) {
-    final scaler = textScaler;
-    if (scaler is AndroidTextScaler) {
-      return Text(
-        value,
-        style: scaler.roundStyle(style),
-        textScaler: TextScaler.noScaling,
-      );
-    }
-    return Text(value, style: style, textScaler: scaler);
+    return Text(value, style: style, textScaler: textScaler);
   }
 }
 

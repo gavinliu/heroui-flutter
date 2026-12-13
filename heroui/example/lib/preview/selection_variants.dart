@@ -700,7 +700,6 @@ class _PreviewPopoverButton extends StatelessWidget {
                 1.6,
                 _PreviewText(
                   detail,
-                  layoutInDevicePixels: true,
                   style: TextStyle(
                     color: tokens.muted,
                     fontSize: 14,
@@ -717,7 +716,6 @@ class _PreviewPopoverButton extends StatelessWidget {
                   Flexible(
                     child: _PreviewText(
                       'Tech History',
-                      layoutInDevicePixels: true,
                       style: TextStyle(
                         color: tokens.muted,
                         fontSize: 12,

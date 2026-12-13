@@ -1,11 +1,11 @@
-import 'dart:ui' show GestureSettings, SemanticsAction, SemanticsRole;
+import 'dart:ui' show SemanticsAction, SemanticsRole;
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heroui/heroui.dart';
-import 'package:heroui/src/glass_view.dart' show HeroIosBlurView;
+import 'package:heroui/src/glass_view.dart' show HeroBlurView;
 import 'package:heroui/src/sheet_body_pull.dart' show SheetBodyPan;
 
 void main() {
@@ -255,30 +255,6 @@ void main() {
     'a dim material follows the sheet and keeps the barrier dismissible',
     (tester) async {
       final ios = defaultTargetPlatform == TargetPlatform.iOS;
-      final messenger = tester.binding.defaultBinaryMessenger;
-      late MockStreamHandlerEventSink windowBlur;
-      if (ios) {
-        messenger.setMockMethodCallHandler(
-          SystemChannels.platform_views,
-          (_) async => null,
-        );
-        addTearDown(
-          () => messenger.setMockMethodCallHandler(
-            SystemChannels.platform_views,
-            null,
-          ),
-        );
-      } else {
-        messenger.setMockStreamHandler(
-          const EventChannel('dev.heroui/sheet_backdrop'),
-          MockStreamHandler.inline(
-            onListen: (_, events) {
-              windowBlur = events;
-              events.success(true);
-            },
-          ),
-        );
-      }
       await _openSheet(
         tester,
         (context) => HeroBottomSheet.show<void>(
@@ -295,31 +271,19 @@ void main() {
       );
       if (ios) {
         expect(barrier.every((widget) => (widget.color?.a ?? 0) == 0), isTrue);
-        final blur = tester.widget<HeroIosBlurView>(
-          find.byType(HeroIosBlurView),
-        );
+        final blur = tester.widget<HeroBlurView>(find.byType(HeroBlurView));
         expect(blur.tint, HeroGlassTint.systemUltraThinMaterialDark);
         expect(blur.intensity, closeTo(40, .01));
       } else {
         expect(barrier.last.color!.toARGB32(), 0x2c484848);
         expect(find.byType(BackdropFilter), findsOneWidget);
-
-        windowBlur.success(false);
-        await tester.pumpAndSettle();
-        final solid = tester.widgetList<ModalBarrier>(
-          find.byType(ModalBarrier),
-        );
-        expect(solid.last.color!.toARGB32(), 0x66484848);
-        expect(find.byType(BackdropFilter), findsNothing);
       }
 
       await tester.tapAt(const Offset(30, 30));
       if (ios) {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
-        final blur = tester.widget<HeroIosBlurView>(
-          find.byType(HeroIosBlurView),
-        );
+        final blur = tester.widget<HeroBlurView>(find.byType(HeroBlurView));
         expect(blur.intensity, inExclusiveRange(0, 40));
       }
       await tester.pumpAndSettle();
@@ -1213,59 +1177,6 @@ void main() {
   );
 
   testWidgets(
-    'a locked Android sheet consumes the first physical move past touch slop',
-    (tester) async {
-      _viewport(tester);
-      const density = 2.625;
-      tester.view
-        ..devicePixelRatio = density
-        ..physicalSize = const Size(2100, 1575)
-        ..gestureSettings = const GestureSettings(physicalTouchSlop: 21);
-      await _openSheet(
-        tester,
-        (context) => HeroBottomSheet.show<void>(
-          context,
-          detents: const [.4, .8],
-          draggable: false,
-          builder: (_, controller) => ListView.builder(
-            controller: controller,
-            itemCount: 40,
-            itemExtent: 45,
-            itemBuilder: (_, row) => Text('Row $row'),
-          ),
-        ),
-      );
-      final list = find.byType(ListView);
-      final scroll = tester.widget<ListView>(list).controller!;
-      final x = tester.getCenter(list).dx;
-      const startOffset = 70.0;
-      for (final (direction, origin) in [(-1, 1290.75), (1, 1290.25)]) {
-        scroll.jumpTo(startOffset);
-        await tester.pump();
-        final gesture = await tester.startGesture(Offset(x, origin / density));
-        for (final (distance, expectedPixels) in [
-          (21.4, 0),
-          (22.05, 0),
-          (29.5, 7),
-          (45.0, 23),
-        ]) {
-          await gesture.moveTo(
-            Offset(x, (origin + direction * distance) / density),
-          );
-          await tester.pump();
-          expect(
-            (scroll.offset - startOffset) * density,
-            closeTo(-direction * expectedPixels, .001),
-          );
-        }
-        await gesture.up();
-        await tester.pumpAndSettle();
-      }
-    },
-    variant: const TargetPlatformVariant({TargetPlatform.android}),
-  );
-
-  testWidgets(
     'a non-draggable sheet with a plain body animates API detent changes',
     (tester) async {
       _viewport(tester);
@@ -1306,65 +1217,6 @@ void main() {
       TargetPlatform.android,
       TargetPlatform.iOS,
     }),
-  );
-
-  testWidgets(
-    'Android compares physical touch coordinates at the list drag threshold',
-    (tester) async {
-      _viewport(tester);
-      const density = 2.625;
-      tester.view.devicePixelRatio = density;
-      tester.view.physicalSize = const Size(2100, 1575);
-      final extent = DraggableScrollableController();
-      addTearDown(extent.dispose);
-      await _openSheet(
-        tester,
-        (context) => HeroBottomSheet.show<void>(
-          context,
-          detents: const [.4, .8],
-          detentController: extent,
-          header: const Text('Scroll detents'),
-          builder: (_, controller) => ListView.builder(
-            controller: controller,
-            itemCount: 30,
-            itemExtent: 44,
-            itemBuilder: (_, index) => Text('Row $index'),
-          ),
-        ),
-      );
-      final title = find.text('Scroll detents');
-      final top = tester.getTopLeft(title).dy;
-      final center = tester.getCenter(find.byType(ListView));
-      final row = (center.dy * density).floor();
-      const step = 21.47 / density;
-      for (final fraction in [.75, 0.0]) {
-        final drag = await tester.startGesture(
-          Offset(center.dx, (row + fraction) / density),
-        );
-        await drag.moveBy(const Offset(0, -step));
-        await tester.pump();
-        expect(tester.getTopLeft(title).dy, top);
-
-        await drag.moveBy(const Offset(0, -step));
-        await tester.pump();
-        expect(
-          tester.getTopLeft(title).dy,
-          closeTo(fraction == 0 ? top - step : top, .01),
-        );
-
-        await drag.moveBy(const Offset(0, -step));
-        await tester.pump();
-        expect(
-          tester.getTopLeft(title).dy,
-          closeTo(fraction == 0 ? top - 2 * step : top - step, .01),
-        );
-        await drag.cancel();
-        await tester.pumpAndSettle();
-        extent.jumpTo(.4);
-        await tester.pumpAndSettle();
-      }
-    },
-    variant: const TargetPlatformVariant({TargetPlatform.android}),
   );
 
   testWidgets(
@@ -1425,44 +1277,6 @@ void main() {
         closeTo(105, 1),
       );
       expect(tester.getTopLeft(title).dy, closeTo(initialTop - 210, 1));
-    },
-    variant: const TargetPlatformVariant({TargetPlatform.android}),
-  );
-
-  testWidgets(
-    'Android flings with the sheet movement included in the touch samples',
-    (tester) async {
-      _viewport(tester);
-      await _openSheet(
-        tester,
-        (context) => HeroBottomSheet.show<void>(
-          context,
-          detents: const [.4, .8],
-          builder: (_, controller) => ListView.builder(
-            controller: controller,
-            itemExtent: 44,
-            itemCount: 100,
-            itemBuilder: (_, index) => Text('Row $index'),
-          ),
-        ),
-      );
-
-      final list = find.byType(ListView);
-      final scroll = tester.widget<ListView>(list).controller!;
-      final drag = await tester.startGesture(tester.getCenter(list));
-      const frame = Duration(milliseconds: 16);
-      for (var sample = 1; sample <= 28; sample++) {
-        await tester.pump(frame);
-        await drag.moveBy(const Offset(0, -10), timeStamp: frame * sample);
-      }
-      await tester.pump();
-      expect(scroll.offset, closeTo(30, .01));
-
-      await drag.up(timeStamp: frame * 28);
-      await tester.pumpAndSettle();
-      // The first four samples in the release window move up with the sheet,
-      // giving a 402 px/s fling and 39 more pixels in the list.
-      expect(scroll.offset, closeTo(69, 1));
     },
     variant: const TargetPlatformVariant({TargetPlatform.android}),
   );
@@ -1615,68 +1429,59 @@ void main() {
     variant: const TargetPlatformVariant({TargetPlatform.android}),
   );
 
-  testWidgets(
-    'Android sheet lists use the platform fling slowdown at the expanded stop',
-    (tester) async {
-      _viewport(tester);
-      tester.view.devicePixelRatio = 2.625;
-      tester.view.physicalSize = const Size(2100, 1575);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      await _openSheet(
-        tester,
-        (context) => HeroBottomSheet.show<void>(
-          context,
-          detents: const [.4, .8],
-          initialDetentIndex: 1,
-          header: const Text('People'),
-          builder: (_, controller) => ListView.builder(
-            controller: controller,
-            itemExtent: 56,
-            itemCount: 30,
-            itemBuilder: (_, index) => Text('Person ${index + 1}'),
-          ),
+  testWidgets('A held list stays in place on release at the expanded stop', (
+    tester,
+  ) async {
+    _viewport(tester);
+    tester.view.devicePixelRatio = 2.625;
+    tester.view.physicalSize = const Size(2100, 1575);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await _openSheet(
+      tester,
+      (context) => HeroBottomSheet.show<void>(
+        context,
+        detents: const [.4, .8],
+        initialDetentIndex: 1,
+        header: const Text('People'),
+        builder: (_, controller) => ListView.builder(
+          controller: controller,
+          itemExtent: 56,
+          itemCount: 30,
+          itemBuilder: (_, index) => Text('Person ${index + 1}'),
         ),
-      );
-      final list = find.byType(ListView);
-      final scroll = tester.widget<ListView>(list).controller!;
-      final header = find.text('People');
-      final expandedTop = tester.getTopLeft(header).dy;
+      ),
+    );
+    final list = find.byType(ListView);
+    final scroll = tester.widget<ListView>(list).controller!;
+    final header = find.text('People');
+    final expandedTop = tester.getTopLeft(header).dy;
 
-      for (final direction in [1, -1]) {
-        scroll.jumpTo(400);
-        await tester.pump();
-        final drag = await tester.startGesture(tester.getCenter(list));
-        const interval = Duration(milliseconds: 16);
-        var elapsed = Duration.zero;
-        for (var move = 0; move < 7; move++) {
-          elapsed += interval;
-          await tester.pump(interval);
-          await drag.moveBy(
-            Offset(0, -direction * 252 / 7 / 2.625),
-            timeStamp: elapsed,
-          );
-        }
-        final heldOffset = scroll.offset;
-        const hold = Duration(milliseconds: 550);
-        await tester.pump(hold);
-        expect(scroll.offset, heldOffset);
-        await drag.up(timeStamp: elapsed + hold);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-        expect(
-          (scroll.offset - heldOffset) * 2.625,
-          closeTo(direction * 358, 3),
+    for (final direction in [1, -1]) {
+      scroll.jumpTo(400);
+      await tester.pump();
+      final drag = await tester.startGesture(tester.getCenter(list));
+      const interval = Duration(milliseconds: 16);
+      var elapsed = Duration.zero;
+      for (var move = 0; move < 7; move++) {
+        elapsed += interval;
+        await tester.pump(interval);
+        await drag.moveBy(
+          Offset(0, -direction * 252 / 7 / 2.625),
+          timeStamp: elapsed,
         );
-        await tester.pumpAndSettle();
-        expect(
-          (scroll.offset - heldOffset) * 2.625,
-          closeTo(direction * 389, 3),
-        );
-        expect(tester.getTopLeft(header).dy, expandedTop);
       }
-    },
-    variant: const TargetPlatformVariant({TargetPlatform.android}),
-  );
+      final heldOffset = scroll.offset;
+      const hold = Duration(milliseconds: 550);
+      await tester.pump(hold);
+      expect(scroll.offset, heldOffset);
+      await drag.up(timeStamp: elapsed + hold);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(scroll.offset, heldOffset);
+      expect(tester.getTopLeft(header).dy, expandedTop);
+    }
+  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
   testWidgets(
     'Android keeps its list fling trajectory when the content extent grows',
@@ -1734,76 +1539,62 @@ void main() {
     variant: const TargetPlatformVariant({TargetPlatform.android}),
   );
 
-  testWidgets(
-    'Android settles a scrolled sheet using the last downward drag speed',
-    (tester) async {
-      _viewport(tester);
-      await _openSheet(
-        tester,
-        (context) => HeroBottomSheet.show<void>(
-          context,
-          detents: const [.4, .8],
-          initialDetentIndex: 1,
-          header: const Text('Scroll detents'),
-          builder: (_, controller) => ListView.builder(
-            controller: controller,
-            itemExtent: 44,
-            itemCount: 24,
-            itemBuilder: (_, index) => Text('Row $index'),
-          ),
+  testWidgets('A scrolled sheet animates back to its stop after a held pull', (
+    tester,
+  ) async {
+    _viewport(tester);
+    await _openSheet(
+      tester,
+      (context) => HeroBottomSheet.show<void>(
+        context,
+        detents: const [.4, .8],
+        initialDetentIndex: 1,
+        header: const Text('Scroll detents'),
+        builder: (_, controller) => ListView.builder(
+          controller: controller,
+          itemExtent: 44,
+          itemCount: 24,
+          itemBuilder: (_, index) => Text('Row $index'),
         ),
-      );
-      final header = find.text('Scroll detents');
-      final expandedTop = tester.getTopLeft(header).dy;
-      final list = find.byType(ListView);
-      final scroll = tester.widget<ListView>(list).controller!;
+      ),
+    );
+    final header = find.text('Scroll detents');
+    final expandedTop = tester.getTopLeft(header).dy;
+    final list = find.byType(ListView);
+    final scroll = tester.widget<ListView>(list).controller!;
 
-      Future<double> dragAndHold(double step) async {
-        scroll.jumpTo(46);
-        await tester.pump();
-        final drag = await tester.startGesture(
-          tester.getTopLeft(list) + const Offset(100, 45),
-        );
-        var elapsed = Duration.zero;
-        const interval = Duration(milliseconds: 30);
-        for (var distance = 0.0; distance < 132; distance += step) {
-          elapsed += interval;
-          await tester.pump(interval);
-          await drag.moveBy(Offset(0, step), timeStamp: elapsed);
-        }
-        const hold = Duration(milliseconds: 400);
-        await tester.pump(hold);
-        expect(scroll.offset, 0);
-        final heldTop = tester.getTopLeft(header).dy;
-        expect(heldTop, inExclusiveRange(expandedTop + 50, expandedTop + 110));
-        await drag.up(timeStamp: elapsed + hold);
-        await tester.pump();
-        return heldTop;
+    Future<double> dragAndHold(double step) async {
+      scroll.jumpTo(46);
+      await tester.pump();
+      final drag = await tester.startGesture(
+        tester.getTopLeft(list) + const Offset(100, 45),
+      );
+      var elapsed = Duration.zero;
+      const interval = Duration(milliseconds: 30);
+      for (var distance = 0.0; distance < 132; distance += step) {
+        elapsed += interval;
+        await tester.pump(interval);
+        await drag.moveBy(Offset(0, step), timeStamp: elapsed);
       }
+      const hold = Duration(milliseconds: 400);
+      await tester.pump(hold);
+      expect(scroll.offset, 0);
+      final heldTop = tester.getTopLeft(header).dy;
+      expect(heldTop, inExclusiveRange(expandedTop + 50, expandedTop + 110));
+      await drag.up(timeStamp: elapsed + hold);
+      await tester.pump();
+      return heldTop;
+    }
 
-      final slowRelease = await dragAndHold(3);
-      expect(slowRelease, closeTo(expandedTop + 78, 1));
-      await tester.pump(const Duration(milliseconds: 60));
-      expect(
-        tester.getTopLeft(header).dy,
-        closeTo(expandedTop + (slowRelease - expandedTop) * .31, 3),
-      );
-      await tester.pumpAndSettle();
-      expect(tester.getTopLeft(header).dy, closeTo(expandedTop, 1));
-
-      final fastRelease = await dragAndHold(5);
-      expect(fastRelease, closeTo(expandedTop + 80, 1));
-      await tester.pump(const Duration(milliseconds: 60));
-      final collapsedTop = expandedTop + 240;
-      expect(
-        tester.getTopLeft(header).dy,
-        closeTo(fastRelease + (collapsedTop - fastRelease) * .64, 4),
-      );
-      await tester.pumpAndSettle();
-      expect(tester.getTopLeft(header).dy, closeTo(collapsedTop, 1));
-    },
-    variant: const TargetPlatformVariant({TargetPlatform.android}),
-  );
+    final heldTop = await dragAndHold(3);
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(
+      tester.getTopLeft(header).dy,
+      inExclusiveRange(expandedTop, heldTop),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(header).dy, closeTo(expandedTop, 1));
+  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
   testWidgets(
     'iOS stretches a scrolled list without lowering its sheet in the same drag',
@@ -2344,108 +2135,6 @@ void main() {
     await contact.cancel();
     await tester.pumpAndSettle();
     expect(tester.getCenter(title).dy, closeTo(start.dy - 120, .01));
-  }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
-
-  testWidgets('iOS applies only the UIKit pan origin for the current touch', (
-    tester,
-  ) async {
-    _viewport(tester);
-    const channel = MethodChannel('dev.heroui/sheet_pan');
-    final messenger = tester.binding.defaultBinaryMessenger;
-    final observing = <bool>[];
-    final releases = <int>[];
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      if (call.method == 'releaseVelocity') {
-        final contact = call.arguments as int;
-        releases.add(contact);
-        return contact == 10000 ? -400.0 : -450.0;
-      }
-      expect(call.method, 'setEnabled');
-      observing.add(call.arguments as bool);
-      return null;
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    await _openSheet(
-      tester,
-      (context) => HeroBottomSheet.show<void>(
-        context,
-        detents: const [.5, .7],
-        scrollable: false,
-        builder: (_, _) => const Text('UIKit pan'),
-      ),
-    );
-    expect(observing, [true]);
-    final title = find.text('UIKit pan');
-    final start = tester.getCenter(title);
-
-    Future<void> report(int contact, int sample, double displacement) async {
-      await messenger.handlePlatformMessage(
-        channel.name,
-        const StandardMethodCodec().encodeMethodCall(
-          MethodCall('start', [
-            contact * 1000,
-            sample * 1000,
-            start.dy - displacement,
-          ]),
-        ),
-        null,
-      );
-      await tester.pump();
-    }
-
-    final first = await tester.createGesture();
-    await first.down(start, timeStamp: const Duration(milliseconds: 10));
-    await first.moveTo(
-      start - const Offset(0, 24),
-      timeStamp: const Duration(milliseconds: 40),
-    );
-    await report(2, 40, 10);
-    expect(tester.getCenter(title).dy, closeTo(start.dy, .01));
-    await first.moveTo(
-      start - const Offset(0, 30),
-      timeStamp: const Duration(milliseconds: 60),
-    );
-    await tester.pump();
-    expect(tester.getCenter(title).dy, closeTo(start.dy - 6, .01));
-    await report(10, 60, 30);
-    expect(tester.getCenter(title).dy, closeTo(start.dy, .01));
-    await first.moveTo(
-      start - const Offset(0, 46),
-      timeStamp: const Duration(milliseconds: 80),
-    );
-    await first.up(timeStamp: const Duration(milliseconds: 360));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(tester.getCenter(title).dy, closeTo(start.dy - 12.3, .2));
-    await tester.pumpAndSettle();
-    expect(tester.getCenter(title).dy, closeTo(start.dy, .01));
-
-    final second = await tester.createGesture();
-    await second.down(start, timeStamp: const Duration(milliseconds: 500));
-    await report(500, 550, 32);
-    await second.moveTo(
-      start - const Offset(0, 24),
-      timeStamp: const Duration(milliseconds: 530),
-    );
-    await second.moveTo(
-      start - const Offset(0, 32),
-      timeStamp: const Duration(milliseconds: 550),
-    );
-    await tester.pump();
-    expect(tester.getCenter(title).dy, closeTo(start.dy, .01));
-    await second.moveTo(
-      start - const Offset(0, 52),
-      timeStamp: const Duration(milliseconds: 570),
-    );
-    await tester.pump();
-    expect(tester.getCenter(title).dy, closeTo(start.dy - 20, .01));
-    await second.up(timeStamp: const Duration(milliseconds: 860));
-    await tester.pumpAndSettle();
-    expect(tester.getCenter(title).dy, closeTo(start.dy - 120, .01));
-    expect(releases, [10000, 500000]);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(observing, [true, false]);
   }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
 
   testWidgets('keyboard adjusts detents from the focused handle', (
@@ -3028,7 +2717,7 @@ void main() {
   );
 
   testWidgets(
-    'Android moves a focused sheet toward the keyboard before insets arrive',
+    'A focused sheet keeps its position until the keyboard insets change',
     (tester) async {
       _viewport(tester);
       final editor = FocusNode();
@@ -3050,35 +2739,13 @@ void main() {
       final action = find.text('Send code');
       final restingBottom = tester.getRect(action).bottom;
 
-      Future<void> reportOpeningInset(double? inset) async {
-        await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-          'dev.heroui/sheet_keyboard',
-          const StandardMethodCodec().encodeMethodCall(
-            MethodCall('openingInset', inset),
-          ),
-          (_) {},
-        );
-      }
-
-      addTearDown(() => reportOpeningInset(null));
-      await reportOpeningInset(290);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(tester.getRect(action).bottom, restingBottom);
-      await reportOpeningInset(null);
-
       await tester.tap(find.byType(TextField));
       await tester.pump();
       expect(editor.hasFocus, isTrue);
-      await reportOpeningInset(290);
-      await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(tester.getRect(action).bottom, lessThan(restingBottom - 100));
-      expect(tester.getRect(action).bottom, greaterThan(restingBottom - 290));
-      expect(editor.hasFocus, isTrue);
+      expect(tester.getRect(action).bottom, restingBottom);
 
       tester.view.viewInsets = const FakeViewPadding(bottom: 290);
-      await reportOpeningInset(null);
       await tester.pump();
       await tester.pump();
       expect(tester.getRect(action).bottom, closeTo(restingBottom - 290, 1));

@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
-import 'android_text_scaler.dart';
 import 'size.dart';
 import 'theme.dart';
 import 'theme_background.dart';
@@ -271,20 +270,12 @@ class HeroAvatar extends StatelessWidget {
   }) {
     const maxScale = 1.4;
     final scaler = MediaQuery.textScalerOf(context);
-    final density = MediaQuery.maybeDevicePixelRatioOf(context);
-    final android =
-        !kIsWeb && Theme.of(context).platform == TargetPlatform.android;
-    final androidScaler = android && density != null
-        ? AndroidTextScaler(scaler, density, maxFontSizeMultiplier: maxScale)
-        : null;
     return Text(
       text,
       maxLines: 1,
       softWrap: false,
-      style: androidScaler?.roundStyle(style) ?? style,
-      textScaler: androidScaler == null
-          ? scaler.clamp(maxScaleFactor: maxScale)
-          : TextScaler.noScaling,
+      style: style,
+      textScaler: scaler.clamp(maxScaleFactor: maxScale),
     );
   }
 }

@@ -1121,54 +1121,5 @@ class _RaycastPresetItem extends StatelessWidget {
   }
 }
 
-Widget _raycastPresetText(BuildContext context, String text, TextStyle style) {
-  if (kIsWeb || Theme.of(context).platform != TargetPlatform.android) {
-    return _measuredSampleText(context, text, style);
-  }
-
-  final media = MediaQuery.of(context);
-  final density = media.devicePixelRatio;
-  final scaler = AndroidTextScaler(media.textScaler, density);
-  final scaledStyle = scaler.roundStyle(style);
-  final fontPixels = (scaledStyle.fontSize! * density).round();
-  final linePixels =
-      (scaler.unrounded.scale(style.fontSize! * style.height!) * density)
-          .ceil();
-  // Android's line-height span rounds Roboto's font metrics, then puts an
-  // odd pixel of half-leading above the baseline.
-  const unitsPerEm = 2048;
-  final ascent = (fontPixels * 1900 / unitsPerEm).round();
-  final descent = (fontPixels * 500 / unitsPerEm).round();
-  final baseline = ascent + ((linePixels - ascent - descent) / 2).ceil();
-
-  return LayoutBuilder(
-    builder: (context, constraints) {
-      final paragraph = TextPainter(
-        text: TextSpan(text: text, style: scaledStyle),
-        textDirection: Directionality.of(context),
-      )..layout(minWidth: constraints.minWidth, maxWidth: constraints.maxWidth);
-      final width = (paragraph.width * density).ceil() / density;
-      final height =
-          linePixels * paragraph.computeLineMetrics().length / density;
-      paragraph.dispose();
-      return SizedBox(
-        width: width,
-        height: height,
-        child: OverflowBox(
-          alignment: Alignment.topLeft,
-          minHeight: 0,
-          maxHeight: double.infinity,
-          child: Baseline(
-            baseline: baseline / density,
-            baselineType: TextBaseline.alphabetic,
-            child: Text(
-              text,
-              style: scaledStyle,
-              textScaler: TextScaler.noScaling,
-            ),
-          ),
-        ),
-      );
-    },
-  );
-}
+Widget _raycastPresetText(BuildContext context, String text, TextStyle style) =>
+    _measuredSampleText(context, text, style);

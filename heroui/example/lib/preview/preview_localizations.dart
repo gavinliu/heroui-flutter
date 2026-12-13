@@ -1752,24 +1752,9 @@ String? _previewOptionalText(BuildContext context, String? message) =>
 TextDirection _previewDirection(String language) =>
     language == 'en' ? TextDirection.ltr : TextDirection.rtl;
 
-Future<List<String>?> _wrapAndroidPreviewParagraphs({
-  required int width,
-  required int fontSize,
-  required String language,
-  required List<String> paragraphs,
-}) => wrapAndroidParagraphs(
-  width: width,
-  fontSize: fontSize,
-  language: language,
-  direction: _previewDirection(language),
-  paragraphs: paragraphs,
-);
-
 class _PreviewText extends StatelessWidget {
   const _PreviewText(
     this.text, {
-    this.wrappedText,
-    this.layoutInDevicePixels = false,
     this.style,
     this.textAlign,
     this.maxLines,
@@ -1777,43 +1762,19 @@ class _PreviewText extends StatelessWidget {
   });
 
   final String text;
-  final String? wrappedText;
-  final bool layoutInDevicePixels;
   final TextStyle? style;
   final TextAlign? textAlign;
   final int? maxLines;
   final TextOverflow? overflow;
 
   @override
-  Widget build(BuildContext context) {
-    final inherited = MediaQuery.textScalerOf(context);
-    final scaler = layoutInDevicePixels && inherited is! AndroidTextScaler
-        ? _previewTextScaler(context, double.infinity)
-        : inherited;
-    final textStyle = style;
-    final round = scaler is AndroidTextScaler && textStyle?.fontSize != null;
-    final localized = _previewText(context, text);
-    final density = layoutInDevicePixels && round
-        ? scaler.devicePixelRatio
-        : 1.0;
-    final roundedStyle = round ? scaler.roundStyle(textStyle!) : textStyle;
-    final tracking = roundedStyle?.letterSpacing;
-    final child = Text(
-      wrappedText ?? localized,
-      semanticsLabel: wrappedText == null ? null : localized,
-      softWrap: wrappedText == null ? null : false,
-      style: density == 1 || tracking == null
-          ? roundedStyle
-          : roundedStyle!.copyWith(letterSpacing: tracking * density),
-      textScaler: round ? TextScaler.linear(density) : null,
-      textAlign: textAlign,
-      maxLines: maxLines,
-      overflow: overflow,
-    );
-    return density == 1
-        ? child
-        : AndroidTextPixelLayout(density: density, child: child);
-  }
+  Widget build(BuildContext context) => Text(
+    _previewText(context, text),
+    style: style,
+    textAlign: textAlign,
+    maxLines: maxLines,
+    overflow: overflow,
+  );
 }
 
 class _PreviewLabel extends StatelessWidget {

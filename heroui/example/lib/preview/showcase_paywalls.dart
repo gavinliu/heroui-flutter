@@ -51,28 +51,18 @@ class _SuperPaywallState extends State<_SuperPaywall> {
       builder: (context, controller) {
         final media = MediaQuery.of(context);
         final platform = Theme.of(context).platform;
-        final android = platform == TargetPlatform.android;
-        final ios = platform == TargetPlatform.iOS;
-        final mobile = !kIsWeb && (android || ios);
-        final touchSlop = ios
-            ? _previewListTouchSlop
-            : media.gestureSettings.touchSlop ?? 8;
-        final basePhysics = AlwaysScrollableScrollPhysics(
-          parent: android
-              ? const AndroidScrollPhysics()
-              : const ClampingScrollPhysics(),
-        );
+        final ios = !kIsWeb && platform == TargetPlatform.iOS;
+        const basePhysics = AlwaysScrollableScrollPhysics();
         final plans = _ShowcaseContentScope(
           child: ListView(
             controller: controller,
-            dragStartBehavior: mobile
+            dragStartBehavior: ios
                 ? DragStartBehavior.down
                 : DragStartBehavior.start,
-            physics: mobile
+            physics: ios
                 ? _PreviewTouchSlopPhysics(
                     dragStart: _dragStart,
-                    touchSlop: touchSlop,
-                    discardMove: android,
+                    touchSlop: _previewListTouchSlop,
                     parent: basePhysics,
                   )
                 : basePhysics,
@@ -110,19 +100,18 @@ class _SuperPaywallState extends State<_SuperPaywall> {
             ],
           ),
         );
-        return mobile
+        return ios
             ? MediaQuery(
                 data: media.copyWith(
-                  gestureSettings: DeviceGestureSettings(touchSlop: touchSlop),
+                  gestureSettings: const DeviceGestureSettings(
+                    touchSlop: _previewListTouchSlop,
+                  ),
                 ),
                 child: NotificationListener<ScrollNotification>(
                   onNotification: _dragStart.track,
                   child: ScrollConfiguration(
-                    behavior:
-                        (android
-                                ? const _PreviewListScrollBehavior()
-                                : ScrollConfiguration.of(context))
-                            .copyWith(scrollbars: false, overscroll: false),
+                    behavior: ScrollConfiguration.of(context)
+                        .copyWith(scrollbars: false, overscroll: false),
                     child: plans,
                   ),
                 ),

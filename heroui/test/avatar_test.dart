@@ -54,7 +54,7 @@ void main() {
   });
 
   testWidgets(
-    'built-in avatar initials follow the native font scale limit',
+    'built-in avatar initials honor the font scale limit',
     (tester) async {
       final android = defaultTargetPlatform == TargetPlatform.android;
       final density = android ? 2.625 : 3.0;
@@ -86,16 +86,10 @@ void main() {
 
       final initials = paragraph('AR');
       const preferred = 14 * 1.4;
-      expect(
-        fontSize(initials),
-        closeTo(
-          android ? (preferred * density).ceil() / density : preferred,
-          .001,
-        ),
-      );
+      expect(fontSize(initials), closeTo(preferred, .001));
       expect(
         fontSize(initials) * initials.text.style!.height!,
-        closeTo(android ? 40 : 28, .001),
+        closeTo(28, .001),
       );
       expect(fontSize(paragraph('GB')), 28);
       expect(find.bySemanticsLabel('Avery Rivera'), findsOneWidget);

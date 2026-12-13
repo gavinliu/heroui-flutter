@@ -166,17 +166,8 @@ Widget _withMaxFontSizeMultiplier(
   );
 }
 
-TextScaler _previewTextScaler(BuildContext context, double maximum) {
-  final media = MediaQuery.of(context);
-  if (kIsWeb || Theme.of(context).platform != TargetPlatform.android) {
-    return media.textScaler.clamp(maxScaleFactor: maximum);
-  }
-  return AndroidTextScaler(
-    media.textScaler,
-    media.devicePixelRatio,
-    maxFontSizeMultiplier: maximum,
-  );
-}
+TextScaler _previewTextScaler(BuildContext context, double maximum) =>
+    MediaQuery.textScalerOf(context).clamp(maxScaleFactor: maximum);
 
 class _CheckboxStates extends StatefulWidget {
   const _CheckboxStates();

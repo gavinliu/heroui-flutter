@@ -617,16 +617,9 @@ class _CookingRecipeState extends State<_CookingRecipe> {
           child: SingleChildScrollView(
             key: const ValueKey('cooking-recipe-scroll'),
             controller: _scroll,
-            dragStartBehavior: android
-                ? DragStartBehavior.down
-                : DragStartBehavior.start,
-            physics: !widget.scrollEnabled
-                ? const NeverScrollableScrollPhysics()
-                : android
-                ? _PreviewAndroidListScrollPhysics(
-                    touchSlop: media.gestureSettings.touchSlop ?? 8,
-                  )
-                : null,
+            physics: widget.scrollEnabled
+                ? null
+                : const NeverScrollableScrollPhysics(),
             padding: EdgeInsets.only(bottom: media.viewPadding.bottom + 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

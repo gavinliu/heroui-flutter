@@ -76,7 +76,6 @@ class _SpinnerCustomContent extends StatelessWidget {
             offset: ios ? const Offset(-1 / 3, -1 / 3) : Offset.zero,
             child: _PreviewText(
               '⏳',
-              layoutInDevicePixels: true,
               style: TextStyle(
                 fontSize: fontSize,
                 height: 28 / fontSize,
@@ -527,23 +526,19 @@ class _DownloadButtonState extends State<_DownloadButton>
   Widget build(BuildContext context) {
     final label = _previewText(context, 'Download now');
     final media = MediaQuery.of(context);
-    final androidTextScaler =
-        !kIsWeb && Theme.of(context).platform == TargetPlatform.android
-        ? AndroidTextScaler(media.textScaler, media.devicePixelRatio)
-        : null;
     final style = Theme.of(context).textTheme.labelLarge!.copyWith(
       color: HeroTheme.of(context).accentForeground,
       fontSize: 16,
       fontWeight: FontWeight.w500,
       letterSpacing: 0,
-      height: androidTextScaler?.lineHeightFactor(16, 24) ?? 1.5,
+      height: 1.5,
     );
     final labelStyle = _previewPlatformLabelStyle(style) ?? style;
     final direction = Directionality.of(context);
     final measurement = TextPainter(
       text: TextSpan(text: label, style: labelStyle),
       textDirection: direction,
-      textScaler: androidTextScaler ?? media.textScaler,
+      textScaler: media.textScaler,
       locale: Localizations.maybeLocaleOf(context),
       maxLines: 1,
     )..layout();

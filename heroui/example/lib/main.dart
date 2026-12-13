@@ -13,7 +13,7 @@ import 'package:flutter/cupertino.dart'
         showCupertinoDialog;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart'
-    show BoxHitTestResult, OverflowBoxFit, RenderEditable, RenderProxyBox;
+    show OverflowBoxFit, RenderEditable, RenderProxyBox;
 import 'package:flutter/gestures.dart'
     show
         DeviceGestureSettings,
@@ -56,25 +56,6 @@ import 'package:flutter/physics.dart'
         Simulation,
         SpringDescription;
 import 'package:heroui/heroui.dart';
-// The gallery exercises the same Android release physics as the components.
-// ignore: implementation_imports
-import 'package:heroui/src/android_scroll.dart'
-    show
-        AndroidFlingSimulation,
-        AndroidScrollPhysics,
-        AndroidScrollVelocityTracker;
-// Use the same Android indicator fade as the select component.
-// ignore: implementation_imports
-import 'package:heroui/src/android_scroll_indicator.dart';
-// ignore: implementation_imports
-import 'package:heroui/src/android_text_layout.dart'
-    show AndroidTextLayout, AndroidTextPixelLayout;
-// Measure the animated button's label with the component's Android rounding.
-// ignore: implementation_imports
-import 'package:heroui/src/android_text_scaler.dart';
-// ignore: implementation_imports
-import 'package:heroui/src/android_paragraph_layout.dart'
-    show AndroidParagraphText, wrapAndroidParagraphs;
 // Use the same Reanimated timing and spring cutoff as the components.
 // ignore: implementation_imports
 import 'package:heroui/src/animation_curve.dart';
@@ -123,7 +104,6 @@ part 'preview/native_gallery.dart';
 part 'preview/ios_stack_route.dart';
 part 'preview/navigation_history.dart';
 part 'preview/toolbar_action.dart';
-part 'preview/android_navigation_title.dart';
 part 'preview/android_page_transitions.dart';
 part 'preview/theme_palettes.dart';
 part 'preview/preview_localizations.dart';

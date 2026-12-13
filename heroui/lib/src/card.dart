@@ -1,9 +1,7 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 // Keep the Flutter SDK import for compatibility with Flutter 3.32.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
-import 'android_text_scaler.dart';
 import 'surface.dart';
 import 'theme.dart';
 import 'theme_background.dart';
@@ -156,17 +154,10 @@ Widget _cardText(
   required int? maxLines,
   required TextOverflow? overflow,
 }) {
-  final media = MediaQuery.maybeOf(context);
-  final android =
-      !kIsWeb && Theme.of(context).platform == TargetPlatform.android;
-  final scaler = android && media != null
-      ? AndroidTextScaler(media.textScaler, media.devicePixelRatio)
-      : null;
   return Text(
     text,
-    style: scaler?.roundStyle(style) ?? style,
+    style: style,
     textAlign: textAlign,
-    textScaler: scaler == null ? null : TextScaler.noScaling,
     maxLines: maxLines,
     overflow: overflow ?? (maxLines == null ? null : TextOverflow.ellipsis),
   );

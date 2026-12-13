@@ -195,7 +195,6 @@ class _HeroPaywallShowcaseState extends State<_HeroPaywallShowcase>
                                     Flexible(
                                       child: _PreviewText(
                                         'Secure payment with Stripe',
-                                        layoutInDevicePixels: true,
                                         style: _heroPaywallText(
                                           _heroPaywallWhite,
                                         ),
@@ -211,7 +210,6 @@ class _HeroPaywallShowcaseState extends State<_HeroPaywallShowcase>
                                   onPressed: HapticFeedback.lightImpact,
                                   child: _PreviewText(
                                     'Continue',
-                                    layoutInDevicePixels: true,
                                     style: _heroPaywallText(
                                       Colors.black,
                                       size: 18,
@@ -419,7 +417,6 @@ class _HeroPaywallHeader extends StatelessWidget {
               ),
               _PreviewText(
                 'UNLOCK PREMIUM FEATURES',
-                layoutInDevicePixels: true,
                 textAlign: TextAlign.center,
                 style: _heroPaywallText(
                   const Color(0xff3f3f46),
@@ -520,8 +517,8 @@ class _HeroPaywallPlan extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _PreviewText(heading, style: label, layoutInDevicePixels: true),
-        _PreviewText(caption, style: note, layoutInDevicePixels: true),
+        _PreviewText(heading, style: label),
+        _PreviewText(caption, style: note),
       ],
     );
     return Stack(
@@ -607,12 +604,7 @@ class _HeroPaywallLinks extends StatelessWidget {
       size: fontSize,
       line: 20,
     );
-    final scaler = _previewTextScaler(context, double.infinity);
-    final separator = ExcludeSemantics(
-      child: scaler is AndroidTextScaler
-          ? _androidSeparator(style, scaler, fontSize)
-          : _PreviewText('•', style: style, layoutInDevicePixels: true),
-    );
+    final separator = ExcludeSemantics(child: _PreviewText('•', style: style));
     return OverflowBox(
       minWidth: 0,
       maxWidth: double.infinity,
@@ -625,67 +617,23 @@ class _HeroPaywallLinks extends StatelessWidget {
             size: HeroSize.small,
             animate: false,
             onPressed: HapticFeedback.lightImpact,
-            child: _PreviewText(
-              'Terms of Use',
-              style: style,
-              layoutInDevicePixels: true,
-            ),
+            child: _PreviewText('Terms of Use', style: style),
           ),
           separator,
           HeroLinkButton(
             size: HeroSize.small,
             animate: false,
             onPressed: HapticFeedback.lightImpact,
-            child: _PreviewText(
-              'Privacy Policy',
-              style: style,
-              layoutInDevicePixels: true,
-            ),
+            child: _PreviewText('Privacy Policy', style: style),
           ),
           separator,
           HeroLinkButton(
             size: HeroSize.small,
             animate: false,
             onPressed: HapticFeedback.lightImpact,
-            child: _PreviewText(
-              'Restore Purchases',
-              style: style,
-              layoutInDevicePixels: true,
-            ),
+            child: _PreviewText('Restore Purchases', style: style),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _androidSeparator(
-    TextStyle style,
-    AndroidTextScaler scaler,
-    double fontSize,
-  ) {
-    final density = scaler.devicePixelRatio;
-    final size = scaler.scale(fontSize);
-    if (size == 0) return const SizedBox.shrink();
-    final padding = scaler.fontPaddingInPixels(fontSize);
-    final height = (padding.ascent + padding.descent).toDouble();
-    // Native renders these as unstyled text with padding above and below
-    // the baseline. The explicit link line height only applies to the links.
-    return AndroidTextPixelLayout(
-      density: density,
-      child: SizedBox(
-        height: height,
-        child: Baseline(
-          baseline: padding.ascent.toDouble(),
-          baselineType: TextBaseline.alphabetic,
-          child: Text(
-            '•',
-            style: style.copyWith(
-              fontSize: size,
-              height: height / (size * density),
-            ),
-            textScaler: TextScaler.linear(density),
-          ),
-        ),
       ),
     );
   }

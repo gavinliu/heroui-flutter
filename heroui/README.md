@@ -2,10 +2,12 @@
 
 A Flutter component library inspired by the HeroUI v3 design system. It is designed for incremental adoption inside either a Material or a Cupertino app.
 
+The package uses Flutter widgets, text layout, and scroll behavior without registering native plugins. The Example app includes its own mobile hosts and demo-specific integrations.
+
 | Component | Public API |
 |---|---|
 | Theme | `HeroTheme`, `HeroTokens`: light, dark, system, subtree overrides |
-| Glass background | `HeroGlassView`, `HeroThemeBackground`: UIKit blur on iOS and opaque theme-color fallback elsewhere |
+| Glass background | `HeroGlassView`, `HeroThemeBackground`: Flutter backdrop blur on iOS and opaque theme-color fallback elsewhere |
 | Button | `HeroButton`, `HeroButtonVariant`, `HeroSize`: action hierarchy, disabled and loading |
 | Card | `HeroCard`, `HeroCardVariant`, `HeroCardTitle`, `HeroCardDescription`: content, header and footer slots with themed text |
 | TextField | `HeroTextField`, `HeroFieldVariant`: native controller, validation, description, disabled and read-only |
@@ -32,7 +34,7 @@ Widget buildProfileCard(VoidCallback save) {
 
 Select defaults to a sheet on Android/iOS, and a popover on macOS or Web. On Web, a touch tap at a viewport under 600 logical pixels opens the sheet. An explicit `presentation` takes priority. Supply a stable `value`, a list with unique typed values, and an `onChanged` callback; a null callback disables the control.
 
-Set `HeroTheme(appearance: HeroThemeAppearance.glass, ...)` to use the glass background in Surface, Card, dialogs and popovers. Menus and Select use the same popup background. BottomSheet uses the platform sheet material, while Toast uses an opaque theme-color fill to keep overlapping notifications legible.
+Set `HeroTheme(appearance: HeroThemeAppearance.glass, ...)` to use the glass background in Surface, Card, dialogs and popovers. Menus and Select use the same popup background. BottomSheet paints its material with Flutter, and Toast uses an opaque theme-color fill to keep overlapping notifications legible.
 
 ## Complete Free catalog
 

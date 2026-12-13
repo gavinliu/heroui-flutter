@@ -3,7 +3,6 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
-import 'android_text_scaler.dart';
 import 'press_gesture.dart' show heroPressRetentionOffset;
 import 'theme.dart';
 import 'pressable_feedback.dart';
@@ -233,16 +232,6 @@ class HeroButton extends StatelessWidget {
         : RoundedRectangleBorder(borderRadius: radius);
     final nativeSizing =
         !_isLink && (android || !kIsWeb && platform == TargetPlatform.iOS);
-    final media = android && !isIconOnly ? MediaQuery.maybeOf(context) : null;
-    final textScaler = media == null
-        ? null
-        : AndroidTextScaler(media.textScaler, media.devicePixelRatio);
-    final label = media == null
-        ? child
-        : MediaQuery(
-            data: media.copyWith(textScaler: textScaler),
-            child: child,
-          );
     // Android composites the faded label over the already-faded surface.
     return Opacity(
       opacity: fadeLayers ? 1 : opacity,
@@ -290,9 +279,7 @@ class HeroButton extends StatelessWidget {
             textStyle: WidgetStatePropertyAll(
               TextStyle(
                 fontSize: fontSize,
-                height:
-                    textScaler?.lineHeightFactor(fontSize, lineHeight) ??
-                    lineHeight / fontSize,
+                height: lineHeight / fontSize,
                 fontWeight: android ? FontWeight.w400 : FontWeight.w500,
                 letterSpacing: 0,
                 leadingDistribution: android || platform == TargetPlatform.iOS
@@ -332,7 +319,7 @@ class HeroButton extends StatelessWidget {
                         icon!,
                         SizedBox(width: gap),
                       ],
-                      Flexible(child: label),
+                      Flexible(child: child),
                     ],
                   ),
           ),

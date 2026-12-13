@@ -497,10 +497,9 @@ void main() {
   });
 
   testWidgets(
-    'Card title and description share the native text styles',
+    'Card title and description share the component text styles',
     (tester) async {
-      const density = 2.625;
-      tester.view.devicePixelRatio = density;
+      tester.view.devicePixelRatio = 2.625;
       addTearDown(tester.view.resetDevicePixelRatio);
       const ink = Color(0xff382775);
       const muted = Color(0xff574b68);
@@ -532,23 +531,15 @@ void main() {
       final title = tester.widget<Text>(find.text('Workspace'));
       final description = tester.widget<Text>(find.text('First description'));
       final custom = tester.widget<Text>(find.text('One line of text'));
-      final android =
-          Theme.of(tester.element(find.text('Workspace'))).platform ==
-          TargetPlatform.android;
-      double renderedPixels(double size) =>
-          android ? (size * density).ceil() / density : size;
       expect(title.style!.color, ink);
       expect(title.style!.fontWeight, FontWeight.w500);
-      expect(title.style!.fontSize, renderedPixels(18));
-      expect(
-        title.style!.height! * title.style!.fontSize!,
-        closeTo(renderedPixels(28), .001),
-      );
+      expect(title.style!.fontSize, 18);
+      expect(title.style!.height! * title.style!.fontSize!, closeTo(28, .001));
       expect(title.textAlign, TextAlign.start);
       expect(description.style!.color, muted);
-      expect(description.style!.fontSize, renderedPixels(16));
+      expect(description.style!.fontSize, 16);
       expect(custom.style!.color, muted);
-      expect(custom.style!.fontSize, renderedPixels(14));
+      expect(custom.style!.fontSize, 14);
       expect(custom.maxLines, 1);
       expect(custom.overflow, TextOverflow.ellipsis);
     },

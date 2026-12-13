@@ -2,8 +2,6 @@ package dev.heroui.heroui_example
 
 import android.app.AlertDialog
 import android.content.res.Configuration
-import android.graphics.Paint
-import android.graphics.Typeface
 import android.icu.text.MeasureFormat
 import android.icu.text.NumberFormat
 import android.icu.util.Currency
@@ -11,24 +9,15 @@ import android.icu.util.Measure
 import android.icu.util.MeasureUnit
 import android.os.Build
 import android.os.Bundle
-import android.text.Layout
-import android.text.SpannableString
-import android.text.StaticLayout
-import android.text.TextDirectionHeuristics
-import android.text.TextPaint
-import android.text.TextUtils
-import android.text.style.MetricAffectingSpan
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsAnimation
 import android.view.animation.AccelerateInterpolator
-import io.flutter.FlutterInjector
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.util.Locale
-import kotlin.math.ceil
 
 class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -97,22 +86,6 @@ class MainActivity : FlutterActivity() {
                 "dev.heroui.example/slider_number_format",
             ).setMethodCallHandler(::formatSliderValues)
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            val titleTypeface by lazy {
-                val asset = FlutterInjector.instance().flutterLoader()
-                    .getLookupKeyForAsset("assets/fonts/Inter_600SemiBold.ttf")
-                Typeface.createFromAsset(assets, asset)
-            }
-            MethodChannel(
-                flutterEngine.dartExecutor.binaryMessenger,
-                "dev.heroui.example/paragraph_layout",
-            ).setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "layoutTitle" -> layoutNavigationTitle(call, result, titleTypeface)
-                    else -> result.notImplemented()
-                }
-            }
-        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val messenger = flutterEngine.dartExecutor.binaryMessenger
             val channel = MethodChannel(
@@ -124,72 +97,6 @@ class MainActivity : FlutterActivity() {
             decor.setWindowInsetsAnimationCallback(InputKeyboardAnimation(decor, channel, insets))
         }
     }
-}
-
-@android.annotation.TargetApi(Build.VERSION_CODES.M)
-private fun layoutNavigationTitle(
-    call: MethodCall,
-    result: MethodChannel.Result,
-    typeface: Typeface,
-) {
-    val title = call.argument<String>("text")
-    val maxWidth = call.argument<Int>("width")
-    val fontSize = call.argument<Int>("fontSize")
-    val language = call.argument<String>("language")
-    if (title.isNullOrEmpty() || maxWidth == null || maxWidth <= 0 ||
-        fontSize == null || fontSize <= 0 || language == null
-    ) {
-        result.success(null)
-        return
-    }
-    val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = fontSize.toFloat()
-        textLocale = Locale.forLanguageTag(language)
-    }
-    val styledTitle = SpannableString(title)
-    // Fabric applies Inter on a span. Android measures its ellipsis with the
-    // base paint, then draws it with the span's font inside the title's bounds.
-    styledTitle.setSpan(object : MetricAffectingSpan() {
-        override fun updateMeasureState(paint: TextPaint) {
-            paint.typeface = typeface
-            paint.isSubpixelText = true
-            paint.isLinearText = true
-        }
-
-        override fun updateDrawState(paint: TextPaint) = updateMeasureState(paint)
-    }, 0, title.length, SpannableString.SPAN_EXCLUSIVE_EXCLUSIVE)
-    val width = ceil(Layout.getDesiredWidth(styledTitle, paint).toDouble())
-        .toInt().coerceIn(1, maxWidth)
-    val direction = if (call.argument<Boolean>("rtl") == true) {
-        TextDirectionHeuristics.FIRSTSTRONG_RTL
-    } else {
-        TextDirectionHeuristics.FIRSTSTRONG_LTR
-    }
-    val builder = StaticLayout.Builder.obtain(styledTitle, 0, title.length, paint, width)
-        .setMaxLines(1)
-        .setEllipsize(TextUtils.TruncateAt.END)
-        .setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY)
-        .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
-        .setTextDirection(direction)
-        .setIncludePad(true)
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        builder.setUseLineSpacingFromFallbacks(true)
-    }
-    val layout = builder.build()
-    val visibleTitle = if (layout.getEllipsisCount(0) > 0) {
-        title.take(layout.getEllipsisStart(0)) + "…"
-    } else {
-        title
-    }
-    result.success(
-        mapOf(
-            "text" to visibleTitle,
-            "width" to layout.width,
-            "height" to layout.height,
-            "baseline" to layout.getLineBaseline(0),
-            "rtl" to (layout.getParagraphDirection(0) == Layout.DIR_RIGHT_TO_LEFT),
-        ),
-    )
 }
 
 @android.annotation.TargetApi(Build.VERSION_CODES.N)

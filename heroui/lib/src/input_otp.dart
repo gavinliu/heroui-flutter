@@ -5,8 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
-import 'android_text_editing.dart';
-import 'android_text_scaler.dart';
 import 'animation_curve.dart';
 import 'field_shadow.dart';
 import 'input.dart' show HeroFieldVariant;
@@ -566,14 +564,7 @@ class HeroInputOtpState extends State<HeroInputOtp> {
                       child: SizedBox(width: slotsWidth, child: slots),
                     ),
                   ),
-                  _editor(
-                    context,
-                    inputFormatters: inputFormatters,
-                    height: math.min(
-                      constraints.maxHeight,
-                      height + padding.vertical,
-                    ),
-                  ),
+                  _editor(context, inputFormatters: inputFormatters),
                 ],
               ),
             ),
@@ -586,39 +577,8 @@ class HeroInputOtpState extends State<HeroInputOtp> {
   Widget _editor(
     BuildContext context, {
     required List<TextInputFormatter> inputFormatters,
-    required double height,
   }) {
     final tokens = HeroTheme.of(context);
-    final media = MediaQuery.of(context);
-    final android =
-        !kIsWeb && Theme.of(context).platform == TargetPlatform.android;
-    final scaler = android
-        ? AndroidTextScaler(media.textScaler, media.devicePixelRatio)
-        : null;
-    const collapsed = InputDecoration.collapsed(hintText: '');
-    var decoration = collapsed;
-    var textStyle = const TextStyle(color: Colors.transparent);
-    if (scaler != null) {
-      const fontSize = 14.0;
-      final lineHeight = scaler.lineHeightWithFontPadding(fontSize);
-      final fontHeight = scaler.scale(fontSize);
-      final insets = scaler.defaultEditTextPadding;
-      final top = math.max(
-        0.0,
-        (height - lineHeight + insets.top - insets.bottom) / 2,
-      );
-      // Keep the full field interactive and position its one editable line
-      // where a native EditText places the selection handles and menu anchor.
-      decoration = collapsed.copyWith(
-        contentPadding: EdgeInsets.fromLTRB(insets.left, top, insets.right, 0),
-      );
-      textStyle = textStyle.copyWith(
-        fontSize: fontSize,
-        height: fontHeight == 0 ? 1 : lineHeight / fontHeight,
-        letterSpacing: 0,
-      );
-    }
-
     final field = TextField(
       controller: _controller,
       focusNode: _focusNode,
@@ -632,14 +592,8 @@ class HeroInputOtpState extends State<HeroInputOtp> {
       autocorrect: false,
       enableSuggestions: false,
       showCursor: false,
-      selectionControls: android
-          ? HeroAndroidSelectionHandles(_focusNode)
-          : null,
-      contextMenuBuilder: android
-          ? (_, editor) => HeroAndroidTextMenu(editor: editor)
-          : const TextField().contextMenuBuilder,
-      style: textStyle,
-      decoration: decoration,
+      style: const TextStyle(color: Colors.transparent),
+      decoration: const InputDecoration.collapsed(hintText: ''),
       inputFormatters: inputFormatters,
       onChanged: (value) {
         widget.onChanged?.call(value);
@@ -655,18 +609,9 @@ class HeroInputOtpState extends State<HeroInputOtp> {
         child: TextSelectionTheme(
           data: TextSelectionThemeData(
             selectionColor: Colors.transparent,
-            selectionHandleColor: android
-                ? (media.platformBrightness == Brightness.dark
-                      ? const Color(0xff80cbc4)
-                      : const Color(0xff008577))
-                : tokens.accent,
+            selectionHandleColor: tokens.accent,
           ),
-          child: scaler == null
-              ? field
-              : MediaQuery(
-                  data: media.copyWith(textScaler: scaler),
-                  child: field,
-                ),
+          child: field,
         ),
       ),
     );
@@ -743,19 +688,10 @@ class _Slot extends StatelessWidget {
         fontWeight: android ? FontWeight.w400 : FontWeight.w600,
         leadingDistribution: TextLeadingDistribution.even,
       ).merge(overrides);
-      final scaler = android
-          ? AndroidTextScaler(
-              media.textScaler,
-              media.devicePixelRatio,
-              maxFontSizeMultiplier: maxScale,
-            )
-          : null;
       return Text(
         text,
-        style: scaler?.roundStyle(textStyle) ?? textStyle,
-        textScaler: scaler != null
-            ? TextScaler.noScaling
-            : maxScale == null
+        style: textStyle,
+        textScaler: maxScale == null
             ? null
             : media.textScaler.clamp(maxScaleFactor: maxScale),
         softWrap: false,

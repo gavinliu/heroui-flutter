@@ -706,9 +706,7 @@ void main() {
     },
   );
 
-  testWidgets('Android tag labels wrap at the native pixel width', (
-    tester,
-  ) async {
+  testWidgets('Tag labels share a row at their logical widths', (tester) async {
     await tester.pumpWidget(
       _host(
         Builder(
@@ -732,7 +730,7 @@ void main() {
     );
     expect(
       tester.getTopLeft(find.text('Up')).dy,
-      greaterThan(tester.getTopLeft(find.text('Go')).dy),
+      tester.getTopLeft(find.text('Go')).dy,
     );
   }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 

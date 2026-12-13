@@ -154,39 +154,10 @@ class _SurfaceVariants extends StatelessWidget {
 
   Widget _title(BuildContext context, TextStyle style) {
     final text = _previewText(context, 'Surface Content');
-    if (kIsWeb || Theme.of(context).platform != TargetPlatform.android) {
-      return _measuredSampleText(
-        context,
-        text,
-        style.copyWith(fontWeight: FontWeight.w500),
-      );
-    }
-    final media = MediaQuery.of(context);
-    final density = media.devicePixelRatio;
-    final scaler = AndroidTextScaler(media.textScaler, density);
-    final fontSize = style.fontSize!;
-    final padding = scaler.fontPaddingInPixels(fontSize);
-    // Native uses a padded Android line box for the unstyled title.
-    return AndroidTextPixelLayout(
-      density: density,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minHeight: (padding.ascent + padding.descent).toDouble(),
-        ),
-        child: Baseline(
-          baseline: padding.ascent.toDouble(),
-          baselineType: TextBaseline.alphabetic,
-          child: Text(
-            text,
-            style: style.copyWith(
-              fontSize: scaler.scale(fontSize),
-              height: kTextHeightNone,
-              fontWeight: FontWeight.w400,
-            ),
-            textScaler: TextScaler.linear(density),
-          ),
-        ),
-      ),
+    return _measuredSampleText(
+      context,
+      text,
+      style.copyWith(fontWeight: FontWeight.w500),
     );
   }
 
@@ -202,13 +173,6 @@ class _SurfaceVariants extends StatelessWidget {
       HeroSurfaceVariant.tertiary => 'This is a tertiary surface variant. It uses bg-surface-tertiary styling.',
       HeroSurfaceVariant.transparent => 'This is a transparent surface variant. It uses bg-transparent styling.',
     });
-    if (!kIsWeb && Theme.of(context).platform == TargetPlatform.android) {
-      return AndroidParagraphText(
-        description,
-        style: style,
-        includeFontPadding: true,
-      );
-    }
     return _measuredSampleText(context, description, style);
   }
 
@@ -412,17 +376,8 @@ Widget _measuredSampleText(
   TextStyle style, {
   String? semanticsLabel,
 }) {
-  final media = MediaQuery.of(context);
-  final scaler = !kIsWeb && Theme.of(context).platform == TargetPlatform.android
-      ? AndroidTextScaler(media.textScaler, media.devicePixelRatio)
-      : null;
   return IosTextLayout(
-    child: Text(
-      text,
-      style: scaler?.roundStyle(style) ?? style,
-      textScaler: scaler != null ? TextScaler.noScaling : null,
-      semanticsLabel: semanticsLabel,
-    ),
+    child: Text(text, style: style, semanticsLabel: semanticsLabel),
   );
 }
 

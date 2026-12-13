@@ -458,9 +458,7 @@ abstract final class HeroBottomSheet {
       dimBlur: dimmed ? dimBlur : null,
       dimTint: switch (dimBlur) {
         null => dimColor ?? Colors.black,
-        _
-            when stackPlatform == TargetPlatform.iOS &&
-                heroNativeGlassAvailable =>
+        _ when stackPlatform == TargetPlatform.iOS && heroUsesBlurredGlass =>
           Colors.transparent,
         _ => _dimMaterialTint(
           dimBlur,
@@ -627,22 +625,15 @@ class _HeroSheetRoute<T> extends PopupRoute<T> {
   @override
   final Duration reverseTransitionDuration;
   @override
-  Color get barrierColor => dimTint.withValues(
-    alpha: dimmed
-        ? dimOpacity *
-              (_observesWindowBlur && !_androidSheetBlur.value ? 1 : dimTint.a)
-        : 0,
-  );
+  Color get barrierColor =>
+      dimTint.withValues(alpha: dimmed ? dimOpacity * dimTint.a : 0);
   @override
   final Curve barrierCurve;
 
-  bool get _observesWindowBlur =>
-      dimBlur != null && stackPlatform == TargetPlatform.android;
-
-  bool get _usesNativeDimBlur =>
+  bool get _usesMaterialDimBlur =>
       dimBlur != null &&
       stackPlatform == TargetPlatform.iOS &&
-      heroNativeGlassAvailable;
+      heroUsesBlurredGlass;
 
   bool get _blocksBackgroundSemantics => switch (stackPlatform) {
     TargetPlatform.android =>
@@ -813,14 +804,14 @@ class _HeroSheetRoute<T> extends PopupRoute<T> {
         }
         final tint = dimBlur;
         if (tint == null || dimOpacity == 0) return barrier;
-        if (_usesNativeDimBlur) {
+        if (_usesMaterialDimBlur) {
           return Stack(
             fit: StackFit.expand,
             children: [
               IgnorePointer(
                 child: Opacity(
                   opacity: progress == 0 ? 0 : 1,
-                  child: HeroIosBlurView(
+                  child: HeroBlurView(
                     tint: tint,
                     intensity: 100 * dimOpacity * progress,
                   ),
@@ -830,10 +821,11 @@ class _HeroSheetRoute<T> extends PopupRoute<T> {
             ],
           );
         }
-        if (_observesWindowBlur && !_androidSheetBlur.value) return barrier;
         // Match Android's window blur spread with Flutter's sampled filter.
         final radius = 50 * dimOpacity * progress;
-        final sigma = _observesWindowBlur ? radius * .72 : radius;
+        final sigma = stackPlatform == TargetPlatform.android
+            ? radius * .72
+            : radius;
         return BackdropFilter(
           filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
           child: barrier,
@@ -1076,32 +1068,6 @@ Color _dimMaterialTint(HeroGlassTint tint, Brightness brightness) {
   };
 }
 
-final _androidSheetBlur = _AndroidSheetBlur();
-
-class _AndroidSheetBlur extends ValueNotifier<bool> {
-  _AndroidSheetBlur() : super(false);
-
-  static const _channel = EventChannel('dev.heroui/sheet_backdrop');
-  StreamSubscription<Object?>? _listener;
-
-  @override
-  void addListener(VoidCallback listener) {
-    super.addListener(listener);
-    _listener ??= _channel.receiveBroadcastStream().listen((enabled) {
-      value = enabled == true;
-    });
-  }
-
-  @override
-  void removeListener(VoidCallback listener) {
-    super.removeListener(listener);
-    if (hasListeners) return;
-    _listener?.cancel();
-    _listener = null;
-    value = false;
-  }
-}
-
 class _SheetStack extends ChangeNotifier {
   final _sheets = <_HeroSheetRoute<dynamic>>[];
 
@@ -1117,9 +1083,6 @@ class _SheetStack extends ChangeNotifier {
     sheet._dimExtent.addListener(notifyListeners);
     sheet._hasAccessibleFooter.addListener(notifyListeners);
     sheet._androidDetentIndex.addListener(notifyListeners);
-    if (sheet._observesWindowBlur) {
-      _androidSheetBlur.addListener(notifyListeners);
-    }
     notifyListeners();
   }
 
@@ -1131,9 +1094,6 @@ class _SheetStack extends ChangeNotifier {
       sheet._dimExtent.removeListener(notifyListeners);
       sheet._hasAccessibleFooter.removeListener(notifyListeners);
       sheet._androidDetentIndex.removeListener(notifyListeners);
-      if (sheet._observesWindowBlur) {
-        _androidSheetBlur.removeListener(notifyListeners);
-      }
     }
     if (_sheets.isEmpty) {
       dispose();
@@ -1253,25 +1213,6 @@ class _Sheet extends StatefulWidget {
   State<_Sheet> createState() => _SheetState();
 }
 
-final _sheetKeyboardInsets = _listenForSheetKeyboardInsets();
-
-({ValueNotifier<double?> androidOpening, ValueNotifier<double?> iosDocked})
-_listenForSheetKeyboardInsets() {
-  final androidOpening = ValueNotifier<double?>(null);
-  final iosDocked = ValueNotifier<double?>(null);
-  const MethodChannel('dev.heroui/sheet_keyboard').setMethodCallHandler((
-    call,
-  ) async {
-    switch (call.method) {
-      case 'openingInset':
-        androidOpening.value = (call.arguments as num?)?.toDouble();
-      case 'dockedInset':
-        iosDocked.value = (call.arguments as num?)?.toDouble();
-    }
-  });
-  return (androidOpening: androidOpening, iosDocked: iosDocked);
-}
-
 class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
   final _internalController = DraggableScrollableController();
   DraggableScrollableController get _controller =>
@@ -1297,8 +1238,6 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
   ({double extent, bool movingUp})? _androidBodyDrag;
   late final _offsetController = AnimationController.unbounded(vsync: this)
     ..addListener(_updateBodyVisibility);
-  AnimationController? _keyboardLead;
-  bool _listensForKeyboard = false;
   double get _dragOffset => _offsetController.value;
   _HeroSheetRoute<dynamic>? _route;
   double _bodyRevealDistance = 0;
@@ -1306,11 +1245,6 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
   double _surfaceDragStartY = 0;
   double _surfaceDragStartHeight = 0;
   double? _iosSurfaceDragScale;
-  bool _observingIosPan = false;
-  _IosSheetPanStart? _nativePanStart;
-  int? _nativePanContact;
-  int? _pendingIosRelease;
-  DragUpdateDetails? _lastIosSurfaceSample;
   bool _surfaceDragging = false;
   bool _androidHandleAwaitingCapture = false;
   bool _directBodyPull = false;
@@ -1418,10 +1352,8 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
     MediaQueryData media,
     double keyboard,
   ) {
-    final dockedInset = _sheetKeyboardInsets.iosDocked.value;
     if (keyboard == 0) return null;
-    final target = math.max(keyboard, dockedInset ?? 0);
-    final available = media.size.height - media.padding.top - target;
+    final available = media.size.height - media.padding.top - keyboard;
     final body = _fitBodyHeight;
     final safeBottom = media.viewPadding.bottom;
     if (body +
@@ -1432,17 +1364,7 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
         available) {
       return null;
     }
-    // UIKit interpolates from the inset detent to an edge-attached sheet
-    // when the content will fill the space above the docked keyboard.
-    final progress = keyboard / target;
-    return (
-      progress: progress,
-      bottomInset: ui.lerpDouble(
-        safeBottom,
-        math.max(0, available - body),
-        progress,
-      )!,
-    );
+    return (progress: 1.0, bottomInset: math.max(0, available - body));
   }
 
   @override
@@ -1451,30 +1373,11 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
     if (ModalRoute.of(context) case _HeroSheetRoute<dynamic> route) {
       _route = route;
       route.resizeSheet = _resize;
-      if (route.stackPlatform == TargetPlatform.android &&
-          !_listensForKeyboard) {
-        _sheetKeyboardInsets.androidOpening.addListener(_updateKeyboardLead);
-        _listensForKeyboard = true;
-      }
-    }
-    final observe = _usesIosDirectPan && widget.draggable && _route!.isCurrent;
-    if (observe != _observingIosPan) {
-      _observingIosPan = observe;
-      if (observe) {
-        _iosSheetPan.addSheet();
-      } else {
-        _iosSheetPan.removeSheet();
-      }
     }
   }
 
   @override
   void dispose() {
-    if (_listensForKeyboard) {
-      _sheetKeyboardInsets.androidOpening.removeListener(_updateKeyboardLead);
-    }
-    if (_observingIosPan) _iosSheetPan.removeSheet();
-    _keyboardLead?.dispose();
     _offsetController.dispose();
     _unattachedDetentMotion?.dispose();
     _detentMotion?.dispose();
@@ -1486,49 +1389,6 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
     _sheetList?.dispose();
     super.dispose();
   }
-
-  void _updateKeyboardLead() {
-    final target = _sheetKeyboardInsets.androidOpening.value;
-    if (target == null) {
-      if (_keyboardLead == null) return;
-      // Give the engine's final IME inset a frame to reach MediaQuery.
-      final binding = WidgetsBinding.instance;
-      binding.addPostFrameCallback((_) {
-        if (mounted && _sheetKeyboardInsets.androidOpening.value == null) {
-          _keyboardLead?.value = 0;
-        }
-      });
-      binding.ensureVisualUpdate();
-      return;
-    }
-    final focus = FocusManager.instance.primaryFocus;
-    if (_route?.isCurrent != true ||
-        focus == null ||
-        focus is FocusScopeNode ||
-        !focus.ancestors.contains(
-          FocusScope.of(context, createDependency: false),
-        )) {
-      return;
-    }
-    final media = MediaQuery.of(context);
-    final current = math.max(
-      media.viewInsets.bottom,
-      _keyboardLead?.value ?? 0,
-    );
-    if (media.disableAnimations || target <= current) return;
-    final lead = _keyboardLead ??= AnimationController.unbounded(vsync: this)
-      ..addListener(_rebuildForKeyboard);
-    lead.value = current;
-    unawaited(
-      lead.animateTo(
-        target,
-        duration: _androidSheetSettleDuration(target - current, 0, media.size),
-        curve: const _AndroidSheetSettleCurve(),
-      ),
-    );
-  }
-
-  void _rebuildForKeyboard() => setState(() {});
 
   bool get _deferDetentMeasurements =>
       _route?.stackPlatform == TargetPlatform.android &&
@@ -1671,10 +1531,6 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
     final attached = _controller.isAttached;
     if (!attached && (widget.draggable || widget.fitContent || _fixedHeight)) {
       return;
-    }
-    if (_pendingIosRelease != null) {
-      _pendingIosRelease = null;
-      _surfaceDragging = false;
     }
     final platform = _route?.stackPlatform;
     final android = platform == TargetPlatform.android;
@@ -2492,7 +2348,6 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
 
   ({
     void Function(DragStartDetails) start,
-    void Function(_IosSheetPanStart) nativeStart,
     void Function(DragUpdateDetails) update,
     void Function(DragEndDetails) end,
     VoidCallback cancel,
@@ -2547,15 +2402,6 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
           ? (geometry?.scale(geometry.floatingAmount(startHeight)) ??
                 surfaceScale)
           : null;
-      _nativePanStart = null;
-      _nativePanContact = null;
-      _pendingIosRelease = null;
-      _lastIosSurfaceSample = iosTouch
-          ? DragUpdateDetails(
-              globalPosition: details.globalPosition,
-              sourceTimeStamp: details.sourceTimeStamp,
-            )
-          : null;
       if (iosTouch || geometry != null) {
         _surfaceDragStartY = details.globalPosition.dy;
         _surfaceDragStartHeight =
@@ -2581,13 +2427,6 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
       }
       if (!_controller.isAttached || viewport <= 0) return;
       if (_iosSurfaceDragScale case final iosScale?) {
-        _lastIosSurfaceSample = details;
-        if (_nativePanStart case final start?
-            when (details.sourceTimeStamp?.inMicroseconds ?? 0) >=
-                start.sampleTime) {
-          _surfaceDragStartY = start.originY;
-          _nativePanStart = null;
-        }
         final y = details.globalPosition.dy;
         // UIKit moves the sheet in its layout space before painting the inset.
         final height =
@@ -2614,19 +2453,7 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
       );
     }
 
-    void adoptNativeStart(_IosSheetPanStart start) {
-      final sample = _lastIosSurfaceSample;
-      if (!_surfaceDragging || sample == null) return;
-      _nativePanStart = start;
-      _nativePanContact = start.contactTime;
-      // The platform message can arrive ahead of its pointer sample, or just
-      // after Flutter consumed it. Both paths use the same surface position.
-      if ((sample.sourceTimeStamp?.inMicroseconds ?? 0) >= start.sampleTime) {
-        updateDrag(sample);
-      }
-    }
-
-    void finishDrag(DragEndDetails details, {double? iosVelocity}) {
+    void endDrag(DragEndDetails details) {
       _surfaceDragging = false;
       _resumeMeasurementsAfterRelease();
       if (_androidHandleAwaitingCapture) {
@@ -2653,7 +2480,7 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
           _settleAndroidDirectDrag(details.primaryVelocity ?? 0);
         } else if (_iosSurfaceDragScale case final scale?) {
           _settleIosSurface(
-            iosVelocity ?? (details.primaryVelocity ?? 0) * scale,
+            (details.primaryVelocity ?? 0) * scale,
             viewport,
             scale,
             geometry,
@@ -2664,27 +2491,10 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
       }
     }
 
-    void endDrag(DragEndDetails details) {
-      final contact = _nativePanContact;
-      if (contact == null || _dragOffset > 0 || viewport <= 0) {
-        finishDrag(details);
-        return;
-      }
-      _pendingIosRelease = contact;
-      unawaited(
-        _iosSheetPan.releaseVelocity(contact).then((velocity) {
-          if (!mounted || _pendingIosRelease != contact) return;
-          _pendingIosRelease = null;
-          finishDrag(details, iosVelocity: velocity);
-        }),
-      );
-    }
-
     void cancelDrag() {
       if (!_surfaceDragging) return;
       _surfaceDragging = false;
       _resumeMeasurementsAfterRelease();
-      _pendingIosRelease = null;
       if (_androidHandleAwaitingCapture) {
         _androidHandleAwaitingCapture = false;
         return;
@@ -2705,7 +2515,6 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
 
     return (
       start: startDrag,
-      nativeStart: adoptNativeStart,
       update: updateDrag,
       end: endDrag,
       cancel: cancelDrag,
@@ -2770,9 +2579,7 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
 
     void configureDrag(VerticalDragGestureRecognizer recognizer) {
       if (recognizer is _IosSheetSurfaceDragRecognizer) {
-        recognizer
-          ..onSheetStart = drag.start
-          ..onNativeStart = drag.nativeStart;
+        recognizer.onStart = drag.start;
       } else {
         recognizer.dragStartBehavior = geometry?.hasInsets == true
             ? DragStartBehavior.down
@@ -2916,10 +2723,7 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
     final media = MediaQuery.of(context);
     final android = _route?.stackPlatform == TargetPlatform.android;
     final ios = _route?.stackPlatform == TargetPlatform.iOS;
-    final keyboard =
-        android && _route?.isCurrent == true && !media.disableAnimations
-        ? math.max(media.viewInsets.bottom, _keyboardLead?.value ?? 0)
-        : media.viewInsets.bottom;
+    final keyboard = media.viewInsets.bottom;
     final platform = Theme.of(context).platform;
     final usesWindowDetents =
         platform == TargetPlatform.android || platform == TargetPlatform.iOS;
@@ -3448,8 +3252,8 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
         (HeroThemeBackground.hasDefault(context) || customBackground != null);
     final layer =
         customBackground ??
-        (usePlatformMaterial && heroNativeGlassAvailable
-            ? const HeroIosBlurView(
+        (usePlatformMaterial && heroUsesBlurredGlass
+            ? const HeroBlurView(
                 intensity: 100,
                 tint: HeroGlassTint.systemMaterial,
                 sheetMaterial: true,
@@ -3459,7 +3263,7 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
         widget.backgroundColor ??
         (usePlatformMaterial
             ? switch (platform) {
-                _ when heroNativeGlassAvailable => Colors.transparent,
+                _ when heroUsesBlurredGlass => Colors.transparent,
                 TargetPlatform.android when !kIsWeb =>
                   MediaQuery.platformBrightnessOf(context) == Brightness.dark
                       ? const Color(0xff1d1b20)
@@ -3758,8 +3562,7 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
                   ..gestureSettings = const DeviceGestureSettings(
                     touchSlop: iosSheetTouchSlop,
                   )
-                  ..onSheetStart = regionDrag.start
-                  ..onNativeStart = regionDrag.nativeStart
+                  ..onStart = regionDrag.start
                   ..onUpdate = regionDrag.update
                   ..onEnd = regionDrag.end
                   ..onCancel = regionDrag.cancel,
@@ -3783,93 +3586,9 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
   }
 }
 
-typedef _IosSheetPanStart = ({int contactTime, int sampleTime, double originY});
-
-final _iosSheetPan = _IosSheetPanChannel();
-
-class _IosSheetPanChannel extends ValueNotifier<_IosSheetPanStart?> {
-  _IosSheetPanChannel() : super(null);
-
-  static const _channel = MethodChannel('dev.heroui/sheet_pan');
-  int _sheets = 0;
-
-  void addSheet() {
-    if (++_sheets != 1) return;
-    _channel.setMethodCallHandler(_handle);
-    unawaited(_setEnabled(true));
-  }
-
-  void removeSheet() {
-    if (--_sheets != 0) return;
-    _channel.setMethodCallHandler(null);
-    value = null;
-    unawaited(_setEnabled(false));
-  }
-
-  Future<void> _setEnabled(bool enabled) async {
-    try {
-      await _channel.invokeMethod<void>('setEnabled', enabled);
-    } on MissingPluginException {
-      // The Flutter recognizer also runs without the platform plugin.
-    } on PlatformException {
-      // A detached engine can remove its channel while the route closes.
-    }
-  }
-
-  Future<double?> releaseVelocity(int contact) async {
-    try {
-      return await _channel
-          .invokeMethod<double>('releaseVelocity', contact)
-          .timeout(const Duration(milliseconds: 34), onTimeout: () => null);
-    } on MissingPluginException {
-      return null;
-    } on PlatformException {
-      return null;
-    }
-  }
-
-  Future<void> _handle(MethodCall call) async {
-    if (call case MethodCall(
-      method: 'start',
-      arguments: [int contact, int sample, num origin],
-    )) {
-      value = (
-        contactTime: contact,
-        sampleTime: sample,
-        originY: origin.toDouble(),
-      );
-    }
-  }
-}
-
 class _IosSheetSurfaceDragRecognizer extends VerticalDragGestureRecognizer {
   _IosSheetSurfaceDragRecognizer() {
     dragStartBehavior = DragStartBehavior.down;
-  }
-
-  int? _contactTime;
-  bool _started = false;
-  bool _deliveredNativeStart = false;
-  ValueChanged<_IosSheetPanStart>? onNativeStart;
-
-  set onSheetStart(void Function(DragStartDetails) callback) {
-    onStart = (details) {
-      callback(details);
-      _started = true;
-      _deliverNativeStart();
-    };
-  }
-
-  void _deliverNativeStart() {
-    final start = _iosSheetPan.value;
-    if (!_started ||
-        _deliveredNativeStart ||
-        start == null ||
-        start.contactTime != _contactTime) {
-      return;
-    }
-    _deliveredNativeStart = true;
-    onNativeStart?.call(start);
   }
 
   @override
@@ -3879,31 +3598,7 @@ class _IosSheetSurfaceDragRecognizer extends VerticalDragGestureRecognizer {
     dragStartBehavior = event.kind == ui.PointerDeviceKind.touch
         ? DragStartBehavior.start
         : DragStartBehavior.down;
-    if (event.kind == ui.PointerDeviceKind.touch && _contactTime == null) {
-      _contactTime = event.timeStamp.inMicroseconds;
-      _iosSheetPan.addListener(_deliverNativeStart);
-    }
     super.addAllowedPointer(event);
-  }
-
-  void _clearNativeStart() {
-    if (_contactTime == null) return;
-    _iosSheetPan.removeListener(_deliverNativeStart);
-    _contactTime = null;
-    _started = false;
-    _deliveredNativeStart = false;
-  }
-
-  @override
-  void didStopTrackingLastPointer(int pointer) {
-    _clearNativeStart();
-    super.didStopTrackingLastPointer(pointer);
-  }
-
-  @override
-  void dispose() {
-    _clearNativeStart();
-    super.dispose();
   }
 
   @override
@@ -3985,11 +3680,6 @@ class _SheetListController extends ScrollController {
     panContext.managed = managed;
     final canAbsorb = identical(previousContext, panContext);
     final sheetPhysics = switch (platform) {
-      TargetPlatform.android
-          when managed &&
-              scrollable.physics == null &&
-              physics.runtimeType == ClampingScrollPhysics =>
-        AndroidSheetListPhysics(parent: physics),
       TargetPlatform.iOS when managed => _IosSheetPanPhysics(parent: physics),
       TargetPlatform.iOS
           when behavior.dragDevices.contains(ui.PointerDeviceKind.touch) =>

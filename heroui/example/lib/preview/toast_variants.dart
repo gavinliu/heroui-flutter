@@ -312,9 +312,7 @@ class _ToastKeyboardButtonsState extends State<_ToastKeyboardButtons> {
     final density = media.devicePixelRatio;
     switch (Theme.of(context).platform) {
       case TargetPlatform.android:
-        final scaler = AndroidTextScaler(media.textScaler, density);
-        return scaler.lineHeightWithFontPadding(fontSize) +
-            scaler.defaultEditTextPadding.vertical;
+        return media.textScaler.scale(fontSize) * (24 / fontSize) + 16;
       case TargetPlatform.iOS:
         // The default UIKit editor uses a single system-font line.
         final lineHeight = media.textScaler.scale(fontSize) * 1.19;

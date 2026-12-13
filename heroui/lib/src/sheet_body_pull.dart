@@ -5,8 +5,6 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
-import 'android_scroll.dart';
-
 /// Lets a sheet body move the sheet itself when a pan reaches its lowest stop.
 class SheetBodyPullScope extends InheritedWidget {
   const SheetBodyPullScope({
@@ -178,94 +176,6 @@ class AndroidSheetFlingState {
       !atExpandedOffset || (topDetentIsHalfExpanded && !_expandedByScroll);
 }
 
-/// Resumes the running OverScroller spline when lazy rows change the range.
-class AndroidSheetListPhysics extends AndroidScrollPhysics {
-  AndroidSheetListPhysics({super.parent});
-
-  final _motion = _SheetListMotion();
-
-  @override
-  AndroidSheetListPhysics applyTo(ScrollPhysics? ancestor) =>
-      AndroidSheetListPhysics(parent: buildParent(ancestor));
-
-  @override
-  double adjustPositionForNewDimensions({
-    required ScrollMetrics oldPosition,
-    required ScrollMetrics newPosition,
-    required bool isScrolling,
-    required double velocity,
-  }) {
-    final adjusted = super.adjustPositionForNewDimensions(
-      oldPosition: oldPosition,
-      newPosition: newPosition,
-      isScrolling: isScrolling,
-      velocity: velocity,
-    );
-    _motion.rangeChanged =
-        isScrolling &&
-        velocity != 0 &&
-        !newPosition.outOfRange &&
-        adjusted == newPosition.pixels &&
-        oldPosition.viewportDimension == newPosition.viewportDimension &&
-        oldPosition.devicePixelRatio == newPosition.devicePixelRatio &&
-        (oldPosition.minScrollExtent != newPosition.minScrollExtent ||
-            oldPosition.maxScrollExtent != newPosition.maxScrollExtent);
-    return adjusted;
-  }
-
-  @override
-  Simulation? createBallisticSimulation(
-    ScrollMetrics position,
-    double velocity,
-  ) {
-    final wasResized = _motion.rangeChanged;
-    _motion.rangeChanged = false;
-    final fling = _motion.fling;
-    if (wasResized && fling != null && fling.isAt(position.pixels, velocity)) {
-      return _motion.fling = fling.resume();
-    }
-    final simulation = super.createBallisticSimulation(position, velocity);
-    if (simulation is AndroidFlingSimulation) {
-      return _motion.fling = _SheetListFling(simulation);
-    }
-    _motion.fling = null;
-    return simulation;
-  }
-}
-
-class _SheetListMotion {
-  _SheetListFling? fling;
-  bool rangeChanged = false;
-}
-
-class _SheetListFling extends Simulation {
-  _SheetListFling(this._spline, [this._startTime = 0])
-    : super(tolerance: _spline.tolerance);
-
-  final AndroidFlingSimulation _spline;
-  final double _startTime;
-  double _elapsed = 0;
-
-  bool isAt(double position, double velocity) =>
-      velocity != 0 &&
-      position == _spline.x(_startTime + _elapsed) &&
-      velocity == dx(_elapsed);
-
-  _SheetListFling resume() => _SheetListFling(_spline, _startTime + _elapsed);
-
-  @override
-  double x(double time) {
-    _elapsed = time;
-    return _spline.x(_startTime + time);
-  }
-
-  @override
-  double dx(double time) => _spline.dx(_startTime + time);
-
-  @override
-  bool isDone(double time) => _spline.isDone(_startTime + time);
-}
-
 /// Delivers a list pan to its sheet or to its own scroll position.
 class SheetBodyPan extends StatefulWidget {
   const SheetBodyPan({
@@ -313,7 +223,6 @@ class _SheetVerticalDragRecognizer extends VerticalDragGestureRecognizer {
   _SheetVerticalDragRecognizer({super.supportedDevices});
 
   bool iosWindowCoordinates = false;
-  ValueChanged<PointerUpEvent>? onTouchRelease;
   bool Function(PointerEvent)? acceptsPointer;
 
   void acceptOnDown() {
@@ -337,14 +246,6 @@ class _SheetVerticalDragRecognizer extends VerticalDragGestureRecognizer {
           : event,
     );
   }
-
-  @override
-  void handleEvent(PointerEvent event) {
-    if (event is PointerUpEvent && event.kind == PointerDeviceKind.touch) {
-      onTouchRelease?.call(event);
-    }
-    super.handleEvent(event);
-  }
 }
 
 /// Lets Android drag the surface from a region that does not scroll.
@@ -367,13 +268,11 @@ class AndroidSheetDragRegion extends StatefulWidget {
 }
 
 class _AndroidSheetDragRegionState extends State<AndroidSheetDragRegion> {
-  final _trackers = <int, AndroidScrollVelocityTracker>{};
   _AndroidDirectPan? _pan;
 
   void _finish(double? velocity) {
     final moved = _pan == _AndroidDirectPan.dragging;
     _pan = null;
-    _trackers.clear();
     if (moved) widget.drag.release(velocity);
   }
 
@@ -405,13 +304,6 @@ class _AndroidSheetDragRegionState extends State<AndroidSheetDragRegion> {
                       : touchSlop,
                 )
                 ..minFlingDistance = 0
-                ..velocityTrackerBuilder = (event) {
-                  return _trackers[event.pointer] =
-                      AndroidScrollVelocityTracker(event.kind);
-                }
-                ..onTouchRelease = (event) {
-                  _trackers[event.pointer]?.addRelease(event.timeStamp);
-                }
                 ..onDown = (_) {
                   gesture.onlyAcceptDragOnThreshold = true;
                   if (widget.drag.catchSettle()) {
@@ -509,8 +401,6 @@ class _SheetBodyPanState extends State<SheetBodyPan> {
   bool? _androidMovingUp;
   _AndroidDirectPan? _androidDirectPan;
   bool _androidNeedsScrollDrag = false;
-  final _androidVelocityTrackers = <int, AndroidScrollVelocityTracker>{};
-  double? _androidListDensity;
   double _touchSlop = iosSheetTouchSlop;
   SheetBodyPullScope? _sheetPull;
   double _bodyPull = 0;
@@ -544,7 +434,6 @@ class _SheetBodyPanState extends State<SheetBodyPan> {
       return;
     }
     if (_drag == null && !_androidNeedsScrollDrag) return;
-    final androidListDensity = _androidListDensity;
     final contact = _initialContact;
     if (contact != null) {
       if (!_nativeTouch && contact.kind != PointerDeviceKind.touch) {
@@ -572,23 +461,7 @@ class _SheetBodyPanState extends State<SheetBodyPan> {
         _hold?.cancel();
         return;
       }
-      if (widget.onAndroidRelease != null || androidListDensity != null) {
-        // ScrollView truncates each Y coordinate to an integer physical pixel
-        // before comparing it with ViewConfiguration's touch slop.
-        final density =
-            androidListDensity ?? MediaQuery.devicePixelRatioOf(context);
-
-        final pixels =
-            (_physicalY(details.globalPosition.dy, density) -
-                    _physicalY(contact.globalPosition.dy, density))
-                .abs();
-        if (pixels <= (_touchSlop * density).round()) return;
-      }
       _initialContact = null;
-
-      // A locked Android sheet lets the list consume the intercepting MOVE
-      // in either direction, just as ScrollView does.
-      if (androidListDensity != null) return;
 
       // Android's nested upward intercept starts at the new finger position.
       // A downward pull keeps the part of the update beyond touch slop.
@@ -597,17 +470,6 @@ class _SheetBodyPanState extends State<SheetBodyPan> {
           (details.localPosition.dy - contact.localPosition.dy) *
           (1 - _touchSlop / moved);
       details = _withDelta(details, delta);
-    }
-
-    if (androidListDensity != null) {
-      final y = details.globalPosition.dy;
-      final pixels =
-          _physicalY(y, androidListDensity) -
-          _physicalY(y - details.delta.dy, androidListDensity);
-      if (pixels != 0) {
-        _drag?.update(_withDelta(details, pixels / androidListDensity));
-      }
-      return;
     }
 
     final tracksAndroidRelease = widget.onAndroidRelease != null;
@@ -658,20 +520,6 @@ class _SheetBodyPanState extends State<SheetBodyPan> {
 
     final expandedBy = extent.pixels - oldHeight;
     if (expandedBy != 0) _sheetResizedDuringDrag = true;
-    if (tracksAndroidRelease && expandedBy != 0) {
-      // ScrollView adds the parent movement during this MOVE to the touch
-      // sample it feeds to VelocityTracker, including the move at the detent.
-      final density = MediaQuery.devicePixelRatioOf(context);
-      final translation =
-          ((oldHeight * density).round() - (extent.pixels * density).round()) /
-          density;
-      for (final tracker in _androidVelocityTrackers.values) {
-        tracker.offsetLatestSample(
-          details.sourceTimeStamp,
-          Offset(0, translation),
-        );
-      }
-    }
     if (tracksAndroidRelease &&
         (expandedBy != 0 || _androidMovingUp != null) &&
         details.delta.dy != 0) {
@@ -797,11 +645,6 @@ class _SheetBodyPanState extends State<SheetBodyPan> {
         primaryDelta: dy,
       );
 
-  int _physicalY(double dy, double density) {
-    final y = dy * density;
-    return (y + precisionErrorTolerance * y.sign).truncate();
-  }
-
   void _cancel() {
     _hold?.cancel();
     _drag?.cancel();
@@ -813,7 +656,6 @@ class _SheetBodyPanState extends State<SheetBodyPan> {
   }
 
   void _finishAndroidDrag(double? velocity) {
-    _androidVelocityTrackers.clear();
     final directPan = _androidDirectPan;
     _androidDirectPan = null;
     final movingUp = _androidMovingUp;
@@ -833,8 +675,13 @@ class _SheetBodyPanState extends State<SheetBodyPan> {
 
   @override
   void dispose() {
-    _hold?.cancel();
-    _drag?.cancel();
+    // Cancelling a drag can start a ballistic animation. Stop the activity
+    // without requesting a ticker while the scrollable is being unmounted.
+    if (widget.controller.positions.singleOrNull
+        case final ScrollPositionWithSingleContext position
+        when _hold != null || _drag != null) {
+      position.goIdle();
+    }
     super.dispose();
   }
 
@@ -859,14 +706,7 @@ class _SheetBodyPanState extends State<SheetBodyPan> {
           () => _bodyPull > 0,
         );
       }
-      if (event.kind != PointerDeviceKind.touch) {
-        return scrollVelocityTracker(event);
-      }
-      final tracker = AndroidScrollVelocityTracker(event.kind);
-      if (widget.onAndroidRelease != null) {
-        _androidVelocityTrackers[event.pointer] = tracker;
-      }
-      return tracker;
+      return scrollVelocityTracker(event);
     }
 
     return RawGestureDetector(
@@ -887,13 +727,6 @@ class _SheetBodyPanState extends State<SheetBodyPan> {
                       ? null
                       : _acceptsListPointer
                   ..iosWindowCoordinates = widget.iosWindowCoordinates
-                  ..onTouchRelease = (event) {
-                    if (_androidDirectPan != null) {
-                      _androidVelocityTrackers[event.pointer]?.addRelease(
-                        event.timeStamp,
-                      );
-                    }
-                  }
                   ..dragStartBehavior = DragStartBehavior.down
                   ..onlyAcceptDragOnThreshold = true
                   ..gestureSettings = gestureSettings
@@ -920,12 +753,6 @@ class _SheetBodyPanState extends State<SheetBodyPan> {
                     }
                     _androidMovingUp = null;
                     _sheetResizedDuringDrag = false;
-                    _androidListDensity =
-                        widget.platform == TargetPlatform.android &&
-                            !widget.canDragSheet &&
-                            details.kind == PointerDeviceKind.touch
-                        ? MediaQuery.devicePixelRatioOf(context)
-                        : null;
                     _nativeTouch =
                         ios &&
                         (!widget.replacesScrollableDrag ||

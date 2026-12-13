@@ -190,14 +190,9 @@ const _scrollShadowVariants = <_UsageVariant>[
   (label: 'Horizontal', content: _HorizontalScrollSample()),
 ];
 
-class _VerticalScrollSample extends StatefulWidget {
+class _VerticalScrollSample extends StatelessWidget {
   const _VerticalScrollSample();
 
-  @override
-  State<_VerticalScrollSample> createState() => _VerticalScrollSampleState();
-}
-
-class _VerticalScrollSampleState extends State<_VerticalScrollSample> {
   static const _paragraphFontSize = 16.0;
 
   static const _sections = [
@@ -275,60 +270,16 @@ class _VerticalScrollSampleState extends State<_VerticalScrollSample> {
     ),
   ];
 
-  ({int width, int fontSize, String language})? _paragraphLayout;
-  Future<List<String>?>? _wrappedParagraphs;
-
   @override
-  Widget build(BuildContext context) {
-    final android =
-        !kIsWeb && Theme.of(context).platform == TargetPlatform.android;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 32),
-      child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * .6,
-        child: android
-            ? LayoutBuilder(
-                builder: (context, constraints) {
-                  if (!constraints.hasBoundedWidth ||
-                      constraints.maxWidth <= 0) {
-                    return _buildScrollable(context, null);
-                  }
-                  final density = MediaQuery.devicePixelRatioOf(context);
-                  final fontSize = MediaQuery.textScalerOf(context)
-                      .scale(_paragraphFontSize);
-                  final layout = (
-                    width: (constraints.maxWidth * density).ceil(),
-                    fontSize: (fontSize * density).ceil(),
-                    language: _PreviewLanguage.of(context),
-                  );
-                  if (layout != _paragraphLayout) {
-                    _paragraphLayout = layout;
-                    _wrappedParagraphs = _wrapAndroidPreviewParagraphs(
-                      width: layout.width,
-                      fontSize: layout.fontSize,
-                      language: layout.language,
-                      paragraphs: [
-                        for (final (_, text, _, _) in _sections) text,
-                      ],
-                    );
-                  }
-                  return FutureBuilder<List<String>?>(
-                    future: _wrappedParagraphs,
-                    builder: (context, snapshot) => _buildScrollable(
-                      context,
-                      snapshot.connectionState == ConnectionState.done
-                          ? snapshot.data
-                          : null,
-                    ),
-                  );
-                },
-              )
-            : _buildScrollable(context, null),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 32),
+    child: SizedBox(
+      height: MediaQuery.sizeOf(context).height * .6,
+      child: _buildScrollable(context),
+    ),
+  );
 
-  Widget _buildScrollable(BuildContext context, List<String>? paragraphs) {
+  Widget _buildScrollable(BuildContext context) {
     final foreground = HeroTheme.of(context).foreground;
     final platform = Theme.of(context).platform;
     final android = platform == TargetPlatform.android;
@@ -336,15 +287,8 @@ class _VerticalScrollSampleState extends State<_VerticalScrollSample> {
         ? heroIosDynamicType(context)?.multiplier
         : null;
     final textScaler = iosScale == null ? null : TextScaler.linear(iosScale);
-    Widget articleText(String text, TextStyle style, {String? wrappedText}) =>
-        android && !kIsWeb
-        ? _PreviewText(
-            text,
-            wrappedText: wrappedText,
-            layoutInDevicePixels: true,
-            style: style,
-          )
-        : Text(text, textScaler: textScaler, style: style);
+    Widget articleText(String text, TextStyle style) =>
+        Text(text, textScaler: textScaler, style: style);
 
     return _ScrollShadowExample(
       shadowSize: MediaQuery.sizeOf(context).height * .1,
@@ -378,7 +322,6 @@ class _VerticalScrollSampleState extends State<_VerticalScrollSample> {
               fontSize: _paragraphFontSize,
               height: 24 / _paragraphFontSize,
             ),
-            wrappedText: paragraphs?[index],
           ),
           if (index < _sections.length - 1) const SizedBox(height: 16),
         ],
@@ -412,7 +355,7 @@ class _HorizontalScrollSample extends StatelessWidget {
   );
 }
 
-class _ScrollShadowExample extends StatefulWidget {
+class _ScrollShadowExample extends StatelessWidget {
   const _ScrollShadowExample({
     required this.children,
     this.axis = Axis.vertical,
@@ -426,71 +369,38 @@ class _ScrollShadowExample extends StatefulWidget {
   final double shadowSize;
 
   @override
-  State<_ScrollShadowExample> createState() => _ScrollShadowExampleState();
-}
-
-class _ScrollShadowExampleState extends State<_ScrollShadowExample> {
-  final _activeTrackers = <int, AndroidScrollVelocityTracker>{};
-
-  AndroidScrollVelocityTracker _trackTouch(PointerEvent event) =>
-      _activeTrackers[event.pointer] = AndroidScrollVelocityTracker(event.kind);
-
-  void _finishTouch(PointerUpEvent event) =>
-      _activeTrackers.remove(event.pointer)?.addRelease(event.timeStamp);
-
-  @override
   Widget build(BuildContext context) {
     final ios = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
-    final android = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-    final phone = ios || android;
-    final reportRelease = android && widget.axis == Axis.horizontal;
     final media = MediaQuery.of(context);
-    final physics = switch ((ios, android)) {
-      (true, _) => const _PreviewListScrollPhysics(),
-      (_, true) => _PreviewAndroidListScrollPhysics(
-        touchSlop: media.gestureSettings.touchSlop ?? 8,
-      ),
-      _ => null,
-    };
-    final behavior = phone
-        ? _PreviewListScrollBehavior(
-            androidTouchTracker: reportRelease ? _trackTouch : null,
-          )
+    final behavior = ios
+        ? const _PreviewListScrollBehavior()
         : ScrollConfiguration.of(context);
     final sample = HeroScrollShadow(
-      size: widget.shadowSize,
+      size: shadowSize,
       child: ScrollConfiguration(
         behavior: behavior.copyWith(scrollbars: false),
         child: ListView(
-          primary: phone,
-          scrollDirection: widget.axis,
-          padding: widget.padding,
-          physics: physics,
-          dragStartBehavior: phone
+          primary: ios,
+          scrollDirection: axis,
+          padding: padding,
+          physics: ios ? const _PreviewListScrollPhysics() : null,
+          dragStartBehavior: ios
               ? DragStartBehavior.down
               : DragStartBehavior.start,
-          children: widget.children,
+          children: children,
         ),
       ),
     );
-    if (!phone) return sample;
+    if (!ios) return sample;
     return _PreviewListScrollScope(
-      child: ios
-          ? MediaQuery(
-              data: media.copyWith(
-                gestureSettings: const DeviceGestureSettings(
-                  touchSlop: _previewListTouchSlop,
-                ),
-              ),
-              child: sample,
-            )
-          : reportRelease
-          ? Listener(
-              onPointerUp: _finishTouch,
-              onPointerCancel: (event) => _activeTrackers.remove(event.pointer),
-              child: sample,
-            )
-          : sample,
+      child: MediaQuery(
+        data: media.copyWith(
+          gestureSettings: const DeviceGestureSettings(
+            touchSlop: _previewListTouchSlop,
+          ),
+        ),
+        child: sample,
+      ),
     );
   }
 }

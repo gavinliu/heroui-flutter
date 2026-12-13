@@ -17,9 +17,7 @@ class _AccessibilityTextScaler extends TextScaler {
 }
 
 void main() {
-  testWidgets('Android chips use native text metrics at large scales', (
-    tester,
-  ) async {
+  testWidgets('Chips wrap with inherited large text', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Center(
@@ -29,7 +27,7 @@ void main() {
               textScaler: _AccessibilityTextScaler(),
             ),
             child: SizedBox(
-              width: 137.75,
+              width: 110,
               child: Wrap(
                 spacing: 8,
                 children: [
@@ -44,7 +42,7 @@ void main() {
     );
     final go = find.widgetWithText(HeroChip, 'Go');
     final up = find.widgetWithText(HeroChip, 'Up');
-    expect(tester.getSize(go).height, closeTo(8 + 66 / 2.625, .65));
+    expect(tester.getSize(go).height, greaterThan(32));
     expect(tester.getTopLeft(up).dy, greaterThan(tester.getTopLeft(go).dy));
   }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 

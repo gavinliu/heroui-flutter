@@ -7,7 +7,6 @@ import 'package:flutter/rendering.dart'
 import 'package:flutter/services.dart';
 import 'package:flutter/semantics.dart';
 
-import 'android_text_scaler.dart';
 import 'animation_curve.dart';
 import 'ios_text_layout.dart';
 import 'paint_snapshot.dart';
@@ -700,16 +699,8 @@ class _HeroTabsState<T extends Object> extends State<HeroTabs<T>>
     final platform = Theme.of(context).platform;
     final android = !kIsWeb && platform == TargetPlatform.android;
     final ios = !kIsWeb && platform == TargetPlatform.iOS;
-    final media = MediaQuery.maybeOf(context);
-    final androidScaler = android && media != null
-        ? AndroidTextScaler(media.textScaler, media.devicePixelRatio)
-        : null;
     final iosScale = ios ? heroIosDynamicType(context)?.multiplier : null;
-    final labelScaler = androidScaler != null
-        ? TextScaler.noScaling
-        : iosScale == null
-        ? null
-        : TextScaler.linear(iosScale);
+    final labelScaler = iosScale == null ? null : TextScaler.linear(iosScale);
     final labelStyle = TextStyle(
       color: selected
           ? widget.selectedLabelColor ?? tokens.foreground
@@ -783,8 +774,7 @@ class _HeroTabsState<T extends Object> extends State<HeroTabs<T>>
                     child: ExcludeSemantics(
                       child: Text(
                         item.label,
-                        style:
-                            androidScaler?.roundStyle(labelStyle) ?? labelStyle,
+                        style: labelStyle,
                         textScaler: labelScaler,
                       ),
                     ),

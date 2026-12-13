@@ -8,7 +8,6 @@ import 'package:flutter/rendering.dart'
 import 'package:flutter/services.dart';
 import 'package:flutter/semantics.dart';
 
-import 'android_text_scaler.dart';
 import 'field_parts.dart';
 import 'field_shadow.dart';
 import 'ios_text_layout.dart';
@@ -794,19 +793,6 @@ class _HeroSliderControlState extends State<_HeroSliderControl> {
     Widget headerText(double? max, Widget child) {
       final measured = IosTextLayout(child: child);
       if (max == null) return measured;
-      if (!kIsWeb && android) {
-        final media = MediaQuery.of(context);
-        return MediaQuery(
-          data: media.copyWith(
-            textScaler: AndroidTextScaler(
-              media.textScaler,
-              media.devicePixelRatio,
-              maxFontSizeMultiplier: max,
-            ),
-          ),
-          child: measured,
-        );
-      }
       return MediaQuery.withClampedTextScaling(
         maxScaleFactor: max,
         child: measured,

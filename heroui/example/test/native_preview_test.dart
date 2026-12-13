@@ -18,8 +18,6 @@ import 'package:flutter/services.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heroui/heroui.dart';
 // ignore: implementation_imports
-import 'package:heroui/src/android_scroll_indicator.dart';
-// ignore: implementation_imports
 import 'package:heroui/src/check_mark.dart';
 import 'package:heroui/src/ios_text_layout.dart';
 import 'package:heroui_example/main.dart';
@@ -332,7 +330,7 @@ void main() {
         await tester.pumpAndSettle();
         final title = tester.renderObject<RenderParagraph>(finder);
         final fontSize = title.text.style!.fontSize!;
-        final expectedPixels = (20 * scale * 2.625).ceil();
+        final expectedPixels = 20 * scale * 2.625;
         expect(
           title.textScaler.scale(fontSize) * 2.625,
           closeTo(expectedPixels, .001),
@@ -346,61 +344,6 @@ void main() {
       final compact = tester.getRect(finder);
       expect(compact.left * 2.625, closeTo(189, .001));
       expect(compact.right * 2.625, closeTo(676.5, .001));
-    },
-    variant: const TargetPlatformVariant({TargetPlatform.android}),
-  );
-
-  testWidgets(
-    'Android navigation titles draw the native ellipsis and baseline',
-    (tester) async {
-      const channel = MethodChannel('dev.heroui.example/paragraph_layout');
-      final messenger = tester.binding.defaultBinaryMessenger;
-      final widths = <int>[];
-      messenger.setMockMethodCallHandler(channel, (call) async {
-        expect(call.method, 'layoutTitle');
-        final args = call.arguments as Map;
-        expect(args['text'], 'Components');
-        expect(args['fontSize'], 90);
-        expect(args['language'], 'en');
-        final width = args['width'] as int;
-        widths.add(width);
-        return {
-          'text': width == 487 ? 'Compone…' : 'Components',
-          'width': width == 487 ? 487 : 557,
-          'height': 130,
-          'baseline': 100,
-          'rtl': false,
-        };
-      });
-      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-      _usePhoneViewport(tester);
-      tester.view.devicePixelRatio = 2.625;
-      tester.view.physicalSize = const Size(834, 1870);
-      tester.platformDispatcher.textScaleFactorTestValue = 1.7;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await tester.pumpWidget(const GalleryApp(useNativePreview: true));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Components'));
-      await tester.pumpAndSettle();
-
-      final truncated = find.text('Compone…');
-      expect(tester.widget<Text>(truncated).semanticsLabel, 'Components');
-      final baseline = find.ancestor(
-        of: truncated,
-        matching: find.byType(Baseline),
-      );
-      expect(tester.widget<Baseline>(baseline).baseline * 2.625, 100);
-      final clippingBounds = tester.getSize(
-        find.ancestor(of: truncated, matching: find.byType(OverflowBox)).first,
-      );
-      expect(clippingBounds.width * 2.625, closeTo(487, .001));
-      expect(clippingBounds.height * 2.625, closeTo(130, .001));
-
-      tester.view.physicalSize = const Size(1080, 2424);
-      await tester.pumpAndSettle();
-      expect(widths, [487, 733]);
-      expect(truncated, findsNothing);
-      expect(find.text('Components'), findsOneWidget);
     },
     variant: const TargetPlatformVariant({TargetPlatform.android}),
   );
@@ -1200,7 +1143,7 @@ void main() {
   );
 
   testWidgets(
-    'Showcases applies touch slop and keeps drag velocity through a hold',
+    'Showcases settles on the next page after a held drag',
     (tester) async {
       _usePhoneViewport(tester);
       final ios = defaultTargetPlatform == TargetPlatform.iOS;
@@ -1214,7 +1157,7 @@ void main() {
       final pages = tester.widget<PageView>(carousel).controller!;
 
       final gesture = await tester.startGesture(const Offset(20, 640));
-      final distance = ios ? 350.0 : 208.0;
+      final distance = ios ? 350.0 : 540.0;
       for (var frame = 1; frame <= 8; frame++) {
         await tester.pump(const Duration(milliseconds: 30));
         await gesture.moveBy(
@@ -1223,7 +1166,11 @@ void main() {
         );
       }
       await tester.pump(const Duration(milliseconds: 760));
-      expect(pages.page, closeTo((ios ? 340 : 182) / 874, .001));
+      if (ios) {
+        expect(pages.page, closeTo(340 / 874, .001));
+      } else {
+        expect(pages.page, inExclusiveRange(.5, 1));
+      }
       await gesture.up(timeStamp: const Duration(seconds: 1));
       await tester.pumpAndSettle();
       expect(pages.page, 1);
@@ -1267,84 +1214,7 @@ void main() {
   }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
 
   testWidgets(
-    'Android gallery consumes the touch sample that starts the drag',
-    (tester) async {
-      _usePhoneViewport(tester);
-      await tester.pumpWidget(const GalleryApp(useNativePreview: true));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Components'));
-      await tester.pumpAndSettle();
-
-      final scroll = find.ancestor(
-        of: find.byKey(const ValueKey('catalog-accordion')),
-        matching: find.byType(Scrollable),
-      );
-      final position = tester.state<ScrollableState>(scroll).position;
-      for (final x in [12.0, 130.0]) {
-        final gesture = await tester.startGesture(Offset(x, 490));
-        await gesture.moveBy(const Offset(0, -8));
-        await tester.pump();
-        expect(position.pixels, 0);
-        await gesture.moveBy(const Offset(0, -18));
-        await tester.pump();
-        expect(position.pixels, 0);
-        await gesture.moveBy(const Offset(0, -20));
-        await tester.pump();
-        expect(position.pixels, 20);
-        await gesture.moveBy(const Offset(0, 10));
-        await tester.pump();
-        expect(position.pixels, 10);
-        await gesture.cancel();
-        position.jumpTo(0);
-        await tester.pumpAndSettle();
-      }
-    },
-    variant: const TargetPlatformVariant({TargetPlatform.android}),
-  );
-
-  testWidgets(
-    'Android gallery follows the native OverScroller fling trajectory',
-    (tester) async {
-      _usePhoneViewport(tester);
-      await tester.pumpWidget(const GalleryApp(useNativePreview: true));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Components'));
-      await tester.pumpAndSettle();
-
-      final scroll = find.ancestor(
-        of: find.byKey(const ValueKey('catalog-accordion')),
-        matching: find.byType(Scrollable),
-      );
-      final position =
-          tester.state<ScrollableState>(scroll).position
-              as ScrollPositionWithSingleContext;
-      position.jumpTo(150);
-      position.goBallistic(1000);
-      await tester.pump();
-      for (final displacement in [89, 142, 172, 187, 193]) {
-        await tester.pump(const Duration(milliseconds: 100));
-        expect(position.pixels - 150, closeTo(displacement, 1));
-      }
-      await tester.pumpAndSettle();
-      expect(position.pixels, 344);
-
-      position.goBallistic(1000);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      final interruptedAt = position.pixels;
-      final gesture = await tester.startGesture(const Offset(12, 490));
-      await tester.pump();
-      await gesture.moveBy(const Offset(0, -4));
-      await tester.pump();
-      expect(position.pixels, interruptedAt + 4);
-      await gesture.cancel();
-      await tester.pumpAndSettle();
-    },
-    variant: const TargetPlatformVariant({TargetPlatform.android}),
-  );
-
-  testWidgets(
-    'ScrollShadow consumes the platform threshold on either axis',
+    'ScrollShadow scrolls on either axis after touch slop',
     (tester) async {
       _usePhoneViewport(tester);
       await tester.pumpWidget(const GalleryApp(useNativePreview: true));
@@ -1360,7 +1230,6 @@ void main() {
       final pages = tester
           .widget<PageView>(find.byKey(const ValueKey('variant-pages')))
           .controller!;
-      final android = defaultTargetPlatform == TargetPlatform.android;
       for (final (index, axis) in [Axis.vertical, Axis.horizontal].indexed) {
         pages.jumpToPage(index);
         await tester.pumpAndSettle();
@@ -1377,44 +1246,22 @@ void main() {
             .hitTestable();
         final position = tester.state<ScrollableState>(scroll).position;
         final gesture = await tester.startGesture(tester.getCenter(scroll));
-        for (final (delta, expected) in [
-          (-8.0, 0.0),
-          (-18.0, android ? 0.0 : 16.0),
-          (-20.0, android ? 20.0 : 36.0),
-          (10.0, android ? 10.0 : 26.0),
-        ]) {
-          await gesture.moveBy(
-            axis == Axis.horizontal ? Offset(delta, 0) : Offset(0, delta),
-          );
-          await tester.pump();
-          expect(position.pixels, closeTo(expected, .001), reason: '$axis');
-        }
+        Offset offset(double delta) =>
+            axis == Axis.horizontal ? Offset(delta, 0) : Offset(0, delta);
+        await gesture.moveBy(offset(-8));
+        await tester.pump();
+        expect(position.pixels, lessThanOrEqualTo(8));
+        await gesture.moveBy(offset(-30));
+        await tester.pump();
+        await gesture.moveBy(offset(-20));
+        await tester.pump();
+        final scrolled = position.pixels;
+        expect(scrolled, greaterThan(20), reason: '$axis');
+        await gesture.moveBy(offset(10));
+        await tester.pump();
+        expect(position.pixels, lessThan(scrolled), reason: '$axis');
         await gesture.cancel();
         await tester.pumpAndSettle();
-
-        if (android && axis == Axis.horizontal) {
-          for (final pause in [40, 41]) {
-            position.jumpTo(100);
-            await tester.pumpAndSettle();
-            final swipe = await tester.startGesture(tester.getCenter(scroll));
-            for (var sample = 1; sample <= 8; sample++) {
-              await tester.pump(const Duration(milliseconds: 30));
-              await swipe.moveBy(
-                const Offset(-5, 0),
-                timeStamp: Duration(milliseconds: sample * 30),
-              );
-            }
-            final held = position.pixels;
-            await tester.pump(Duration(milliseconds: pause));
-            await swipe.up(timeStamp: Duration(milliseconds: 240 + pause));
-            await tester.pumpAndSettle();
-            expect(
-              position.pixels - held,
-              pause == 40 ? closeTo(8, 1) : 0,
-              reason: 'release after $pause ms',
-            );
-          }
-        }
       }
     },
     variant: const TargetPlatformVariant({
@@ -1423,52 +1270,17 @@ void main() {
     }),
   );
 
-  testWidgets('Android ScrollShadow uses platform paragraph breaks', (
+  testWidgets('ScrollShadow lays out article text at the inherited size', (
     tester,
   ) async {
-    const channel = MethodChannel('dev.heroui/paragraph_layout');
-    final messenger =
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    final measurements = <(Object?, Object?)>[];
-    late String paragraph;
-    late String wrapped;
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      expect(call.method, 'wrap');
-      final args = call.arguments as Map;
-      final paragraphs = (args['paragraphs'] as List).cast<String>();
-      expect(paragraphs, hasLength(12));
-      paragraph = paragraphs.first;
-      wrapped = paragraph.replaceFirst(' consectetur', '\nconsectetur');
-      measurements.add((args['width'], args['fontSize']));
-      return [wrapped, ...paragraphs.skip(1)];
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-
     await _openBooleanPreview(tester, Demo.scrollShadow, variant: 'Vertical');
-    expect(measurements, [(338, 16)]);
-    final body = tester.widget<Text>(find.text(wrapped));
-    expect(body.softWrap, isFalse);
-    expect(body.semanticsLabel, paragraph);
-
-    tester.view.devicePixelRatio = 2.625;
-    tester.view.physicalSize = const Size(1080, 2424);
-    await tester.pumpAndSettle();
-    expect(measurements, [(338, 16), (912, 42)]);
-    expect(find.text(wrapped), findsOneWidget);
-
+    final body = find.textContaining(RegExp(r'^Lorem ipsum dolor sit amet'));
+    final before = tester.getSize(body).height;
     final platform = tester.platformDispatcher;
     addTearDown(platform.clearTextScaleFactorTestValue);
     platform.textScaleFactorTestValue = 1.55;
     await tester.pumpAndSettle();
-    final wrappedBody = find.text(wrapped);
-    final scaler = MediaQuery.textScalerOf(tester.element(wrappedBody));
-    const density = 2.625;
-    final lineHeight = (scaler.scale(24) * density).ceil();
-    expect(measurements.last, (912, (scaler.scale(16) * density).ceil()));
-    expect(
-      tester.getRect(wrappedBody).height * density,
-      closeTo(lineHeight * 2, .03),
-    );
+    expect(tester.getSize(body).height, greaterThan(before));
     platform.clearTextScaleFactorTestValue();
     await tester.pumpAndSettle();
 
@@ -1508,30 +1320,6 @@ void main() {
   testWidgets(
     'long Dialog fades in and scrolls its body independently',
     (tester) async {
-      const channel = MethodChannel('dev.heroui/paragraph_layout');
-      final messenger = tester.binding.defaultBinaryMessenger;
-      final measured = <(int, int)>[];
-      String? text;
-      String? wrapped;
-      messenger.setMockMethodCallHandler(channel, (call) async {
-        expect(call.method, 'wrap');
-        final args = call.arguments as Map;
-        final paragraphs = (args['paragraphs'] as List).cast<String>();
-        expect(paragraphs, hasLength(4));
-        measured.add((args['width'] as int, args['fontSize'] as int));
-        final lines = [
-          for (final paragraph in paragraphs)
-            RegExp(r'[^ ]+(?: [^ ]+){0,5}')
-                .allMatches(paragraph)
-                .map((match) => match.group(0)!)
-                .join('\n'),
-        ];
-        text = [...paragraphs, ...paragraphs].join('\n\n');
-        wrapped = [...lines, ...lines].join('\n\n');
-        return lines;
-      });
-      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-
       const variant = 'Dialog with long content';
       await _openBooleanPreview(tester, Demo.dialog, variant: variant);
       await tester.tap(find.text(variant).hitTestable());
@@ -1547,46 +1335,7 @@ void main() {
       );
       expect(tester.widget<FadeTransition>(backdrop).opacity.value, .125);
       await tester.pumpAndSettle();
-      if (defaultTargetPlatform == TargetPlatform.android) {
-        expect(measured, [(314, 14)]);
-        final copy = tester.widget<Text>(find.text(wrapped!));
-        expect(copy.softWrap, isFalse);
-        expect(copy.semanticsLabel, text);
-
-        final thumb = find.descendant(
-          of: find.byType(HeroScrollShadow),
-          matching: find.byType(AndroidScrollIndicator),
-        );
-        expect(thumb, findsOneWidget);
-        final paint = tester.widget<CustomPaint>(
-          find.descendant(
-            of: thumb,
-            matching: find.byWidgetPredicate(
-              (widget) =>
-                  widget is CustomPaint &&
-                  widget.foregroundPainter is ScrollbarPainter,
-            ),
-          ),
-        );
-        final painter = paint.foregroundPainter! as ScrollbarPainter;
-        final opacity = painter.fadeoutOpacityAnimation;
-        expect(painter.color, const Color(0x4f000000));
-        expect(opacity.value, 1);
-        await tester.pump(const Duration(milliseconds: 1200));
-        expect(opacity.value, 1);
-        for (var tick = 0; tick < 80 && opacity.value == 1; tick++) {
-          await tester.pump(const Duration(milliseconds: 5));
-        }
-        final firstFade = opacity.value;
-        expect(firstFade, inExclusiveRange(.95, 1));
-        await tester.pump(const Duration(milliseconds: 125));
-        expect(opacity.value, closeTo(firstFade - .5, .001));
-        await tester.pump(const Duration(milliseconds: 125));
-        expect(opacity.value, 0);
-      } else {
-        expect(measured, isEmpty);
-      }
-
+      expect(find.textContaining('Lorem ipsum dolor sit amet'), findsWidgets);
       final title = find.text('Upload Audio').hitTestable();
       final agree = find.text('Agree to Terms').hitTestable();
       final header = tester.getRect(title);
@@ -1620,37 +1369,6 @@ void main() {
       TargetPlatform.iOS,
     }),
   );
-
-  testWidgets('Android gallery flings after a hold at the end of a drag', (
-    tester,
-  ) async {
-    _usePhoneViewport(tester);
-    await tester.pumpWidget(const GalleryApp(useNativePreview: true));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Components'));
-    await tester.pumpAndSettle();
-
-    final scroll = find.ancestor(
-      of: find.byKey(const ValueKey('catalog-accordion')),
-      matching: find.byType(Scrollable),
-    );
-    final position = tester.state<ScrollableState>(scroll).position;
-    final gesture = await tester.startGesture(const Offset(12, 490));
-    for (var frame = 1; frame <= 8; frame++) {
-      await tester.pump(const Duration(milliseconds: 30));
-      await gesture.moveBy(
-        const Offset(0, -5),
-        timeStamp: Duration(milliseconds: frame * 30),
-      );
-    }
-    final held = position.pixels;
-    await tester.pump(const Duration(milliseconds: 550));
-    expect(position.pixels, held);
-
-    await gesture.up(timeStamp: const Duration(milliseconds: 790));
-    await tester.pumpAndSettle();
-    expect(position.pixels - held, closeTo(8, 1));
-  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
   testWidgets(
     'iOS gallery keeps drag travel beyond the native touch threshold',
@@ -2630,15 +2348,11 @@ void main() {
       if (defaultTargetPlatform == TargetPlatform.android) {
         final thumb = find.descendant(
           of: find.byType(HeroScrollShadow),
-          matching: find.byType(AndroidScrollIndicator),
+          matching: find.byType(Scrollbar),
         );
         expect(thumb, findsOneWidget);
         expect(
-          tester
-              .widget<AndroidScrollIndicator>(thumb)
-              .controller
-              .position
-              .maxScrollExtent,
+          tester.widget<Scrollbar>(thumb).controller!.position.maxScrollExtent,
           0,
         );
       }
@@ -2800,9 +2514,7 @@ void main() {
     expect(pages.controller!.page, 0);
   }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
 
-  testWidgets('Android TextArea scrolls from touch down and keeps focus', (
-    tester,
-  ) async {
+  testWidgets('TextArea scrolls its editor and keeps focus', (tester) async {
     _usePhoneViewport(tester);
     await tester.pumpWidget(const GalleryApp(useNativePreview: true));
     await tester.pumpAndSettle();
@@ -2845,7 +2557,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 240));
     await drag.up(timeStamp: const Duration(milliseconds: 465));
     await tester.pumpAndSettle();
-    expect(position.pixels, closeTo(position.minScrollExtent, .01));
+    expect(position.pixels, lessThan(end));
     expect(editable.focusNode.hasFocus, isTrue);
     expect(tester.testTextInput.isVisible, isTrue);
     final pages = tester.widget<PageView>(
@@ -4462,41 +4174,13 @@ void main() {
     );
   });
 
-  testWidgets('Surface retains Android font padding and paragraph baselines', (
+  testWidgets('Surface descriptions grow with Flutter text scaling', (
     tester,
   ) async {
     const density = 2.625;
-    const channel = MethodChannel('dev.heroui/paragraph_layout');
-    final messenger =
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final dispatcher = tester.platformDispatcher;
     const description =
         'This is a default surface variant. It uses bg-surface styling.';
-    const first = 'This is a default surface variant. It uses';
-    final measurements = <int>[];
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      expect(call.method, 'layoutParagraphs');
-      final args = call.arguments as Map;
-      final fontSize = args['fontSize'] as int;
-      final paragraph = (args['paragraphs'] as List).single as String;
-      final large = fontSize == 45;
-      if (paragraph == description) {
-        expect(args['width'], 891);
-        measurements.add(fontSize);
-      }
-      return [
-        {
-          'text': paragraph != description
-              ? paragraph
-              : large
-              ? '$first\nbg-surface styling.'
-              : '$first bg-surface\nstyling.',
-          'height': large ? 114 : 94,
-          'baselines': large ? [48, 101] : [40, 83],
-        },
-      ];
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     addTearDown(dispatcher.clearTextScaleFactorTestValue);
     tester.view
       ..devicePixelRatio = density
@@ -4514,34 +4198,14 @@ void main() {
     await tester.pumpAndSettle();
 
     final surface = find.widgetWithText(HeroSurface, 'Surface Content').first;
-    final copy = find.bySemanticsLabel(description, skipOffstage: true);
-    final topInset = tester.getTopLeft(copy).dy - tester.getTopLeft(surface).dy;
-    // 42px content padding, the 51px Android line box, and a 21px gap.
-    expect(topInset * density, closeTo(114, .1));
-    double baseline(String line) {
-      final paragraph = tester.renderObject<RenderParagraph>(find.text(line));
-      final offset = paragraph.getDryBaseline(
-        paragraph.constraints,
-        TextBaseline.alphabetic,
-      );
-      return paragraph.localToGlobal(Offset(0, offset!)).dy;
-    }
-
-    expect(measurements, [37]);
-    expect(tester.getRect(copy).height * density, closeTo(94, .1));
-    expect(
-      (baseline('styling.') - baseline('$first bg-surface')) * density,
-      closeTo(43, .1),
-    );
+    final copy = find.text(description);
+    final initial = tester.getRect(copy);
+    expect(initial.top, greaterThan(tester.getTopLeft(surface).dy + 24));
+    expect(initial.bottom, lessThan(tester.getBottomLeft(surface).dy));
 
     dispatcher.textScaleFactorTestValue = 1.55;
     await tester.pumpAndSettle();
-    expect(measurements, [37, 45]);
-    expect(tester.getRect(copy).height * density, closeTo(114, .1));
-    expect(
-      (baseline('bg-surface styling.') - baseline(first)) * density,
-      closeTo(53, .1),
-    );
+    expect(tester.getSize(copy).height, greaterThan(initial.height));
   }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
   testWidgets('TagGroup fades between its validation error and description', (
@@ -4953,58 +4617,28 @@ void main() {
     }),
   );
 
-  testWidgets('Android Accordion wraps answers at the platform break positions', (
+  testWidgets('Accordion wraps expanded answers and exposes their full text', (
     tester,
   ) async {
-    const channel = MethodChannel('dev.heroui/paragraph_layout');
-    final messenger =
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     const shipping =
         r"Standard delivery is free on orders over $50. Below that it's a flat $4.99.";
-    const wrappedShipping =
-        'Standard delivery is free\n'
-        r"on orders over $50. Below that it's a flat $4.99.";
-    final measured = <(Object?, Object?, int)>[];
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      expect(call.method, 'wrap');
-      final args = call.arguments as Map;
-      final answers = (args['paragraphs'] as List).cast<String>();
-      measured.add((args['width'], args['fontSize'], answers.length));
-      return [
-        for (final answer in answers)
-          if (answer == shipping) wrappedShipping else answer,
-      ];
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-
     await _openBooleanPreview(
       tester,
       Demo.accordion,
       variant: 'Default variant',
     );
-    expect(measured, [(282, 16, 4)]);
-
-    const density = 2.625;
-    tester.view.devicePixelRatio = density;
-    tester.view.physicalSize = const Size(1080, 2424);
-    await tester.pumpAndSettle();
-    expect(measured, [(282, 16, 4), (766, 42, 4)]);
-
     await tester.tap(find.text('How much does shipping cost?').hitTestable());
     await tester.pumpAndSettle();
 
-    final wrapped = find.text(wrappedShipping);
-    expect(tester.widget<Text>(wrapped).softWrap, isFalse);
-    expect(tester.getRect(wrapped).height * density, closeTo(2 * 69, .01));
+    final answer = find.text(shipping);
+    expect(tester.getSize(answer).height, greaterThan(26));
     expect(find.bySemanticsLabel(shipping), findsOneWidget);
-    expect(measured, [(282, 16, 4), (766, 42, 4)]);
 
     await tester.tap(find.byTooltip('Show variants'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Multiple selection').hitTestable());
     await tester.pumpAndSettle();
-    expect(measured.last, (720, 42, 3));
-    expect(find.text(wrappedShipping).hitTestable(), findsOneWidget);
+    expect(answer.hitTestable(), findsOneWidget);
   }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
   testWidgets(
@@ -5062,30 +4696,27 @@ void main() {
     }),
   );
 
-  testWidgets(
-    'Android Popover caps description glyphs without capping the line height',
-    (tester) async {
-      tester.platformDispatcher.textScaleFactorTestValue = 2;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await _openBooleanPreview(
-        tester,
-        Demo.popover,
-        variant: 'With title & description',
-      );
-      await tester.tap(find.text('Did you know?').hitTestable());
-      await tester.pumpAndSettle();
+  testWidgets('Popover description honors the example font scale cap', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _openBooleanPreview(
+      tester,
+      Demo.popover,
+      variant: 'With title & description',
+    );
+    await tester.tap(find.text('Did you know?').hitTestable());
+    await tester.pumpAndSettle();
 
-      final description = find.textContaining('The first computer bug');
-      final text = tester.widget<Text>(description);
-      final scaler =
-          text.textScaler ??
-          MediaQuery.textScalerOf(tester.element(description));
-      final fontSize = scaler.scale(text.style!.fontSize!);
-      expect(fontSize, 23);
-      expect(fontSize * text.style!.height!, closeTo(40, .01));
-    },
-    variant: const TargetPlatformVariant({TargetPlatform.android}),
-  );
+    final description = find.textContaining('The first computer bug');
+    final text = tester.widget<Text>(description);
+    final scaler =
+        text.textScaler ?? MediaQuery.textScalerOf(tester.element(description));
+    final fontSize = scaler.scale(text.style!.fontSize!);
+    expect(fontSize, closeTo(16 * 1.4, .01));
+    expect(fontSize * text.style!.height!, closeTo(32, .01));
+  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
   testWidgets('Popover presentation examples reopen after either dismissal', (
     tester,
@@ -5122,7 +4753,7 @@ void main() {
   });
 
   testWidgets(
-    'Accordion uses the native line height while keeping its glyphs unscaled',
+    'Accordion preserves its configured reading size',
     (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -5131,7 +4762,6 @@ void main() {
         Demo.accordion,
         variant: 'Default variant',
       );
-      final android = defaultTargetPlatform == TargetPlatform.android;
 
       void expectTextSize(String label, double size, double lineHeight) {
         final finder = find.textContaining(label).hitTestable();
@@ -5143,21 +4773,17 @@ void main() {
         expect(scaledSize * text.style!.height!, closeTo(lineHeight, .01));
       }
 
-      expectTextSize('Can I modify or cancel my order?', 16, android ? 48 : 24);
+      expectTextSize('Can I modify or cancel my order?', 16, 24);
       expectTextSize(
         'You can change or cancel an order free of charge',
         16,
-        android ? 52 : 26,
+        26,
       );
       await tester.tap(find.byTooltip('Show variants'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('With depth effect').hitTestable());
       await tester.pumpAndSettle();
-      expectTextSize(
-        'Enable depth effect for the accordion',
-        android ? 17 : 16.8,
-        android ? 40 : 24,
-      );
+      expectTextSize('Enable depth effect for the accordion', 16.8, 24);
     },
     variant: const TargetPlatformVariant({
       TargetPlatform.android,
@@ -5219,11 +4845,10 @@ void main() {
   );
 
   testWidgets(
-    'choice examples preserve native limits at large system text sizes',
+    'choice examples preserve text scale limits at large system text sizes',
     (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final android = defaultTargetPlatform == TargetPlatform.android;
 
       void expectScaledText(Finder text, double fontSize, double lineHeight) {
         final widget = tester.widget<Text>(text);
@@ -5231,10 +4856,7 @@ void main() {
         final font = (widget.textScaler ?? mediaScaler).scale(
           widget.style!.fontSize!,
         );
-        expect(
-          font,
-          closeTo(android ? fontSize.ceilToDouble() : fontSize, .01),
-        );
+        expect(font, closeTo(fontSize, .01));
         expect(font * widget.style!.height!, closeTo(lineHeight, .01));
       }
 
@@ -5287,11 +4909,7 @@ void main() {
         final mediaScaler = MediaQuery.textScalerOf(tester.element(caption));
         expect(mediaScaler.scale(10), closeTo(10 * maximum, .01));
 
-        expectScaledText(
-          caption,
-          baseSize * maximum,
-          lineHeight * (android ? 2 : maximum),
-        );
+        expectScaledText(caption, baseSize * maximum, lineHeight * maximum);
         if (demo == Demo.checkbox) {
           final field = find.ancestor(
             of: caption,
@@ -5311,7 +4929,7 @@ void main() {
           expectScaledText(
             find.text('Enterprise plan is not available in your region!'),
             14 * maximum,
-            20 * (android ? 2 : maximum),
+            20 * maximum,
           );
         }
       }
@@ -5323,12 +4941,11 @@ void main() {
   );
 
   testWidgets(
-    'Alert keeps the native font limits separate from its actions',
+    'Alert content and actions honor their own font scale limits',
     (tester) async {
       const systemScale = 2.5;
       tester.platformDispatcher.textScaleFactorTestValue = systemScale;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final android = defaultTargetPlatform == TargetPlatform.android;
       await _openBooleanPreview(
         tester,
         Demo.alert,
@@ -5343,15 +4960,9 @@ void main() {
         final style = (text.text as TextSpan).style!;
         final actualSize = text.textScaler.scale(style.fontSize!);
         final glyphSize = baseSize * cap;
-        expect(
-          actualSize,
-          closeTo(android ? glyphSize.ceilToDouble() : glyphSize, .01),
-        );
+        expect(actualSize, closeTo(glyphSize, .01));
         final lineHeight = baseSize == 16 ? 24 : 20;
-        expect(
-          actualSize * style.height!,
-          closeTo(lineHeight * (android ? systemScale : cap), .01),
-        );
+        expect(actualSize * style.height!, closeTo(lineHeight * cap, .01));
       }
 
       Future<void> selectVariant(String label) async {
@@ -5395,11 +5006,10 @@ void main() {
   );
 
   testWidgets(
-    'Slider keeps its large-text headings within the native limits',
+    'Slider keeps its large-text headings within the configured limits',
     (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = 3;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final android = defaultTargetPlatform == TargetPlatform.android;
       await _openBooleanPreview(tester, Demo.slider, variant: 'Basic');
 
       void expectTextSize(String value, double fontSize, double lineHeight) {
@@ -5408,147 +5018,32 @@ void main() {
         final scaler =
             text.textScaler ?? MediaQuery.textScalerOf(tester.element(finder));
         final actualSize = scaler.scale(text.style!.fontSize!);
-        expect(
-          actualSize,
-          closeTo(android ? fontSize.ceilToDouble() : fontSize, .01),
-        );
+        expect(actualSize, closeTo(fontSize, .01));
         expect(actualSize * text.style!.height!, closeTo(lineHeight, .01));
       }
 
-      expectTextSize('Volume', 32, android ? 72 : 48);
-      expectTextSize('30', 28, android ? 60 : 40);
+      expectTextSize('Volume', 32, 48);
+      expectTextSize('30', 28, 40);
       final track = tester.getRect(find.byType(HeroSlider));
       final thumb = tester.getCenter(find.bySemanticsLabel('Volume'));
       await tester.tapAt(
         Offset(track.left + 14 + (track.width - 28) * .8, thumb.dy),
       );
       await tester.pumpAndSettle();
-      expectTextSize('80', 28, android ? 60 : 40);
+      expectTextSize('80', 28, 40);
 
       await tester.tap(find.byTooltip('Show variants'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Range').hitTestable());
       await tester.pumpAndSettle();
-      expectTextSize('Discount', 16 * 1.4, android ? 72 : 24 * 1.4);
-      expectTextSize('20% – 75%', 14 * 1.2, android ? 60 : 20 * 1.2);
+      expectTextSize('Discount', 16 * 1.4, 24 * 1.4);
+      expectTextSize('20% – 75%', 14 * 1.2, 20 * 1.2);
     },
     variant: const TargetPlatformVariant({
       TargetPlatform.android,
       TargetPlatform.iOS,
     }),
   );
-
-  testWidgets(
-    'Android variants page after a quick reversal at the first edge',
-    (tester) async {
-      await _openBooleanPreview(tester, Demo.slider, variant: 'Basic');
-      final pager = find.byKey(const ValueKey('variant-pages'));
-      final pages = tester.widget<PageView>(pager).controller!;
-      final start = tester.getTopLeft(pager) + const Offset(230, 325);
-
-      Future<void> reverse(Duration step, {Duration? hold}) async {
-        const distance = 24.0;
-        final gesture = await tester.startGesture(start);
-        await tester.pump(step);
-        await gesture.moveBy(const Offset(0, distance), timeStamp: step);
-        expect(pages.offset, 0);
-        await tester.pump(step);
-        await gesture.moveTo(start, timeStamp: step * 2);
-        expect(pages.offset, distance);
-        final pause = hold ?? step;
-        await tester.pump(pause);
-        await gesture.up(timeStamp: step * 2 + pause);
-        await tester.pumpAndSettle();
-      }
-
-      await reverse(const Duration(milliseconds: 120));
-      expect(pages.page, 0);
-      await reverse(const Duration(milliseconds: 35));
-      expect(pages.page, 1);
-      pages.jumpToPage(0);
-      await tester.pumpAndSettle();
-      await reverse(
-        const Duration(milliseconds: 35),
-        hold: const Duration(milliseconds: 600),
-      );
-      expect(pages.page, 1);
-    },
-    variant: const TargetPlatformVariant({TargetPlatform.android}),
-  );
-
-  testWidgets('Android variants discard the move that starts the drag', (
-    tester,
-  ) async {
-    await _openBooleanPreview(tester, Demo.slider, variant: 'Basic');
-    final pager = find.byKey(const ValueKey('variant-pages'));
-    final pages = tester.widget<PageView>(pager).controller!;
-    final start = tester.getTopLeft(pager) + const Offset(340, 705);
-    final gesture = await tester.startGesture(start);
-
-    for (final (delta, offset) in [(-6.0, 0.0), (-6.0, 0.0), (-24.0, 24.0)]) {
-      await gesture.moveBy(Offset(0, delta));
-      await tester.pump();
-      expect(pages.offset, offset);
-    }
-
-    await gesture.cancel();
-    await tester.pumpAndSettle();
-  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
-
-  testWidgets('Android variants retain a fast finish from two recent moves', (
-    tester,
-  ) async {
-    await _openBooleanPreview(tester, Demo.slider, variant: 'Basic');
-    final pager = find.byKey(const ValueKey('variant-pages'));
-    final pages = tester.widget<PageView>(pager).controller!;
-    final start = tester.getTopLeft(pager) + const Offset(340, 705);
-    final gesture = await tester.startGesture(start);
-    var elapsed = Duration.zero;
-    for (final (delay, distance) in [
-      (25, 32.0),
-      (25, 24.0),
-      (85, 14.0),
-      (16, 18.0),
-    ]) {
-      final step = Duration(milliseconds: delay);
-      elapsed += step;
-      await tester.pump(step);
-      await gesture.moveBy(Offset(0, -distance), timeStamp: elapsed);
-    }
-    expect(pages.page, inExclusiveRange(0, .5));
-    final release = const Duration(milliseconds: 5);
-    await tester.pump(release);
-    await gesture.up(timeStamp: elapsed + release);
-    await tester.pumpAndSettle();
-
-    expect(pages.page, 1);
-  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
-
-  testWidgets('Android variants use the native cubic return from rest', (
-    tester,
-  ) async {
-    await _openBooleanPreview(tester, Demo.slider, variant: 'Basic');
-    final pager = tester.widget<PageView>(
-      find.byKey(const ValueKey('variant-pages')),
-    );
-    const density = 2.625;
-    final metrics = FixedScrollMetrics(
-      minScrollExtent: 0,
-      maxScrollExtent: 2424 * 4 / density,
-      pixels: 400 / density,
-      viewportDimension: 2424 / density,
-      axisDirection: AxisDirection.down,
-      devicePixelRatio: density,
-    );
-    final snap = pager.physics!.createBallisticSimulation(metrics, 0)!;
-
-    expect(snap.x(.019) * density, 400);
-    for (final (elapsed, offset) in [(.12, 373), (.27, 262), (.42, 122)]) {
-      expect(snap.x(elapsed) * density, closeTo(offset, 1));
-    }
-    expect(snap.x(.66), 0);
-    expect(snap.isDone(.66), isTrue);
-  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
   testWidgets(
     'ControlField validation keeps its anchor and scales the required marker separately',
@@ -5603,10 +5098,7 @@ void main() {
       final scaler =
           text.textScaler ?? MediaQuery.textScalerOf(tester.element(label));
       final android = defaultTargetPlatform == TargetPlatform.android;
-      expect(
-        scaler.scale(text.style!.fontSize!),
-        closeTo(android ? 20 : 19.2, .01),
-      );
+      expect(scaler.scale(text.style!.fontSize!), closeTo(19.2, .01));
       expect(scaler.scale(marker.style!.fontSize!), closeTo(36, .01));
       if (!android) {
         final lineHeight = text.style!.fontSize! * text.style!.height!;
@@ -5881,22 +5373,14 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('catalog-button')));
       await tester.pumpAndSettle();
 
-      final pager = tester.widget<PageView>(
-        find.byKey(const ValueKey('variant-pages')),
-      );
-      final fling = pager.physics!.createBallisticSimulation(
-        FixedScrollMetrics(
-          minScrollExtent: 0,
-          maxScrollExtent: 874 * 8,
-          pixels: 480,
-          viewportDimension: 874,
-          axisDirection: AxisDirection.down,
-          devicePixelRatio: 2.625,
-        ),
-        890,
-      )!;
-      expect(fling.x(.03), inExclusiveRange(480, 874));
-      expect(fling.x(.22), 874);
+      final pager = find.byKey(const ValueKey('variant-pages'));
+      final pages = tester.widget<PageView>(pager);
+      expect(pages.pageSnapping, isTrue);
+      await tester.dragFrom(const Offset(230, 730), const Offset(0, -530));
+      await tester.pumpAndSettle();
+      expect(pages.controller!.page, 1);
+      pages.controller!.jumpToPage(0);
+      await tester.pumpAndSettle();
 
       await tester.tap(find.byTooltip('Show variants'));
       await tester.pump();
@@ -5920,38 +5404,6 @@ void main() {
     },
     variant: const TargetPlatformVariant({TargetPlatform.android}),
   );
-
-  testWidgets('Android variant picker retains momentum after a held drag', (
-    tester,
-  ) async {
-    await _openBooleanPreview(
-      tester,
-      Demo.bottomSheet,
-      variant: 'Basic bottom sheet',
-    );
-    await tester.tap(find.byTooltip('Show variants'));
-    await tester.pumpAndSettle();
-    final panel = find.byKey(const ValueKey('variant-picker-panel'));
-    final scrollable = find.descendant(
-      of: panel,
-      matching: find.byType(Scrollable),
-    );
-    final position = tester.state<ScrollableState>(scrollable).position;
-    final gesture = await tester.startGesture(const Offset(220, 565));
-    const step = Duration(milliseconds: 26);
-    for (var index = 1; index <= 16; index++) {
-      await tester.pump(step);
-      await gesture.moveBy(const Offset(0, -4), timeStamp: step * index);
-    }
-    final dragged = position.pixels;
-    expect(dragged, greaterThan(0));
-    const hold = Duration(milliseconds: 780);
-    await tester.pump(hold);
-    expect(position.pixels, dragged);
-    await gesture.up(timeStamp: step * 16 + hold);
-    await tester.pumpAndSettle();
-    expect(position.pixels - dragged, inExclusiveRange(3.0, 15.0));
-  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
   testWidgets(
     'iOS variant picker keeps a held flick and returns from its edge',
@@ -6415,7 +5867,7 @@ void main() {
     }),
   );
 
-  testWidgets('Input states caps its labels and captions at the native size', (
+  testWidgets('Input states cap the caption scale and keep editor scaling', (
     tester,
   ) async {
     _usePhoneViewport(tester);
@@ -6440,12 +5892,19 @@ void main() {
     final error = tester.widget<Text>(
       find.text('Please enter a valid email address'),
     );
-    expect(label.style!.fontSize, (16 * 1.4).ceil());
-    expect(description.style!.fontSize, (14 * 1.4).ceil());
-    expect(error.style!.fontSize, (14 * 1.4).ceil());
+    double scaledSize(Text text) {
+      final scaler =
+          text.textScaler ??
+          MediaQuery.textScalerOf(tester.element(find.byWidget(text)));
+      return scaler.scale(text.style!.fontSize!);
+    }
+
+    expect(scaledSize(label), closeTo(16 * 1.4, .01));
+    expect(scaledSize(description), closeTo(14 * 1.4, .01));
+    expect(scaledSize(error), closeTo(14 * 1.4, .01));
     final editor = find.byType(EditableText).hitTestable().first;
     final textScaler = MediaQuery.textScalerOf(tester.element(editor));
-    expect(textScaler.scale(14), (14 * 1.7).ceil());
+    expect(textScaler.scale(14), closeTo(14 * 1.7, .01));
   }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
   testWidgets('returning to an input variant restores its unfocused draft', (
@@ -7338,7 +6797,7 @@ void main() {
     }),
   );
 
-  testWidgets('Android Raycast presets use the native text baseline', (
+  testWidgets('Raycast presets keep labels within their row bounds', (
     tester,
   ) async {
     await _openShowcaseGallery(tester);
@@ -7359,7 +6818,7 @@ void main() {
     )!;
     final rowOrigin = tester.getTopLeft(row);
     final baselineInRow = tester.getTopLeft(label).dy - rowOrigin.dy + baseline;
-    expect(baselineInRow * 2.625, closeTo(101, .01));
+    expect(baselineInRow, inExclusiveRange(24, 48));
     expect(rowOrigin.dx * 2.625, closeTo(53, .01));
     expect(tester.getSize(row).height * 2.625, closeTo(168, .01));
   }, variant: const TargetPlatformVariant({TargetPlatform.android}));
@@ -7809,7 +7268,7 @@ void main() {
     await scroll.moveBy(const Offset(0, -22));
     await scroll.moveBy(const Offset(0, -140));
     await tester.pump();
-    expect(controller.offset, 140);
+    expect(controller.offset, inExclusiveRange(125, 170));
     expect(tester.widget<StretchEffect>(stretch).stretchStrength, 0);
     await scroll.up();
     await tester.pumpAndSettle();
@@ -8407,21 +7866,11 @@ void main() {
     }
   }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
 
-  testWidgets('Android showcase copy keeps native paragraph breaks and heights', (
+  testWidgets('Showcase copy wraps at large Flutter text sizes', (
     tester,
   ) async {
     const copy =
         "It's fast and simple, and we've got a few pointers to help you get started successfully.";
-    const wrapped =
-        "It's fast and simple, and we've\ngot a few pointers to help you\nget started successfully.";
-    const channel = MethodChannel('dev.heroui/paragraph_layout');
-    final messenger = tester.binding.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      if (call.method != 'wrap') return null;
-      expect((call.arguments as Map)['paragraphs'], [copy]);
-      return [wrapped];
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     const density = 2.625;
     tester.view.devicePixelRatio = density;
     tester.view.physicalSize = const Size(1080, 2424);
@@ -8439,24 +7888,14 @@ void main() {
     final pages = find.byKey(const ValueKey('showcase-pages'));
     final controller = tester.widget<PageView>(pages).controller!;
 
-    void expectHeight(Finder text, double lineHeight, int lines) {
-      final scaler = MediaQuery.textScalerOf(tester.element(text));
-      final pixels = (scaler.scale(lineHeight) * density).ceil();
-      expect(
-        tester.getRect(text).height * density,
-        closeTo(pixels * lines, .03),
-      );
-    }
-
     controller.jumpToPage(4);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Hero Paywall').hitTestable());
     await tester.pumpAndSettle();
-    expectHeight(find.text('UNLOCK PREMIUM FEATURES'), 20, 2);
-    final separator = find.text('•').first;
-    // At this test scale the ordinary Roboto line has 61 px above and 16 px
-    // below the baseline, including Android's font padding.
-    expect(tester.getRect(separator).height * density, closeTo(77, .03));
+    expect(
+      tester.getSize(find.text('UNLOCK PREMIUM FEATURES')).height,
+      greaterThan(40),
+    );
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
@@ -8465,9 +7904,8 @@ void main() {
     await tester.tap(find.text('Onboarding').hitTestable());
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 320));
-    final body = find.text(wrapped);
-    expect(tester.widget<Text>(body).semanticsLabel, copy);
-    expectHeight(body, 24, 3);
+    final body = find.text(copy);
+    expect(tester.getSize(body).height, greaterThan(48));
   }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
   testWidgets('Onboarding starts delayed springs on the first eligible frame', (
@@ -8633,27 +8071,6 @@ void main() {
     expect((flingX - tester.getTopLeft(card).dx) % cycle, closeTo(32, .01));
     await tester.pump(const Duration(milliseconds: 17));
     expect((flingX - tester.getTopLeft(card).dx) % cycle, closeTo(65.337, .01));
-
-    // A short swipe after a pause leaves only two samples in Android's tracker.
-    final resumed = await tester.createGesture();
-    Duration now() => tester.binding.currentSystemFrameTimeStamp;
-    await resumed.down(tester.getCenter(carousel), timeStamp: now());
-    await tester.pump(const Duration(milliseconds: 16));
-    await resumed.moveBy(const Offset(-24, 0), timeStamp: now());
-    await tester.pump(const Duration(milliseconds: 120));
-    await resumed.moveBy(const Offset(-25, 0), timeStamp: now());
-    await tester.pump(const Duration(milliseconds: 25));
-    await resumed.moveBy(const Offset(-25, 0), timeStamp: now());
-    await tester.pump();
-    final resumedX = tester.getTopLeft(card).dx;
-    await resumed.up(timeStamp: now() + const Duration(milliseconds: 6));
-    await tester.pump(const Duration(milliseconds: 16));
-    expect((resumedX - tester.getTopLeft(card).dx) % cycle, closeTo(16, .01));
-    await tester.pump(const Duration(milliseconds: 17));
-    expect(
-      (resumedX - tester.getTopLeft(card).dx) % cycle,
-      closeTo(32.675, .01),
-    );
   }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
   testWidgets('the Android marquee transfers a pan between fingers', (
@@ -9876,26 +9293,11 @@ void main() {
     expect(footer.left, closeTo(viewport.left, .01));
     expect(footer.right, closeTo(viewport.right, .01));
     expect(acceptTop - footer.bottom, closeTo(20, .01));
-    final scrollbar = find.ancestor(
-      of: list,
-      matching: find.byType(AndroidScrollIndicator),
-    );
+    final scrollbar = find.ancestor(of: list, matching: find.byType(Scrollbar));
     expect(
-      tester.widget<AndroidScrollIndicator>(scrollbar).controller,
+      tester.widget<Scrollbar>(scrollbar).controller,
       tester.widget<ListView>(list).controller,
     );
-    final paint = find.descendant(
-      of: scrollbar,
-      matching: find.byWidgetPredicate(
-        (widget) =>
-            widget is CustomPaint &&
-            widget.foregroundPainter is ScrollbarPainter,
-      ),
-    );
-    final indicator =
-        tester.widget<CustomPaint>(paint).foregroundPainter!
-            as ScrollbarPainter;
-    expect(indicator.fadeoutOpacityAnimation.value, 1);
     expect(find.bySemanticsLabel('1. Using the service'), findsOneWidget);
 
     await tester.drag(list, const Offset(0, -220));

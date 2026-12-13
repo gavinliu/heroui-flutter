@@ -17,8 +17,6 @@ import 'package:flutter/rendering.dart'
 import 'package:flutter/scheduler.dart' show SchedulerPhase;
 import 'package:flutter/services.dart';
 
-import 'android_scroll.dart';
-import 'android_scroll_indicator.dart';
 import 'bottom_sheet.dart';
 import 'check_mark.dart';
 import 'chevron_mark.dart';
@@ -322,62 +320,6 @@ class _SelectIosScrollPhysics extends ScrollPhysics {
   // bouncing physics otherwise adds a second threshold to that gesture.
   @override
   double? get dragStartDistanceMotionThreshold => null;
-}
-
-class _SelectAndroidScrollBehavior extends ScrollBehavior {
-  const _SelectAndroidScrollBehavior(this._parent);
-
-  final ScrollBehavior _parent;
-
-  @override
-  GestureVelocityTrackerBuilder velocityTrackerBuilder(BuildContext context) {
-    final fallback = _parent.velocityTrackerBuilder(context);
-    return (event) => event.kind == PointerDeviceKind.touch
-        ? AndroidScrollVelocityTracker(event.kind)
-        : fallback(event);
-  }
-
-  @override
-  ScrollPhysics getScrollPhysics(BuildContext context) =>
-      const AndroidScrollPhysics().applyTo(_parent.getScrollPhysics(context));
-
-  @override
-  TargetPlatform getPlatform(BuildContext context) =>
-      _parent.getPlatform(context);
-
-  @override
-  ScrollViewKeyboardDismissBehavior getKeyboardDismissBehavior(
-    BuildContext context,
-  ) => _parent.getKeyboardDismissBehavior(context);
-
-  @override
-  Set<PointerDeviceKind> get dragDevices => _parent.dragDevices;
-
-  @override
-  MultitouchDragStrategy getMultitouchDragStrategy(BuildContext context) =>
-      _parent.getMultitouchDragStrategy(context);
-
-  @override
-  Set<LogicalKeyboardKey> get pointerAxisModifiers =>
-      _parent.pointerAxisModifiers;
-
-  @override
-  Widget buildOverscrollIndicator(
-    BuildContext context,
-    Widget child,
-    ScrollableDetails details,
-  ) => _parent.buildOverscrollIndicator(context, child, details);
-
-  @override
-  Widget buildScrollbar(
-    BuildContext context,
-    Widget child,
-    ScrollableDetails details,
-  ) => _parent.buildScrollbar(context, child, details);
-
-  @override
-  bool shouldNotify(covariant _SelectAndroidScrollBehavior oldDelegate) =>
-      _parent != oldDelegate._parent;
 }
 
 class _SelectPopoverScrollController extends ScrollController {
@@ -1020,12 +962,6 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>>
         },
       ),
     );
-    if (android) {
-      scroll = ScrollConfiguration(
-        behavior: _SelectAndroidScrollBehavior(ScrollConfiguration.of(context)),
-        child: scroll,
-      );
-    }
     if (ios || height != null) {
       final media = MediaQuery.of(context);
       scroll = MediaQuery(
@@ -1065,16 +1001,6 @@ class _HeroSelectState<T extends Object> extends State<HeroSelect<T>>
                 timeToFade: const Duration(milliseconds: 1200),
                 fadeDuration: const Duration(milliseconds: 250),
                 notificationPredicate: _shouldRevealPopoverScrollbar,
-                child: scroll,
-              )
-            : android
-            ? AndroidScrollIndicator(
-                controller: _popoverScroll,
-                open: _anchoredOpen,
-                shouldReveal: _shouldRevealPopoverScrollbar,
-                thumbColor: dark
-                    ? const Color(0x5dffffff)
-                    : const Color(0x4f000000),
                 child: scroll,
               )
             : RawScrollbar(

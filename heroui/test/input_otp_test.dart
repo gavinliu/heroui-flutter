@@ -364,139 +364,35 @@ void main() {
     expect(controller.selection.end, 4);
   });
 
-  testWidgets(
-    'a short Android handle drag shrinks the selection and restores Select all',
-    (tester) async {
-      const menu = MethodChannel('dev.heroui/android_text_menu');
-      final messenger = tester.binding.defaultBinaryMessenger;
-      final requests = <MethodCall>[];
-      messenger.setMockMethodCallHandler(menu, (call) async {
-        requests.add(call);
-        return call.method == 'show' ? true : null;
-      });
-      addTearDown(() => messenger.setMockMethodCallHandler(menu, null));
-      final controller = TextEditingController(text: '1234');
-      addTearDown(controller.dispose);
-      await tester.pumpWidget(host(HeroInputOtp(controller: controller)));
-
-      final editor = tester.state<EditableTextState>(find.byType(EditableText));
-      await tester.longPressAt(tester.getCenter(find.text('1')));
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(
-        controller.selection,
-        const TextSelection(baseOffset: 0, extentOffset: 4),
-      );
-
-      final endpoint = editor.renderEditable
-          .getEndpointsForSelection(controller.selection)
-          .last;
-      final handle =
-          editor.renderEditable.localToGlobal(endpoint.point) +
-          const Offset(11, 11);
-      final gesture = await tester.startGesture(handle);
-      await gesture.moveBy(
-        const Offset(-14, 0),
-        timeStamp: const Duration(milliseconds: 100),
-      );
-      await tester.pump();
-      expect(
-        controller.selection,
-        const TextSelection(baseOffset: 0, extentOffset: 3),
-      );
-      await gesture.moveBy(
-        const Offset(-14, 0),
-        timeStamp: const Duration(milliseconds: 480),
-      );
-      await tester.pump();
-      expect(
-        controller.selection,
-        const TextSelection(baseOffset: 0, extentOffset: 2),
-      );
-      await gesture.up(timeStamp: const Duration(milliseconds: 520));
-      await tester.pump();
-      await tester.pump();
-
-      expect(
-        controller.selection,
-        const TextSelection(baseOffset: 0, extentOffset: 3),
-      );
-      final lastShow = requests.lastWhere((call) => call.method == 'show');
-      final items = (lastShow.arguments['items'] as List).cast<Map>();
-      expect(items.map((item) => item['type']), contains('selectAll'));
-    },
-    variant: const TargetPlatformVariant({TargetPlatform.android}),
-  );
-
-  testWidgets(
-    'the Android floating menu keeps editing actions bound to the OTP editor',
-    (tester) async {
-      const menu = MethodChannel('dev.heroui/android_text_menu');
-      final messenger = tester.binding.defaultBinaryMessenger;
-      final requests = <Map<dynamic, dynamic>>[];
-      String? copied;
-      messenger.setMockMethodCallHandler(menu, (call) async {
-        if (call.method == 'show') {
-          requests.add(call.arguments as Map<dynamic, dynamic>);
-          return true;
-        }
-        return null;
-      });
-      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-        if (call.method == 'Clipboard.setData') {
-          copied = (call.arguments as Map)['text'] as String?;
-        }
-        return null;
-      });
-      addTearDown(() {
-        messenger.setMockMethodCallHandler(menu, null);
-        messenger.setMockMethodCallHandler(SystemChannels.platform, null);
-      });
-      final controller = TextEditingController(text: '1234');
-      addTearDown(controller.dispose);
-      await tester.pumpWidget(host(HeroInputOtp(controller: controller)));
-
-      final field = tester.getRect(find.byType(HeroInputOtp));
-      final beyondText = Offset(field.right - 22, field.center.dy);
-      await tester.longPressAt(beyondText);
-      await tester.pump();
-      expect(controller.selection.isCollapsed, isTrue);
-
-      Future<void> useMenu(String type) async {
-        final request = requests.last;
-        final items = (request['items'] as List).cast<Map>();
-        final item = items.singleWhere((item) => item['type'] == type);
-        await messenger.handlePlatformMessage(
-          menu.name,
-          const StandardMethodCodec().encodeMethodCall(
-            MethodCall('action', {'id': request['id'], 'item': item['id']}),
-          ),
-          (_) {},
-        );
-        await tester.pump();
+  testWidgets('the Flutter selection menu copies the selected OTP', (
+    tester,
+  ) async {
+    String? copied;
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map)['text'] as String;
       }
+      if (call.method == 'Clipboard.hasStrings') return {'value': false};
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    final controller = TextEditingController(text: '1234');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(HeroInputOtp(controller: controller)));
 
-      await useMenu('selectAll');
-      expect(
-        controller.selection,
-        const TextSelection(baseOffset: 0, extentOffset: 4),
-      );
-      controller.selection = const TextSelection(
-        baseOffset: 0,
-        extentOffset: 2,
-      );
-      await tester.pump();
-      expect(
-        (requests.last['items'] as List).cast<Map>().map(
-          (item) => item['type'],
-        ),
-        contains('selectAll'),
-      );
-      await useMenu('copy');
-      expect(copied, '12');
-      expect(controller.selection.isCollapsed, isTrue);
-    },
-    variant: const TargetPlatformVariant({TargetPlatform.android}),
-  );
+    await tester.longPressAt(tester.getCenter(find.text('1')));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(
+      controller.selection,
+      const TextSelection(baseOffset: 0, extentOffset: 4),
+    );
+    await tester.tap(find.text('Copy'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(copied, '1234');
+  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
   testWidgets('OTP imperative entry extracts, completes, and clears a code', (
     tester,

@@ -271,7 +271,7 @@ void main() {
   );
 
   testWidgets(
-    'Button uses native label metrics and honors explicit emphasis',
+    'Button uses themed label metrics and honors explicit emphasis',
     (tester) async {
       const density = 2.625;
       const scale = 1.3;
@@ -325,13 +325,10 @@ void main() {
             label.textScaler.scale(labelStyle.fontSize!) * density;
         final scaledSize = fontSize * scale * density;
         final scaledLineHeight = lineHeight * scale * density;
-        expect(
-          paintedSize,
-          closeTo(android ? scaledSize.ceil() : scaledSize, .001),
-        );
+        expect(paintedSize, closeTo(scaledSize, .001));
         expect(
           paintedSize * labelStyle.height!,
-          closeTo(android ? scaledLineHeight.ceil() : scaledLineHeight, .001),
+          closeTo(scaledLineHeight, .001),
         );
       }
       expect(paragraph('Emphasized').text.style?.fontWeight, FontWeight.w700);

@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
-import 'android_text_layout.dart';
 import 'animated_wrap.dart';
 import 'layout_transition.dart';
 import 'field_parts.dart';
@@ -458,7 +457,7 @@ class _Tag extends StatelessWidget {
         child: Padding(
           padding: labelPadding,
           child: body == null
-              ? AndroidTextLayout(label, style: textStyle)
+              ? Text(label, style: textStyle)
               : DefaultTextStyle.merge(style: textStyle, child: body),
         ),
       ),

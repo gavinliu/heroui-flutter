@@ -362,23 +362,16 @@ class _ShowcaseGalleryState extends State<_ShowcaseGallery> {
     final platform = Theme.of(context).platform;
     final android = !kIsWeb && platform == TargetPlatform.android;
     final ios = !kIsWeb && platform == TargetPlatform.iOS;
-    final phone = android || ios;
     final media = MediaQuery.of(context);
-    // React Native's Android text spans size the font in whole device pixels.
-    final chipFontSize =
-        (12 * media.devicePixelRatio).ceil() / media.devicePixelRatio;
     final chipLabelStyle = android
         ? _previewPlatformLabelStyle(
-            TextStyle(fontSize: chipFontSize, height: 16 / chipFontSize),
+            const TextStyle(fontSize: 12, height: 16 / 12),
           )
         : null;
     final screenHeight = media.size.height;
-    const clamping = ClampingScrollPhysics();
-    final basePhysics = android
-        ? const _AndroidSnapScrollPhysics()
-        : ios
-        ? const _ShowcaseIosScrollPhysics(parent: clamping)
-        : clamping;
+    const basePhysics = _ShowcaseIosScrollPhysics(
+      parent: ClampingScrollPhysics(),
+    );
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -388,21 +381,18 @@ class _ShowcaseGalleryState extends State<_ShowcaseGallery> {
             key: const ValueKey('showcase-pages'),
             controller: _pages,
             scrollDirection: Axis.vertical,
-            pageSnapping: !phone,
-            dragStartBehavior: phone
+            pageSnapping: !ios,
+            dragStartBehavior: ios
                 ? DragStartBehavior.down
                 : DragStartBehavior.start,
-            scrollBehavior: phone ? const _PreviewListScrollBehavior() : null,
-            physics: phone
+            scrollBehavior: ios ? const _PreviewListScrollBehavior() : null,
+            physics: ios
                 ? _PreviewTouchSlopPhysics(
                     dragStart: _dragStart,
-                    touchSlop: ios
-                        ? _previewListTouchSlop
-                        : media.gestureSettings.touchSlop ?? 8,
-                    discardMove: android,
+                    touchSlop: _previewListTouchSlop,
                     parent: basePhysics,
                   )
-                : basePhysics,
+                : null,
             itemCount: _showcases.length,
             itemBuilder: (context, index) {
               final item = _showcases[index];

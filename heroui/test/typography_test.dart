@@ -40,16 +40,11 @@ void main() {
     }
   });
 
-  testWidgets('Android text rounds scaled sizes to physical pixels', (
-    tester,
-  ) async {
+  testWidgets('Paragraphs inherit logical font and line sizes', (tester) async {
     const caption =
         'Message and data rates may apply.\nSecond line.\nThird line.';
     const density = 2.625;
-    for (final (scale, fontPixels, linePixels) in [
-      (1.0, 32, 53),
-      (1.3, 41, 69),
-    ]) {
+    for (final scale in [1.0, 1.3]) {
       await tester.pumpWidget(
         MaterialApp(
           home: MediaQuery(
@@ -71,11 +66,14 @@ void main() {
       final style = paragraph.text.style!;
       final paintScale = paragraph.getTransformTo(null).entry(0, 0);
       final size = paragraph.textScaler.scale(style.fontSize!) * paintScale;
-      expect(size * density, closeTo(fontPixels, .01));
-      expect(size * style.height! * density, closeTo(linePixels, .01));
+      expect(size * density, closeTo(12 * scale * density, .01));
+      expect(
+        size * style.height! * density,
+        closeTo(20 * scale * density, .01),
+      );
       expect(
         tester.getRect(find.text(caption)).height * density,
-        closeTo(3 * linePixels, .02),
+        closeTo(3 * 20 * scale * density, 4),
       );
     }
   }, variant: const TargetPlatformVariant({TargetPlatform.android}));

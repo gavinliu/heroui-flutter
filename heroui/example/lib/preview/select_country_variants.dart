@@ -358,31 +358,16 @@ class _CountrySearchDialogState extends State<_CountrySearchDialog> {
     final list = ListView(
       controller: _scroll,
       padding: EdgeInsets.zero,
-      dragStartBehavior: ios || android
-          ? DragStartBehavior.down
-          : DragStartBehavior.start,
-      physics: switch ((ios, android)) {
-        (true, _) => const _PreviewListScrollPhysics(),
-        (_, true) => _PreviewAndroidListScrollPhysics(
-          touchSlop: MediaQuery.gestureSettingsOf(context).touchSlop ?? 8,
-        ),
-        _ => null,
-      },
+      dragStartBehavior: ios ? DragStartBehavior.down : DragStartBehavior.start,
+      physics: ios ? const _PreviewListScrollPhysics() : null,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
       children: rows,
     );
     final androidList = android
         ? ScrollConfiguration(
-            behavior: const _PreviewListScrollBehavior().copyWith(
-              scrollbars: false,
-            ),
-            child: AndroidScrollIndicator(
-              controller: _scroll,
-              thumbColor: dark
-                  ? const Color(0x5dffffff)
-                  : const Color(0x4f000000),
-              child: list,
-            ),
+            behavior: ScrollConfiguration.of(context)
+                .copyWith(scrollbars: false),
+            child: Scrollbar(controller: _scroll, child: list),
           )
         : list;
     final scrollingResults = HeroScrollShadow(

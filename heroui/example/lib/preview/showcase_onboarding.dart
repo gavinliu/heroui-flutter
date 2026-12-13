@@ -66,7 +66,6 @@ class _MarqueeShowcase extends StatelessWidget {
                   children: [
                     _PreviewText(
                       'LESSON 1',
-                      layoutInDevicePixels: true,
                       style: _previewPlatformLabelStyle(
                         TextStyle(
                           color: tokens.muted,
@@ -79,7 +78,6 @@ class _MarqueeShowcase extends StatelessWidget {
                     ),
                     _PreviewText(
                       'Setting Up a Show',
-                      layoutInDevicePixels: true,
                       textAlign: TextAlign.start,
                       style: _previewPlatformLabelStyle(
                         TextStyle(
@@ -90,10 +88,9 @@ class _MarqueeShowcase extends StatelessWidget {
                         ),
                       ),
                     ),
-                    AndroidParagraphText(
+                    _PreviewText(
                       "It's fast and simple, and we've got a few pointers to help you get started successfully.",
                       textAlign: TextAlign.center,
-                      layoutInDevicePixels: true,
                       style: TextStyle(
                         color: tokens.foreground.withValues(alpha: .75),
                         fontSize: 16,
@@ -127,7 +124,6 @@ class _MarqueeShowcase extends StatelessWidget {
                     onPressed: _sampleAction,
                     child: _PreviewText(
                       'Next',
-                      layoutInDevicePixels: true,
                       style: _previewPlatformLabelStyle(
                         TextStyle(
                           fontSize: 18,
@@ -318,10 +314,7 @@ class _OnboardingPanRecognizer extends PanGestureRecognizer {
     minFlingVelocity = 0;
     maxFlingVelocity = double.infinity;
     onlyAcceptDragOnThreshold = true;
-    velocityTrackerBuilder = (event) =>
-        android && event.kind == PointerDeviceKind.touch
-        ? AndroidScrollVelocityTracker(event.kind)
-        : VelocityTracker.withKind(event.kind);
+    velocityTrackerBuilder = (event) => VelocityTracker.withKind(event.kind);
   }
 
   final _origins = <int, Offset>{};
@@ -642,9 +635,6 @@ class _OnboardingPreviewCard extends StatelessWidget {
     final tokens = HeroTheme.of(context);
     final dark = HeroTheme.brightnessOf(context) == Brightness.dark;
     final ios = Theme.of(context).platform == TargetPlatform.iOS;
-    final scaler = _previewTextScaler(context, double.infinity);
-    final androidScaler = scaler is AndroidTextScaler ? scaler : null;
-    final density = androidScaler?.devicePixelRatio ?? 1.0;
     final captionStyle = TextStyle(
       color: tokens.muted,
       fontSize: 16,
@@ -665,8 +655,7 @@ class _OnboardingPreviewCard extends StatelessWidget {
           TextSpan(text: ' • ${item.brand}'),
         ],
       ),
-      style: androidScaler?.roundStyle(captionStyle) ?? captionStyle,
-      textScaler: androidScaler == null ? null : TextScaler.linear(density),
+      style: captionStyle,
     );
     const imageRadius = BorderRadius.all(Radius.circular(12));
     final imageShape = ios
@@ -687,7 +676,6 @@ class _OnboardingPreviewCard extends StatelessWidget {
         children: [
           _PreviewText(
             item.title,
-            layoutInDevicePixels: true,
             style: _previewPlatformLabelStyle(
               TextStyle(
                 color: tokens.foreground,
@@ -697,10 +685,7 @@ class _OnboardingPreviewCard extends StatelessWidget {
               ),
             ),
           ),
-          if (density == 1)
-            caption
-          else
-            AndroidTextPixelLayout(density: density, child: caption),
+          caption,
         ],
       ),
       child: Padding(

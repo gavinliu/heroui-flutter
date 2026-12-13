@@ -64,13 +64,11 @@ Widget? resolveHeroThemeBackground(
   );
   if (layer != null &&
       identical(background, defaultHeroThemeBackground) &&
-      heroNativeGlassAvailable) {
-    // Compositing the fill in UIKit keeps the blur from sampling the edge of
-    // a separately painted Flutter shape.
+      heroUsesBlurredGlass) {
     final dark = HeroTheme.brightnessOf(context) == ui.Brightness.dark;
     return (
       const Color(0x00000000),
-      HeroIosBlurView(
+      HeroBlurView(
         intensity: 25,
         tint: dark ? HeroGlassTint.dark : HeroGlassTint.light,
         foregroundColor: fill,

@@ -1,22 +1,17 @@
-import 'dart:math' as math;
-
 import 'package:flutter/cupertino.dart'
     show CupertinoTheme, NoDefaultCupertinoThemeData;
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'android_paragraph_layout.dart';
-import 'android_text_scaler.dart';
 import 'dialog_exit_focus.dart';
-import 'layout_transition.dart';
 import 'field_parts.dart';
 import 'field_shadow.dart';
 import 'glass_view.dart';
 import 'ios_selection_handles.dart';
 import 'ios_text_layout.dart';
 import 'ios_version.dart';
+import 'layout_transition.dart';
 import 'surface.dart';
 import 'theme.dart';
 import 'theme_background.dart';
@@ -156,17 +151,8 @@ class HeroInput extends StatelessWidget {
   final Widget? background;
 
   @override
-  Widget build(BuildContext context) => _InputLayout(
-    input: this,
-    retainsFocusOutline: DialogExitFocus.wasFocused(context),
-  );
-
-  Widget _buildEditor(
-    BuildContext context, {
-    required bool retainsFocusOutline,
-    int? androidLinePixels,
-    ValueChanged<String>? handleChanged,
-  }) {
+  Widget build(BuildContext context) {
+    final retainsFocusOutline = DialogExitFocus.wasFocused(context);
     final t = HeroTheme.of(context);
     final platform = Theme.of(context).platform;
     final ios = platform == TargetPlatform.iOS;
@@ -195,38 +181,29 @@ class HeroInput extends StatelessWidget {
         iosSingleLine &&
         (iosEditorScaler ?? MediaQuery.textScalerOf(context)).scale(fontSize) >=
             28;
-    final androidLine = android && !kIsWeb && maxLines == 1 && height == null
-        ? _androidInputLine(
-            MediaQuery.of(context),
-            fontSize,
-            focusWidth,
-            androidLinePixels,
-          )
-        : null;
     final lineHeight = textArea ? (android ? 20.5 : 17.0) : 24.0;
     // The native single-line UITextField supplies its own intrinsic line
     // height. The input style sets a 48-point minimum and no vertical padding.
     final topPadding = iosSingleLine
         ? 0.0
-        : androidLine?.top ?? (textArea ? (android ? 9.5 : 8.0) : 12.0);
-    final bottomPadding = iosSingleLine
-        ? 0.0
-        : androidLine?.bottom ?? (textArea ? 8.0 : 12.0);
+        : textArea && android
+        ? 9.5
+        : mobile
+        ? 8.0
+        : 12.0;
+    final bottomPadding = iosSingleLine ? 0.0 : (mobile ? 8.0 : 12.0);
     final fill = primary ? t.field : t.neutral;
     final layer = resolveHeroThemeBackground(
       context,
       background,
       fallbackColor: fill,
     );
-    // Compose the native text field's translucent fill in the same UIKit
-    // view as its blur. A Flutter overlay surface blends these colors in a
-    // different color space on iOS.
-    final usesUIKitFill =
-        heroNativeGlassAvailable &&
+    final usesGlassFill =
+        heroUsesBlurredGlass &&
         layer != null &&
         identical(background, defaultHeroThemeBackground);
     // UIKit applies the disabled opacity after composing the field and shadow.
-    final fadeIosField = ios && !enabled && !usesUIKitFill;
+    final fadeIosField = ios && !enabled && !usesGlassFill;
     final shadow = primary && (android || !dark)
         ? (fadeIosField ? 1.0 : opacity)
         : 0.0;
@@ -282,8 +259,8 @@ class HeroInput extends StatelessWidget {
                         ? RoundedSuperellipseBorder(borderRadius: radius)
                         : RoundedRectangleBorder(borderRadius: radius),
                   ),
-                  child: usesUIKitFill
-                      ? HeroIosBlurView(
+                  child: usesGlassFill
+                      ? HeroBlurView(
                           intensity: 25,
                           tint: dark ? HeroGlassTint.dark : HeroGlassTint.light,
                           foregroundColor: fieldColor(fill),
@@ -298,7 +275,7 @@ class HeroInput extends StatelessWidget {
       // The shadow belongs to the field exterior in every Flutter version.
       final painted = mobile
           ? CustomPaint(
-              painter: shadow > 0 && !usesUIKitFill
+              painter: shadow > 0 && !usesGlassFill
                   ? _EditorShadow(radius, continuous: ios, opacity: shadow)
                   : null,
               child: surface,
@@ -324,22 +301,9 @@ class HeroInput extends StatelessWidget {
           ? (usesDisplayFont ? 'CupertinoSystemDisplay' : 'CupertinoSystemText')
           : null,
       fontSize: fontSize,
-      height: iosSingleLine
-          ? kTextHeightNone
-          : androidLine?.heightFactor ?? lineHeight / fontSize,
+      height: iosSingleLine ? kTextHeightNone : lineHeight / fontSize,
       letterSpacing: mobile ? 0 : null,
     );
-    // The native line already includes fallback glyph metrics. Constrain the
-    // hint to that line just as EditableText does for the typed value.
-    final measuredHint = androidLinePixels == null || placeholder == null
-        ? null
-        : Text(
-            placeholder!,
-            style: style.copyWith(color: fieldColor(t.muted)),
-            strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          );
     final input = _HeroFormEditor(
       semanticLabel: semanticLabel,
       description: description,
@@ -350,12 +314,12 @@ class HeroInput extends StatelessWidget {
       selectionColor: selectionColor,
       captionTextScaler: captionTextScaler,
       errorTextScaler: errorTextScaler,
-      editorTextScaler: androidLine?.scaler ?? iosEditorScaler,
+      editorTextScaler: iosEditorScaler,
       controller: controller,
       initialValue: initialValue,
       focusNode: focusNode,
       statesController: statesController,
-      onChanged: handleChanged ?? onChanged,
+      onChanged: onChanged,
       onFieldSubmitted: onSubmitted,
       onSaved: onSaved,
       validator: validator,
@@ -373,9 +337,6 @@ class HeroInput extends StatelessWidget {
       scrollController: scrollController,
       scrollPhysics: scrollPhysics,
       scrollPadding: scrollPadding,
-      dragStartBehavior: android && textArea
-          ? DragStartBehavior.down
-          : DragStartBehavior.start,
       clipBehavior: clipAtFieldEdge ? Clip.none : Clip.hardEdge,
       textAlignVertical: textAlignVertical,
       textInputAction:
@@ -400,10 +361,7 @@ class HeroInput extends StatelessWidget {
       style: style,
       decoration: InputDecoration(
         isDense: iosSingleLine ? false : null,
-        maintainHintSize: androidLine == null,
-        hint: measuredHint,
-        hintText: measuredHint == null ? placeholder : null,
-        hintMaxLines: androidLine == null ? null : 1,
+        hintText: placeholder,
         prefixIcon: leading,
         prefixIconConstraints: leadingConstraints,
         suffixIconConstraints: trailingConstraints,
@@ -414,7 +372,7 @@ class HeroInput extends StatelessWidget {
               )
             : trailing ?? readOnlyIcon,
         hintStyle: TextStyle(color: fieldColor(t.muted)),
-        filled: !usesUIKitFill,
+        filled: !usesGlassFill,
         fillColor: fieldColor(fill),
         border: resting,
         enabledBorder: resting,
@@ -439,146 +397,6 @@ class HeroInput extends StatelessWidget {
     // HeroControlScope preserves ambient Directionality for the slots. Keep
     // the editor at the same tree position when a slot is added or removed.
     return HeroControlScope(child: input);
-  }
-}
-
-({AndroidTextScaler scaler, double heightFactor, double top, double bottom})
-_androidInputLine(
-  MediaQueryData media,
-  double fontSize,
-  double borderWidth,
-  int? measuredPixels,
-) {
-  final density = media.devicePixelRatio;
-  final scaler = AndroidTextScaler(media.textScaler, density);
-  final scaledSize = scaler.scale(fontSize);
-  final lineHeight = measuredPixels == null
-      ? scaler.lineHeightWithFontPadding(fontSize)
-      : measuredPixels / density;
-  final insets = scaler.defaultEditTextPadding;
-  final top = insets.top + borderWidth;
-  final bottom = insets.bottom + borderWidth;
-  final minimumHeightInset =
-      math.max(0.0, 48 - (lineHeight + top + bottom)) / 2;
-  // Flutter rounds the rendered line to a logical pixel. Keep that rounding
-  // in the insets so the outer box still follows Android's physical metrics.
-  final roundingInset = (lineHeight - lineHeight.roundToDouble()) / 2;
-  return (
-    scaler: scaler,
-    heightFactor: scaledSize == 0 ? 1 : lineHeight / scaledSize,
-    top: top + minimumHeightInset + roundingInset,
-    bottom: bottom + minimumHeightInset + roundingInset,
-  );
-}
-
-class _InputLayout extends StatefulWidget {
-  const _InputLayout({required this.input, required this.retainsFocusOutline});
-
-  final HeroInput input;
-  final bool retainsFocusOutline;
-
-  @override
-  State<_InputLayout> createState() => _InputLayoutState();
-}
-
-class _InputLayoutState extends State<_InputLayout> {
-  late String _text;
-  bool _measureAndroidLine = false;
-  ({String text, int fontSize})? _request;
-  int? _linePixels;
-
-  @override
-  void initState() {
-    super.initState();
-    final input = widget.input;
-    _text = input.controller?.text ?? input.initialValue ?? '';
-    input.controller?.addListener(_controllerChanged);
-  }
-
-  @override
-  void didUpdateWidget(_InputLayout oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final oldController = oldWidget.input.controller;
-    final controller = widget.input.controller;
-    if (oldController != controller) {
-      oldController?.removeListener(_controllerChanged);
-      // TextFormField retains the last value when switching to its controller.
-      _text = controller?.text ?? oldController!.text;
-      controller?.addListener(_controllerChanged);
-    }
-  }
-
-  @override
-  void dispose() {
-    widget.input.controller?.removeListener(_controllerChanged);
-    super.dispose();
-  }
-
-  String? _textForMeasurement(String value) {
-    final input = widget.input;
-    final visible = value.isEmpty
-        ? input.placeholder ?? ''
-        : input.obscureText
-        ? ''
-        : value;
-    // ASCII uses the Roboto bounds and needs no round trip to Android.
-    return visible.codeUnits.any((unit) => unit > 0x7f) ? visible : null;
-  }
-
-  void _controllerChanged() => _updateText(widget.input.controller!.text);
-
-  void _updateText(String value) {
-    final previous = _text;
-    _text = value;
-    if (_measureAndroidLine &&
-        _textForMeasurement(value) != _textForMeasurement(previous)) {
-      setState(() {});
-    }
-  }
-
-  void _handleChanged(String value) {
-    _updateText(value);
-    widget.input.onChanged?.call(value);
-  }
-
-  Future<void> _measure(({String text, int fontSize}) request) async {
-    final pixels = await measureAndroidInputLine(
-      request.text,
-      request.fontSize,
-    );
-    if (mounted && identical(_request, request) && pixels != _linePixels) {
-      setState(() => _linePixels = pixels);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final input = widget.input;
-    _measureAndroidLine =
-        !kIsWeb &&
-        Theme.of(context).platform == TargetPlatform.android &&
-        input.maxLines == 1 &&
-        input.height == null;
-    ({String text, int fontSize})? request;
-    final text = _measureAndroidLine ? _textForMeasurement(_text) : null;
-    if (text != null) {
-      final media = MediaQuery.of(context);
-      final density = media.devicePixelRatio;
-      final scaler = AndroidTextScaler(media.textScaler, density);
-      final fontSize = (scaler.scale(_mobileInputFontSize) * density).round();
-      if (fontSize > 0) request = (text: text, fontSize: fontSize);
-    }
-    if (_request != request) {
-      if (_request?.fontSize != request?.fontSize) _linePixels = null;
-      _request = request;
-      if (request != null) _measure(request);
-    }
-    return input._buildEditor(
-      context,
-      retainsFocusOutline: widget.retainsFocusOutline,
-      androidLinePixels: _linePixels,
-      handleChanged: _handleChanged,
-    );
   }
 }
 
@@ -654,7 +472,6 @@ class _HeroFormEditor extends TextFormField {
     super.scrollController,
     super.scrollPhysics,
     super.scrollPadding,
-    super.dragStartBehavior,
     super.clipBehavior,
     super.textAlignVertical,
     super.textInputAction,

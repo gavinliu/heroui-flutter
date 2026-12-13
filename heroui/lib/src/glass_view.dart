@@ -1,17 +1,15 @@
 import 'dart:math' as math;
-import 'dart:ui' show ColorSpace;
+import 'dart:ui' show ColorSpace, ImageFilter;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/rendering.dart' show PlatformViewHitTestBehavior;
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'theme.dart';
 
-bool get heroNativeGlassAvailable =>
+bool get heroUsesBlurredGlass =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
-/// UIKit blur styles available on [HeroGlassView].
+/// Material tints available on [HeroGlassView].
 enum HeroGlassTint {
   extraLight,
   light,
@@ -37,8 +35,8 @@ enum HeroGlassTint {
 
 /// A frosted layer that fills its bounds behind [child].
 ///
-/// iOS uses a native blur. Other platforms composite [fallbackColor] over the
-/// theme background in linear-light sRGB and paint the resulting opaque color.
+/// On iOS the glass uses a Flutter backdrop filter. Other platforms composite
+/// [fallbackColor] over the theme background in linear-light sRGB.
 class HeroGlassView extends StatelessWidget {
   const HeroGlassView({
     super.key,
@@ -70,9 +68,9 @@ class HeroGlassView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Widget background;
-    if (heroNativeGlassAvailable && !forceFallbackColor) {
+    if (heroUsesBlurredGlass && !forceFallbackColor) {
       final brightness = HeroTheme.brightnessOf(context);
-      background = HeroIosBlurView(
+      background = HeroBlurView(
         intensity: intensity,
         tint:
             tint ??
@@ -129,8 +127,8 @@ Color flattenHeroGlassColor(Color foreground, Color background) {
   );
 }
 
-class HeroIosBlurView extends StatefulWidget {
-  const HeroIosBlurView({
+class HeroBlurView extends StatelessWidget {
+  const HeroBlurView({
     super.key,
     required this.intensity,
     required this.tint,
@@ -144,44 +142,55 @@ class HeroIosBlurView extends StatefulWidget {
   final Color? foregroundColor;
 
   @override
-  State<HeroIosBlurView> createState() => _IosGlassViewState();
-}
-
-class _IosGlassViewState extends State<HeroIosBlurView> {
-  static const _viewType = 'dev.heroui/glass_view';
-  MethodChannel? _channel;
-
-  Map<String, Object> get _configuration => {
-    'intensity': widget.intensity.clamp(1.0, 100.0),
-    'tint': widget.tint.name,
-    'sheetMaterial': widget.sheetMaterial,
-    if (widget.foregroundColor case final color?)
-      'foregroundColor': color
-          .withValues(colorSpace: ColorSpace.sRGB)
-          .toARGB32(),
-  };
-
-  @override
-  void didUpdateWidget(HeroIosBlurView oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.intensity != widget.intensity ||
-        oldWidget.tint != widget.tint ||
-        oldWidget.sheetMaterial != widget.sheetMaterial ||
-        oldWidget.foregroundColor != widget.foregroundColor) {
-      _channel?.invokeMethod<void>('configure', _configuration);
-    }
+  Widget build(BuildContext context) {
+    final strength = intensity.clamp(0.0, 100.0) / 100;
+    final dark = switch (tint) {
+      HeroGlassTint.dark ||
+      HeroGlassTint.systemUltraThinMaterialDark ||
+      HeroGlassTint.systemThinMaterialDark ||
+      HeroGlassTint.systemMaterialDark ||
+      HeroGlassTint.systemThickMaterialDark ||
+      HeroGlassTint.systemChromeMaterialDark => true,
+      HeroGlassTint.extraLight ||
+      HeroGlassTint.light ||
+      HeroGlassTint.systemUltraThinMaterialLight ||
+      HeroGlassTint.systemThinMaterialLight ||
+      HeroGlassTint.systemMaterialLight ||
+      HeroGlassTint.systemThickMaterialLight ||
+      HeroGlassTint.systemChromeMaterialLight => false,
+      _ => HeroTheme.brightnessOf(context) == Brightness.dark,
+    };
+    final opacity = switch (tint) {
+      HeroGlassTint.systemUltraThinMaterial ||
+      HeroGlassTint.systemUltraThinMaterialLight ||
+      HeroGlassTint.systemUltraThinMaterialDark => .22,
+      HeroGlassTint.systemThinMaterial ||
+      HeroGlassTint.systemThinMaterialLight ||
+      HeroGlassTint.systemThinMaterialDark => .30,
+      HeroGlassTint.systemThickMaterial ||
+      HeroGlassTint.systemThickMaterialLight ||
+      HeroGlassTint.systemThickMaterialDark => .56,
+      HeroGlassTint.prominent ||
+      HeroGlassTint.systemChromeMaterial ||
+      HeroGlassTint.systemChromeMaterialLight ||
+      HeroGlassTint.systemChromeMaterialDark => .65,
+      _ => .38,
+    };
+    final sigma = strength * (sheetMaterial ? 24 : 20);
+    final tintColor = (dark ? const Color(0xff18181b) : const Color(0xfffafafa))
+        .withValues(alpha: strength * (sheetMaterial ? .73 : opacity));
+    return ClipRect(
+      child: BackdropFilter(
+        enabled: strength > 0,
+        filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+        child: ColoredBox(
+          color: Color.alphaBlend(
+            foregroundColor ?? const Color(0x00000000),
+            tintColor,
+          ),
+          child: const SizedBox.expand(),
+        ),
+      ),
+    );
   }
-
-  @override
-  Widget build(BuildContext context) => UiKitView(
-    viewType: _viewType,
-    creationParams: _configuration,
-    creationParamsCodec: const StandardMessageCodec(),
-    hitTestBehavior: PlatformViewHitTestBehavior.transparent,
-    onPlatformViewCreated: (id) {
-      if (!mounted) return;
-      _channel = MethodChannel('$_viewType/$id');
-      _channel!.invokeMethod<void>('configure', _configuration);
-    },
-  );
 }
