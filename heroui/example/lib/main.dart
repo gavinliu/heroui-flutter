@@ -1,9 +1,98 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/cupertino.dart'
+    show
+        CupertinoAlertDialog,
+        CupertinoDialogAction,
+        CupertinoPageRoute,
+        CupertinoPageTransition,
+        CupertinoScrollbar,
+        CupertinoSheetRoute,
+        showCupertinoDialog;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart'
+    show BoxHitTestResult, OverflowBoxFit, RenderEditable, RenderProxyBox;
+import 'package:flutter/gestures.dart'
+    show
+        DeviceGestureSettings,
+        Drag,
+        DragStartBehavior,
+        EagerGestureRecognizer,
+        GestureBinding,
+        GestureDisposition,
+        GestureVelocityTrackerBuilder,
+        HitTestResult,
+        HorizontalDragGestureRecognizer,
+        IOSScrollViewFlingVelocityTracker,
+        MultitouchDragStrategy,
+        OneSequenceGestureRecognizer,
+        PanGestureRecognizer,
+        PointerCancelEvent,
+        PointerDeviceKind,
+        PointerDownEvent,
+        PointerEvent,
+        PointerMoveEvent,
+        PointerPanZoomEndEvent,
+        PointerPanZoomUpdateEvent,
+        PointerUpEvent,
+        TapGestureRecognizer,
+        VelocityEstimate,
+        VelocityTracker,
+        VerticalDragGestureRecognizer,
+        kPrimaryButton;
+import 'package:flutter/scheduler.dart'
+    show SchedulerBinding, Ticker, TickerCallback;
+import 'package:flutter/services.dart';
 // Keep the Flutter SDK import for compatibility with Flutter 3.32.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/physics.dart'
+    show
+        FrictionSimulation,
+        ScrollSpringSimulation,
+        Simulation,
+        SpringDescription;
 import 'package:heroui/heroui.dart';
+// The gallery exercises the same Android release physics as the components.
+// ignore: implementation_imports
+import 'package:heroui/src/android_scroll.dart'
+    show
+        AndroidFlingSimulation,
+        AndroidScrollPhysics,
+        AndroidScrollVelocityTracker;
+// Use the same Android indicator fade as the select component.
+// ignore: implementation_imports
+import 'package:heroui/src/android_scroll_indicator.dart';
+// ignore: implementation_imports
+import 'package:heroui/src/android_text_layout.dart'
+    show AndroidTextLayout, AndroidTextPixelLayout;
+// Measure the animated button's label with the component's Android rounding.
+// ignore: implementation_imports
+import 'package:heroui/src/android_text_scaler.dart';
+// ignore: implementation_imports
+import 'package:heroui/src/android_paragraph_layout.dart'
+    show AndroidParagraphText, wrapAndroidParagraphs;
+// Use the same Reanimated timing and spring cutoff as the components.
+// ignore: implementation_imports
+import 'package:heroui/src/animation_curve.dart';
+// Use the shared Select indicator in the searchable country dialog.
+// ignore: implementation_imports
+import 'package:heroui/src/check_mark.dart';
+// Match the description and error transitions in the inline validation demo.
+// ignore: implementation_imports
+import 'package:heroui/src/layout_transition.dart';
+// Custom toast samples keep the native overlay shadow on their own shapes.
+// ignore: implementation_imports
+import 'package:heroui/src/overlay_shadow.dart';
+// ignore: implementation_imports
+import 'package:heroui/src/spring_curve.dart';
+// Match the component library's iOS text rounding and Dynamic Type scale.
+// ignore: implementation_imports
+import 'package:heroui/src/ios_text_layout.dart'
+    show heroIosDynamicType, IosTextLayout;
 
 import 'catalog/scroll_shadow_demo.dart';
 import 'catalog/typography_demo.dart';
@@ -30,11 +119,67 @@ import 'catalog/separator_demo.dart';
 import 'catalog/radio_demo.dart';
 import 'catalog/slider_demo.dart';
 
-void main() {
+part 'preview/native_gallery.dart';
+part 'preview/ios_stack_route.dart';
+part 'preview/navigation_history.dart';
+part 'preview/toolbar_action.dart';
+part 'preview/android_navigation_title.dart';
+part 'preview/android_page_transitions.dart';
+part 'preview/theme_palettes.dart';
+part 'preview/preview_localizations.dart';
+part 'preview/component_variants.dart';
+part 'preview/button_and_spinner.dart';
+part 'preview/basic_variants.dart';
+part 'preview/boolean_variants.dart';
+part 'preview/chip_variants.dart';
+part 'preview/accordion_variants.dart';
+part 'preview/search_and_link.dart';
+part 'preview/input_keyboard.dart';
+part 'preview/tab_variants.dart';
+part 'preview/dialog_variants.dart';
+part 'preview/skeleton_variants.dart';
+part 'preview/alert_variants.dart';
+part 'preview/avatar_variants.dart';
+part 'preview/card_variants.dart';
+part 'preview/field_variants.dart';
+part 'preview/outline_icons.dart';
+part 'preview/selection_variants.dart';
+part 'preview/select_country_variants.dart';
+part 'preview/form_state_variants.dart';
+part 'preview/list_variants.dart';
+part 'preview/otp_and_slider_variants.dart';
+part 'preview/tag_and_pressable_variants.dart';
+part 'preview/sheet_variants.dart';
+part 'preview/menu_variants.dart';
+part 'preview/toast_variants.dart';
+part 'preview/showcase_gallery.dart';
+part 'preview/showcase_scroll_physics.dart';
+part 'preview/showcase_paywalls.dart';
+part 'preview/showcase_hero_paywall.dart';
+part 'preview/showcase_issue.dart';
+part 'preview/showcase_cooking.dart';
+part 'preview/showcase_onboarding.dart';
+part 'preview/showcase_raycast.dart';
+part 'preview/theme_samples.dart';
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Keep the public gallery immediately usable by browser assistive tools.
   if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
-  runApp(const GalleryApp());
+  final platform = defaultTargetPlatform;
+  final ios = !kIsWeb && platform == TargetPlatform.iOS;
+  final reduceMotion =
+      ios &&
+      await _previewPresentationAccessibility.invokeMethod<bool>(
+            'reduceMotion',
+          ) ==
+          true;
+  runApp(
+    GalleryApp(
+      useNativePreview: ios || (!kIsWeb && platform == TargetPlatform.android),
+      nativeReduceMotion: reduceMotion,
+    ),
+  );
 }
 
 enum Demo {
@@ -86,26 +231,114 @@ enum Demo {
 }
 
 class GalleryApp extends StatefulWidget {
-  const GalleryApp({super.key});
+  const GalleryApp({
+    super.key,
+    this.useNativePreview = false,
+    this.nativeReduceMotion = false,
+  });
+
+  final bool useNativePreview;
+  final bool nativeReduceMotion;
   @override
   State<GalleryApp> createState() => _GalleryAppState();
 }
 
 class _GalleryAppState extends State<GalleryApp> {
+  final _previewPalette = ValueNotifier(0);
+  final _previewHistory = _PreviewNavigationHistory();
+  final _toastTasks = _ToastTasks();
+  final _android = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  bool _modernAndroidTransitions = true;
+  Duration _androidBottomSlide = const Duration(milliseconds: 400);
   ThemeMode mode = ThemeMode.system;
+
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'HeroUI Flutter',
-    debugShowCheckedModeBanner: false,
-    themeMode: mode,
-    theme: ThemeData(useMaterial3: true, brightness: Brightness.light),
-    darkTheme: ThemeData(useMaterial3: true, brightness: Brightness.dark),
-    builder: (context, child) => HeroTheme(
-      mode: mode,
-      child: HeroToastHost(child: child!),
-    ),
-    home: Gallery(mode: mode, onMode: (value) => setState(() => mode = value)),
-  );
+  void initState() {
+    super.initState();
+    if (_android) unawaited(_readAndroidTransitionStyle());
+  }
+
+  Future<void> _readAndroidTransitionStyle() async {
+    final style = await _previewPresentationAccessibility
+        .invokeMapMethod<String, Object>('androidStackTransitions');
+    final modern = style?['modern'] as bool? ?? true;
+    final bottomSlide = Duration(
+      milliseconds: style?['bottomSlideMillis'] as int? ?? 400,
+    );
+    if (mounted &&
+        (modern != _modernAndroidTransitions ||
+            bottomSlide != _androidBottomSlide)) {
+      setState(() {
+        _modernAndroidTransitions = modern;
+        _androidBottomSlide = bottomSlide;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _previewPalette.dispose();
+    _previewHistory.entries.dispose();
+    _toastTasks.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const defaultTransitions = PageTransitionsTheme();
+    final transitions = widget.useNativePreview && _android
+        ? PageTransitionsTheme(
+            builders: {
+              ...defaultTransitions.builders,
+              TargetPlatform.android: _PreviewAndroidPageTransitions(
+                modern: _modernAndroidTransitions,
+                bottomSlideDuration: _androidBottomSlide,
+                palette: _previewPalette,
+              ),
+            },
+          )
+        : defaultTransitions;
+    return MaterialApp(
+      title: 'HeroUI Flutter',
+      debugShowCheckedModeBanner: false,
+      themeMode: mode,
+      theme: ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.light,
+        pageTransitionsTheme: transitions,
+      ),
+      darkTheme: ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.dark,
+        pageTransitionsTheme: transitions,
+      ),
+      builder: (context, child) {
+        final theme = HeroTheme(
+          mode: mode,
+          child: HeroToastHost(stacked: widget.useNativePreview, child: child!),
+        );
+        return widget.nativeReduceMotion
+            ? MediaQuery(
+                data: MediaQuery.of(context).copyWith(disableAnimations: true),
+                child: theme,
+              )
+            : theme;
+      },
+      home: widget.useNativePreview
+          ? _NativeGallery(
+              palette: _previewPalette,
+              history: _previewHistory,
+              onMode: (value) => setState(() => mode = value),
+            )
+          : Gallery(
+              mode: mode,
+              onMode: (value) => setState(() => mode = value),
+            ),
+      navigatorObservers: widget.useNativePreview
+          ? [_previewHistory]
+          : const [],
+    );
+  }
 }
 
 class Gallery extends StatefulWidget {
@@ -442,50 +675,7 @@ class _Detail extends StatelessWidget {
                   'Reveal more content through directional scroll-edge fading.',
               }, style: TextStyle(color: t.muted, height: 1.5, fontSize: 15)),
               const SizedBox(height: 26),
-              switch (demo) {
-                Demo.overview => _Overview(choose: choose),
-                Demo.button => const _Buttons(),
-                Demo.card => _Cards(openProfile: () => choose(Demo.form)),
-                Demo.textField => const _Fields(),
-                Demo.select => const _SelectDemo(),
-                Demo.surface => const _Surfaces(),
-                Demo.form => const ProfileForm(),
-                Demo.bottomSheet => const BottomSheetDemo(),
-                Demo.dialog => const DialogDemo(),
-                Demo.separator => const SeparatorDemo(),
-                Demo.checkbox => const CheckboxDemo(),
-                Demo.toggleSwitch => const SwitchDemo(),
-                Demo.radio => const HeroRadioDemo(),
-                Demo.slider => const SliderDemo(),
-                Demo.inputGroup => const InputGroupDemo(),
-                Demo.searchField => const SearchFieldDemo(),
-                Demo.textArea => const TextAreaDemo(),
-                Demo.inputOtp => const InputOtpDemo(),
-                Demo.controlField => const HeroControlFieldDemo(),
-                Demo.accordion => const AccordionDemo(),
-                Demo.popover => const PopoverDemo(),
-                Demo.listGroup => const ListGroupDemo(),
-                Demo.menu => const MenuDemo(),
-                Demo.tagGroup => const HeroTagGroupDemo(),
-                Demo.tabs => const HeroTabsDemo(),
-                Demo.alert => const AlertDemo(),
-                Demo.skeleton => const HeroSkeletonDemo(),
-                Demo.skeletonGroup => const HeroSkeletonGroupDemo(),
-                Demo.linkButton => const HeroLinkButtonDemo(),
-                Demo.toast => const Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    OverlayFeedbackDemo(),
-                    SizedBox(height: 20),
-                    ToastDemo(),
-                  ],
-                ),
-                Demo.avatar => const CatalogAvatarDemo(),
-                Demo.chip => const CatalogChipDemo(),
-                Demo.typography => const HeroTypographyDemo(),
-                Demo.scrollShadow => const ScrollShadowDemo(),
-                _ => _BuildingBlock(demo: demo),
-              },
+              _demoContent(demo, choose),
             ],
           ),
         ),
@@ -493,6 +683,47 @@ class _Detail extends StatelessWidget {
     );
   }
 }
+
+Widget _demoContent(Demo demo, ValueChanged<Demo> choose) => switch (demo) {
+  Demo.overview => _Overview(choose: choose),
+  Demo.button => const _Buttons(),
+  Demo.card => _Cards(openProfile: () => choose(Demo.form)),
+  Demo.textField => const _Fields(),
+  Demo.select => const _SelectDemo(),
+  Demo.surface => const _Surfaces(),
+  Demo.form => const ProfileForm(),
+  Demo.bottomSheet => const BottomSheetDemo(),
+  Demo.dialog => const DialogDemo(),
+  Demo.separator => const SeparatorDemo(),
+  Demo.checkbox => const CheckboxDemo(),
+  Demo.toggleSwitch => const SwitchDemo(),
+  Demo.radio => const HeroRadioDemo(),
+  Demo.slider => const SliderDemo(),
+  Demo.inputGroup => const InputGroupDemo(),
+  Demo.searchField => const SearchFieldDemo(),
+  Demo.textArea => const TextAreaDemo(),
+  Demo.inputOtp => const InputOtpDemo(),
+  Demo.controlField => const HeroControlFieldDemo(),
+  Demo.accordion => const AccordionDemo(),
+  Demo.popover => const PopoverDemo(),
+  Demo.listGroup => const ListGroupDemo(),
+  Demo.menu => const MenuDemo(),
+  Demo.tagGroup => const HeroTagGroupDemo(),
+  Demo.tabs => const HeroTabsDemo(),
+  Demo.alert => const AlertDemo(),
+  Demo.skeleton => const HeroSkeletonDemo(),
+  Demo.skeletonGroup => const HeroSkeletonGroupDemo(),
+  Demo.linkButton => const HeroLinkButtonDemo(),
+  Demo.toast => const Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [OverlayFeedbackDemo(), SizedBox(height: 20), ToastDemo()],
+  ),
+  Demo.avatar => const CatalogAvatarDemo(),
+  Demo.chip => const CatalogChipDemo(),
+  Demo.typography => const HeroTypographyDemo(),
+  Demo.scrollShadow => const ScrollShadowDemo(),
+  _ => _BuildingBlock(demo: demo),
+};
 
 class _Overview extends StatelessWidget {
   const _Overview({required this.choose});

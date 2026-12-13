@@ -19,6 +19,7 @@ class PopoverDemo extends StatelessWidget {
         alignment: AlignmentDirectional.centerStart,
         child: HeroPopover(
           presentation: HeroPopoverPresentation.sheet,
+          detents: const [.5, .9],
           semanticLabel: 'Workspace notes',
           triggerBuilder: (_, open, focus) => HeroButton(
             key: const ValueKey('catalog-popover-sheet-open'),
@@ -46,6 +47,7 @@ class PopoverDemo extends StatelessWidget {
                 child: HeroPopover(
                   semanticLabel: 'Workspace notes',
                   alignment: HeroPopoverAlignment.start,
+                  flipOnCollision: true,
                   triggerBuilder: (_, open, focus) => HeroButton(
                     key: const ValueKey('catalog-popover-anchored-open'),
                     focusNode: focus,

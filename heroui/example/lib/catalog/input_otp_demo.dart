@@ -41,6 +41,7 @@ class _InputOtpDemoState extends State<InputOtpDemo> {
           HeroInputOtp(
             length: 6,
             separatorAfter: 3,
+            characterSet: HeroInputOtpCharacterSet.digits,
             controller: _controller,
             focusNode: _focusNode,
             onChanged: (_) {

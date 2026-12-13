@@ -2,7 +2,7 @@
 
 A Flutter implementation of the HeroUI v3 design language. Start with the [package](heroui/README.md) or run the [gallery](heroui/example/README.md).
 
-The package and Gallery cover the 39 Free entries from HeroUI Native 1.1.1. The Gallery uses scoped light, dark and system themes, list-to-detail navigation on Android and iOS, a persistent sidebar on macOS, and a width-adaptive layout on Web. **Profile form** shows several components working together.
+The package covers the 39 Free entries from HeroUI Native 1.1.1. The Android and iOS example follows the Native preview, with a component catalog, paged usage variants, theme previews and six showcases. The macOS and Web gallery includes the **Profile form** and a width-adaptive catalog.
 
 See the [Free catalog matrix and acceptance record](heroui/example/FREE_CATALOG_ACCEPTANCE.md) for public APIs, platform evidence, and the intentional Flutter adaptations.
 

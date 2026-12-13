@@ -46,6 +46,7 @@ class _OverlayFeedbackDemoState extends State<OverlayFeedbackDemo> {
         HeroInputOtp(
           key: const ValueKey('verification-code-editor'),
           separatorAfter: 3,
+          characterSet: HeroInputOtpCharacterSet.digits,
           onComplete: (_) => _verified(context),
         ),
       ],

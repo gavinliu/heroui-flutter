@@ -60,7 +60,11 @@ void main() {
       if (usesSheet) {
         await _tap(tester, placeholder);
         expect(close, findsOneWidget);
-        expect(find.bySemanticsLabel('Resize sheet'), findsOneWidget);
+        final grabberLabel =
+            !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+            ? 'Drag handle'
+            : 'Resize sheet';
+        expect(find.bySemanticsLabel(grabberLabel), findsOneWidget);
         await _tap(tester, find.text('Unavailable'));
         expect(close, findsOneWidget);
         await _tap(tester, close);

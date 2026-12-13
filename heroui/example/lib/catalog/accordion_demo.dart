@@ -1,16 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:heroui/heroui.dart';
 
-class AccordionDemo extends StatefulWidget {
+class AccordionDemo extends StatelessWidget {
   const AccordionDemo({super.key});
-
-  @override
-  State<AccordionDemo> createState() => _AccordionDemoState();
-}
-
-class _AccordionDemoState extends State<AccordionDemo> {
-  Set<String> _single = {'sync'};
-  Set<String> _multiple = {'sync', 'downloads'};
 
   static const _items = [
     HeroAccordionItem(
@@ -40,18 +32,16 @@ class _AccordionDemoState extends State<AccordionDemo> {
       children: [
         Text('Single open · Default', style: labelStyle),
         const SizedBox(height: 8),
-        HeroAccordion<String>(
+        const HeroAccordion<String>(
           items: _items,
-          expandedValues: _single,
-          onChanged: (value) => setState(() => _single = value),
+          defaultExpandedValues: {'sync'},
         ),
         const SizedBox(height: 24),
         Text('Multiple open · Surface', style: labelStyle),
         const SizedBox(height: 8),
-        HeroAccordion<String>(
+        const HeroAccordion<String>(
           items: _items,
-          expandedValues: _multiple,
-          onChanged: (value) => setState(() => _multiple = value),
+          defaultExpandedValues: {'sync', 'downloads'},
           selectionMode: HeroAccordionSelectionMode.multiple,
           variant: HeroAccordionVariant.surface,
         ),

@@ -27,6 +27,54 @@ Finder option(String name) => find.ancestor(
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
+  testWidgets(
+    'Native preview: a reopened Accordion retains its outgoing paint',
+    (tester) async {
+      await tester.pumpWidget(const GalleryApp(useNativePreview: true));
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Components'));
+      await tap(tester, await revealCatalogEntry(tester, 'accordion'));
+      await tap(tester, find.byTooltip('Show variants'));
+      await tap(tester, find.text('Custom entering animation').hitTestable());
+
+      final order = find.text('How do I place an order?');
+      await tester.tap(order);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 88));
+      await tester.tap(order);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 56));
+      await tester.tap(order);
+      await tester.pump();
+
+      final snapshot = find.descendant(
+        of: find.byType(HeroAccordion<int>),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is RawImage && widget.opacity != null,
+        ),
+      );
+      expect(snapshot, findsOneWidget);
+      expect(find.textContaining('Add items to your cart'), findsOneWidget);
+      final image = tester.widget<RawImage>(snapshot).image!.clone();
+      try {
+        final pixels = (await image.toByteData())!;
+        var hasVisiblePixels = false;
+        for (var alpha = 3; alpha < pixels.lengthInBytes; alpha += 4) {
+          if (pixels.getUint8(alpha) > 0) {
+            hasVisiblePixels = true;
+            break;
+          }
+        }
+        expect(hasVisiblePixels, isTrue);
+      } finally {
+        image.dispose();
+      }
+
+      await tester.pumpAndSettle();
+      expect(snapshot, findsNothing);
+    },
+  );
+
   testWidgets('Native batch: all eight building-block demos render', (
     tester,
   ) async {
