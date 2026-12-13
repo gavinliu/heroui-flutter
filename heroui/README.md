@@ -5,8 +5,9 @@ A Flutter component library inspired by the HeroUI v3 design system. It is desig
 | Component | Public API |
 |---|---|
 | Theme | `HeroTheme`, `HeroTokens`: light, dark, system, subtree overrides |
+| Glass background | `HeroGlassView`, `HeroThemeBackground`: UIKit blur on iOS and opaque theme-color fallback elsewhere |
 | Button | `HeroButton`, `HeroButtonVariant`, `HeroSize`: action hierarchy, disabled and loading |
-| Card | `HeroCard`, `HeroCardVariant`: content, header and footer slots |
+| Card | `HeroCard`, `HeroCardVariant`, `HeroCardTitle`, `HeroCardDescription`: content, header and footer slots with themed text |
 | TextField | `HeroTextField`, `HeroFieldVariant`: native controller, validation, description, disabled and read-only |
 | Select | `HeroSelect<T>`, `HeroSelectOption<T>`, `HeroSelectPresentation`: controlled single or multiple selection with adaptive or explicit presentation |
 
@@ -31,13 +32,19 @@ Widget buildProfileCard(VoidCallback save) {
 
 Select defaults to a sheet on Android/iOS, and a popover on macOS or Web. On Web, a touch tap at a viewport under 600 logical pixels opens the sheet. An explicit `presentation` takes priority. Supply a stable `value`, a list with unique typed values, and an `onChanged` callback; a null callback disables the control.
 
+Set `HeroTheme(appearance: HeroThemeAppearance.glass, ...)` to use the glass background in Surface, Card, dialogs and popovers. Menus and Select use the same popup background. BottomSheet uses the platform sheet material, while Toast uses an opaque theme-color fill to keep overlapping notifications legible.
+
 ## Complete Free catalog
 
 The [Free catalog matrix](example/FREE_CATALOG_ACCEPTANCE.md) links all 39 entries to the public API and runnable Gallery. Composite items such as Radio and SubMenu are documented through RadioGroup and Menu.
 
 For an explicit Select dialog, set `useDialog: true` on either constructor. If you used the interim `HeroSelectPresentation.dialog` enum case, replace that argument with `useDialog: true`; the restored three-case enum supports existing exhaustive switches.
 
-`HeroBottomSheet`, `HeroPopover`, and `HeroDialog` are also available independently of Select. For notifications spanning screens and modal routes, mount `HeroToastHost` above the Navigator:
+An anchored Select sizes to its options by default. Set `popoverWidthMode` to `HeroPopoverWidth.trigger` to match the trigger or `HeroPopoverWidth.full` to fill the available width. Set `popoverWidth` to use a fixed width. The viewport caps all three modes.
+
+`HeroBottomSheet`, `HeroPopover`, and `HeroDialog` are also available independently of Select. Bottom sheets accept fractional detents alongside `HeroSheetDetent.auto` and `HeroSheetDetent.peek`. Use `HeroBottomSheet.motionOf(context)` inside a sheet to drive animations from its position. Register route builders in `HeroNamedSheetHost` to present, resize, or dismiss a sheet by name.
+
+For notifications spanning screens and modal routes, mount `HeroToastHost` above the Navigator.
 
 ```dart
 MaterialApp(
@@ -47,6 +54,8 @@ MaterialApp(
 ```
 
 Call `HeroToastHost.of(context).show('Saved')` from a screen or an overlay. The host displays a bounded set of notifications, retains a bounded FIFO waiting queue, and does not autofocus a toast. Look up the controller from the caller's `BuildContext` when showing a notification to use that subtree's theme. While a modal has focus, use `Alt+Shift+F8` to run the first visible notification action and `Alt+Shift+F9` to dismiss the first visible closable notification. These commands leave focus in the active route.
+
+Set `stacked: true` to layer notifications behind the newest visible toast. Use `contentBuilder` on `show` to render a custom card with the host's placement and dismissal behavior.
 
 ## Run the gallery
 
@@ -89,7 +98,9 @@ HeroSelect<String>.multiple(
 )
 ```
 
-Multi-select stays open after a toggle. Pass `useDialog: true` to
-`HeroSelect<T>` or `HeroSelect<T>.multiple` to request an explicit dialog.
+Multi-select stays open after a toggle by default. Set `closeOnPress` on an
+individual `HeroSelectOption<T>` to choose whether it dismisses the list.
+Pass `useDialog: true` to `HeroSelect<T>` or `HeroSelect<T>.multiple` to
+request an explicit dialog.
 Otherwise, `presentation` retains its three choices: adaptive (the default),
 popover, and bottom sheet.

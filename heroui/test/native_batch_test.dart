@@ -11,6 +11,15 @@ const options = [
   HeroSelectOption(3, 'Unavailable', group: 'Other', enabled: false),
 ];
 
+final _selectionMarks = find.descendant(
+  of: find.byWidgetPredicate(
+    (widget) => widget is Semantics && widget.properties.selected == true,
+  ),
+  matching: find.byWidgetPredicate(
+    (widget) => widget is CustomPaint && widget.size == const Size.square(16),
+  ),
+);
+
 void main() {
   for (final (name, mode, useDialog) in [
     ('popover', HeroSelectPresentation.popover, false),
@@ -63,15 +72,18 @@ void main() {
           {1},
         ]);
         expect(find.text('Timing'), findsOneWidget);
-        expect(find.byIcon(Icons.check), findsOneWidget);
+        expect(_selectionMarks, findsOneWidget);
         await tester.tap(find.text('Color').last);
         await tester.pumpAndSettle();
         expect(updates, [
           {1},
           {1, 2},
         ]);
-        expect(find.text('Motion, Color', skipOffstage: false), findsOneWidget);
-        expect(find.byIcon(Icons.check), findsNWidgets(2));
+        expect(
+          find.text('Motion and Color', skipOffstage: false),
+          findsOneWidget,
+        );
+        expect(_selectionMarks, findsNWidgets(2));
         await tester.tap(find.text('Motion').last);
         await tester.pumpAndSettle();
         expect(values, {2});
@@ -130,11 +142,11 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(values, {1, 2});
-    expect(find.byIcon(Icons.check), findsNWidgets(2));
+    expect(_selectionMarks, findsNWidgets(2));
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(focus.hasFocus, isTrue);
-    expect(find.text('Motion, Color'), findsOneWidget);
+    expect(find.text('Motion and Color'), findsOneWidget);
   });
 
   testWidgets('standalone controls honor theme and work in Cupertino', (

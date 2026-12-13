@@ -301,22 +301,47 @@ void main() {
     const picker = ValueKey('card-picker');
     const paint = ValueKey('field-paint');
     final capture = find.byKey(paint);
+    const scopedBorder = Color(0xffa678be);
     for (final (
           mode,
+          light,
           expectedBorder,
           expectedSurface,
           expectedInputFill,
           expectedInputEdge,
         )
         in [
-          (ThemeMode.light, 0xdedee0ff, 0xffffffff, 0xebebecff, 0xebebecff),
-          (ThemeMode.dark, 0x28282cff, 0x18181bff, 0x27272aff, 0x27272aff),
+          (
+            ThemeMode.light,
+            null,
+            0xdedee0ff,
+            0xffffffff,
+            0xebebecff,
+            0xebebecff,
+          ),
+          (
+            ThemeMode.dark,
+            null,
+            0x28282cff,
+            0x18181bff,
+            0x27272aff,
+            0x27272aff,
+          ),
+          (
+            ThemeMode.light,
+            HeroTokens.light.copyWith(fieldBorder: scopedBorder),
+            0xa678beff,
+            0xffffffff,
+            0xebebecff,
+            0xa678beff,
+          ),
         ]) {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
             body: HeroTheme(
               mode: mode,
+              light: light,
               child: Center(
                 child: SizedBox(
                   width: 280,

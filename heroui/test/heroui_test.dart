@@ -20,6 +20,13 @@ Widget material(Widget child) => MaterialApp(
   ),
 );
 
+Finder _selectMark(int value) => find.descendant(
+  of: find.byKey(ValueKey(value)),
+  matching: find.byWidgetPredicate(
+    (widget) => widget is CustomPaint && widget.size == const Size.square(16),
+  ),
+);
+
 void main() {
   testWidgets('subtree accent and light/dark/system resolve independently', (
     tester,
@@ -407,7 +414,7 @@ void main() {
       await tester.tap(find.text('Select an option'));
       await tester.pumpAndSettle();
       expect(
-        find.bySemanticsLabel('Resize sheet'),
+        find.bySemanticsLabel(RegExp(r'^(Resize sheet|Drag handle)$')),
         presentation == HeroSelectPresentation.bottomSheet
             ? findsOneWidget
             : findsNothing,
@@ -423,7 +430,7 @@ void main() {
 
       await tester.tap(find.text('Two'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.check));
+      await tester.tap(_selectMark(2));
       await tester.pumpAndSettle();
       expect(changes, [2]);
     }, variant: TargetPlatformVariant({platform}));
@@ -444,6 +451,7 @@ void main() {
                   options: options,
                   value: 2,
                   presentation: HeroSelectPresentation.popover,
+                  popoverWidthMode: HeroPopoverWidth.trigger,
                   onChanged: (_) {},
                 ),
               ),
@@ -456,7 +464,7 @@ void main() {
       await tester.tap(find.text('Two'));
       await tester.pumpAndSettle();
 
-      final checkmark = tester.getRect(find.byIcon(Icons.check));
+      final checkmark = tester.getRect(_selectMark(2));
       expect(
         checkmark.right,
         inInclusiveRange(trigger.right - 22, trigger.right),
