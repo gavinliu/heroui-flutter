@@ -57,6 +57,78 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+  assets:
+    - assets/native/
+    - assets/fonts/Inter-OFL.txt
+    - assets/fonts/SNPro-OFL.txt
+    - assets/fonts/Saira-OFL.txt
+    - assets/fonts/SpaceGrotesk-OFL.txt
+    - assets/fonts/PreviewControlIcons-LICENSE.txt
+  fonts:
+    - family: PreviewAntDesign
+      fonts:
+        - asset: assets/fonts/PreviewAntDesign.ttf
+    - family: PreviewEntypo
+      fonts:
+        - asset: assets/fonts/PreviewEntypo.ttf
+    - family: PreviewFeather
+      fonts:
+        - asset: assets/fonts/PreviewFeather.ttf
+    - family: PreviewMaterialCommunity
+      fonts:
+        - asset: assets/fonts/PreviewMaterialCommunity.ttf
+    - family: PreviewIonicons
+      fonts:
+        - asset: assets/fonts/PreviewIonicons.ttf
+    - family: PreviewClassicGlyphs
+      fonts:
+        - asset: assets/fonts/PreviewClassicGlyphs.ttf
+    - family: PreviewSolidGlyphs
+      fonts:
+        - asset: assets/fonts/PreviewSolidGlyphs.ttf
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter_400Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter_500Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter_600SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter_700Bold.ttf
+          weight: 700
+    - family: InterSemiBold
+      fonts:
+        - asset: assets/fonts/Inter_600SemiBold.ttf
+    - family: SNPro
+      fonts:
+        - asset: assets/fonts/SNPro_400Regular.ttf
+          weight: 400
+        - asset: assets/fonts/SNPro_500Medium.ttf
+          weight: 500
+        - asset: assets/fonts/SNPro_600SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/SNPro_700Bold.ttf
+          weight: 700
+    - family: Saira
+      fonts:
+        - asset: assets/fonts/Saira_400Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Saira_500Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Saira_600SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Saira_700Bold.ttf
+          weight: 700
+    - family: SpaceGrotesk
+      fonts:
+        - asset: assets/fonts/SpaceGrotesk_400Regular.ttf
+          weight: 400
+        - asset: assets/fonts/SpaceGrotesk_500Medium.ttf
+          weight: 500
+        - asset: assets/fonts/SpaceGrotesk_600SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/SpaceGrotesk_700Bold.ttf
+          weight: 700
 
   # To add assets to your application, add an assets section, like this:
   # assets:
