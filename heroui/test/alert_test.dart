@@ -38,17 +38,18 @@ void main() {
 
   for (final mode in [ThemeMode.light, ThemeMode.dark]) {
     testWidgets(
-      'all four messages have distinct readable treatments in ${mode.name}',
+      'the five alert treatments match the native ${mode.name} palette',
       (tester) async {
         const titles = [
           'Update available',
           'Profile saved',
           'Scheduled maintenance',
           'Sync failed',
+          'New features available',
         ];
-        final tokens = mode == ThemeMode.light
-            ? HeroTokens.light
-            : HeroTokens.dark;
+        final expected = mode == ThemeMode.light
+            ? [0xff086fcb, 0xff17944e, 0xffa87421, 0xffd13235, 0xff18181b]
+            : [0xff369df8, 0xff5cd892, 0xfff9cf8c, 0xffe26264, 0xfffcfcfc];
         final semantics = tester.ensureSemantics();
         await tester.pumpWidget(
           MaterialApp(
@@ -67,21 +68,13 @@ void main() {
           ),
         );
 
-        final colors = <Color>{};
-        for (final title in titles) {
+        for (final (index, title) in titles.indexed) {
           expect(find.bySemanticsLabel(title), findsOneWidget);
-          final color = _effectiveTextColor(tester, title);
-          colors.add(color);
-          final luminances = [
-            color.computeLuminance(),
-            tokens.surface.computeLuminance(),
-          ]..sort();
           expect(
-            (luminances.last + .05) / (luminances.first + .05),
-            greaterThanOrEqualTo(4.5),
+            _effectiveTextColor(tester, title).toARGB32(),
+            expected[index],
           );
         }
-        expect(colors, hasLength(4));
         semantics.dispose();
       },
     );

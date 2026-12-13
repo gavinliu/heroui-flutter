@@ -3,7 +3,12 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'field_shadow.dart';
+import 'indicator_transition.dart';
+import 'press_gesture.dart';
+import 'surface.dart';
 import 'theme.dart';
+import 'theme_background.dart';
 
 enum HeroRadioVariant { primary, secondary }
 
@@ -19,23 +24,39 @@ class HeroRadioGroup<T extends Object> extends StatelessWidget {
     required this.onChanged,
     required this.child,
     this.semanticLabel,
+    this.variant,
+    this.enabled = true,
+    this.invalid = false,
+    this.animate = true,
   });
 
   final T? value;
   final ValueChanged<T>? onChanged;
   final Widget child;
   final String? semanticLabel;
+  final HeroRadioVariant? variant;
+
+  /// Disables activation of every option while leaving the selection intact.
+  final bool enabled;
+
+  /// Default validation state for the group's radios.
+  final bool invalid;
+
+  /// Enables animations for the options and their descendants.
+  final bool animate;
 
   @override
   Widget build(BuildContext context) => _RadioGroupScope<T>(
     value: value,
-    onChanged: onChanged,
+    onChanged: enabled ? onChanged : null,
+    variant: variant,
+    invalid: invalid,
     child: Semantics(
       container: true,
       explicitChildNodes: true,
       label: semanticLabel,
       role: SemanticsRole.radioGroup,
-      child: child,
+      child: _withRadioMotion(context, animate, child),
     ),
   );
 }
@@ -44,15 +65,22 @@ class _RadioGroupScope<T extends Object> extends InheritedWidget {
   const _RadioGroupScope({
     required this.value,
     required this.onChanged,
+    required this.variant,
+    required this.invalid,
     required super.child,
   });
 
   final T? value;
   final ValueChanged<T>? onChanged;
+  final HeroRadioVariant? variant;
+  final bool invalid;
 
   @override
   bool updateShouldNotify(_RadioGroupScope<T> oldWidget) =>
-      oldWidget.value != value || oldWidget.onChanged != onChanged;
+      oldWidget.value != value ||
+      oldWidget.onChanged != onChanged ||
+      oldWidget.variant != variant ||
+      oldWidget.invalid != invalid;
 }
 
 /// One option in a [HeroRadioGroup], or a standalone controlled radio.
@@ -61,18 +89,24 @@ class _RadioGroupScope<T extends Object> extends InheritedWidget {
 /// [HeroRadioIndicator] anywhere in the child to style the indicator without
 /// adding a second tap target or focus stop. The child must not contain
 /// independently interactive controls.
+/// Use a key based on [value] in a list that can reorder to keep focus on
+/// the same option when it moves.
 class HeroRadio<T extends Object> extends StatefulWidget {
   const HeroRadio({
     super.key,
     required T this.value,
     this.child = const HeroRadioIndicator(),
     this.enabled = true,
-    this.invalid = false,
-    this.variant = HeroRadioVariant.primary,
+    bool? invalid,
+    HeroRadioVariant? variant,
     this.focusNode,
     this.autofocus = false,
     this.semanticLabel,
-  }) : selected = null,
+    this.compact = false,
+    this.animate = true,
+  }) : _variant = variant,
+       _invalid = invalid,
+       selected = null,
        onSelected = null;
 
   /// A radio that does not depend on a group.
@@ -82,22 +116,36 @@ class HeroRadio<T extends Object> extends StatefulWidget {
     required this.onSelected,
     this.child = const HeroRadioIndicator(),
     this.enabled = true,
-    this.invalid = false,
-    this.variant = HeroRadioVariant.primary,
+    bool invalid = false,
+    HeroRadioVariant? variant,
     this.focusNode,
     this.autofocus = false,
     this.semanticLabel,
-  }) : value = null;
+    this.compact = false,
+    this.animate = true,
+  }) : _variant = variant,
+       _invalid = invalid,
+       value = null;
 
   final T? value;
   final bool? selected;
   final VoidCallback? onSelected;
   final Widget child;
   final bool enabled;
-  final bool invalid;
-  final HeroRadioVariant variant;
+  final bool? _invalid;
+
+  /// Explicit validation state. Omit it to inherit the group's state.
+  bool get invalid => _invalid ?? false;
+  final HeroRadioVariant? _variant;
+  HeroRadioVariant get variant => _variant ?? HeroRadioVariant.primary;
   final FocusNode? focusNode;
   final bool autofocus;
+
+  /// Enables animations below this option, subject to the group's preference.
+  final bool animate;
+
+  /// Allows the option to use its child's size in a compact group.
+  final bool compact;
 
   /// Replaces the child's accessible text. Supply it for indicator-only rows.
   final String? semanticLabel;
@@ -110,6 +158,12 @@ class _HeroRadioState<T extends Object> extends State<HeroRadio<T>> {
   final _localFocus = FocusNode(debugLabel: 'HeroRadio');
   FocusNode get _focus => widget.focusNode ?? _localFocus;
   bool _focusVisible = false;
+
+  @override
+  void didUpdateWidget(covariant HeroRadio<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.value != widget.value) _localFocus.unfocus();
+  }
 
   void _move(_RadioGroupScope<T> group, int delta) {
     final scope = _focus.nearestScope;
@@ -155,6 +209,7 @@ class _HeroRadioState<T extends Object> extends State<HeroRadio<T>> {
       'HeroRadio<$T> requires a HeroRadioGroup<$T> ancestor.',
     );
     final selected = value == null ? widget.selected! : group?.value == value;
+    final invalid = widget._invalid ?? group?.invalid ?? false;
     final callback = value == null ? null : group?.onChanged;
     final VoidCallback? request = value == null
         ? widget.onSelected
@@ -173,7 +228,7 @@ class _HeroRadioState<T extends Object> extends State<HeroRadio<T>> {
         checked: selected,
         inMutuallyExclusiveGroup: true,
         enabled: enabled,
-        validationResult: widget.invalid
+        validationResult: invalid
             ? SemanticsValidationResult.invalid
             : SemanticsValidationResult.none,
         label: widget.semanticLabel,
@@ -217,9 +272,8 @@ class _HeroRadioState<T extends Object> extends State<HeroRadio<T>> {
               setState(() => _focusVisible = visible);
             }
           },
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            excludeFromSemantics: true,
+          child: HeroPressGestureDetector(
+            key: ValueKey(value),
             onTap: enabled
                 ? () {
                     _focus.requestFocus();
@@ -237,19 +291,29 @@ class _HeroRadioState<T extends Object> extends State<HeroRadio<T>> {
                 ),
               ),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                constraints: widget.compact
+                    ? const BoxConstraints()
+                    : const BoxConstraints(minWidth: 44, minHeight: 44),
                 child: Align(
                   alignment: AlignmentDirectional.centerStart,
                   widthFactor: 1,
                   heightFactor: 1,
                   child: _RadioIndicatorScope(
                     selected: selected,
-                    enabled: enabled,
-                    invalid: widget.invalid,
-                    variant: widget.variant,
-                    child: widget.semanticLabel == null
-                        ? widget.child
-                        : ExcludeSemantics(child: widget.child),
+                    invalid: invalid,
+                    variant:
+                        widget._variant ??
+                        group?.variant ??
+                        (HeroSurface.isOnSurface(context)
+                            ? HeroRadioVariant.secondary
+                            : HeroRadioVariant.primary),
+                    child: _withRadioMotion(
+                      context,
+                      widget.animate,
+                      widget.semanticLabel == null
+                          ? widget.child
+                          : ExcludeSemantics(child: widget.child),
+                    ),
                   ),
                 ),
               ),
@@ -259,6 +323,14 @@ class _HeroRadioState<T extends Object> extends State<HeroRadio<T>> {
       ),
     );
   }
+}
+
+Widget _withRadioMotion(BuildContext context, bool animate, Widget child) {
+  final media = MediaQuery.maybeOf(context) ?? const MediaQueryData();
+  return MediaQuery(
+    data: animate ? media : media.copyWith(disableAnimations: true),
+    child: child,
+  );
 }
 
 class _RadioOrder extends ReadingOrderTraversalPolicy {
@@ -275,31 +347,69 @@ class _MoveRadioIntent extends Intent {
 class _RadioIndicatorScope extends InheritedWidget {
   const _RadioIndicatorScope({
     required this.selected,
-    required this.enabled,
     required this.invalid,
     required this.variant,
     required super.child,
   });
 
-  final bool selected, enabled, invalid;
+  final bool selected, invalid;
   final HeroRadioVariant variant;
 
   @override
   bool updateShouldNotify(_RadioIndicatorScope oldWidget) =>
       oldWidget.selected != selected ||
-      oldWidget.enabled != enabled ||
       oldWidget.invalid != invalid ||
       oldWidget.variant != variant;
+}
+
+/// Scale and timing for a radio indicator's built-in thumb.
+@immutable
+class HeroRadioThumbMotion {
+  const HeroRadioThumbMotion({
+    this.enabled = true,
+    this.unselectedScale = 1.5,
+    this.selectedScale = 1,
+    this.duration = const Duration(milliseconds: 300),
+    this.curve = Curves.easeOut,
+  });
+
+  final bool enabled;
+  final double unselectedScale, selectedScale;
+  final Duration duration;
+  final Curve curve;
+}
+
+/// Sizing, colors, and motion for a radio indicator and its built-in thumb.
+@immutable
+class HeroRadioIndicatorStyle {
+  const HeroRadioIndicatorStyle({
+    this.diameter = 24,
+    this.thumbDiameter = 10,
+    this.selectedColor,
+    this.selectedBorderColor,
+    this.unselectedBorderColor,
+    this.thumbColor,
+    this.thumbMotion = const HeroRadioThumbMotion(),
+  });
+
+  final double diameter, thumbDiameter;
+  final Color? selectedColor, selectedBorderColor, unselectedBorderColor;
+  final Color? thumbColor;
+  final HeroRadioThumbMotion thumbMotion;
 }
 
 /// A decorative indicator with no tap target or focus stop.
 class HeroRadioIndicator extends StatelessWidget {
   /// Inherits its appearance state from an enclosing [HeroRadio].
-  const HeroRadioIndicator({super.key})
-    : selected = null,
-      enabled = true,
-      invalid = false,
-      variant = HeroRadioVariant.primary;
+  const HeroRadioIndicator({
+    super.key,
+    this.background = defaultHeroThemeBackground,
+    this.thumb,
+    this.style = const HeroRadioIndicatorStyle(),
+  }) : selected = null,
+       enabled = true,
+       invalid = false,
+       variant = HeroRadioVariant.primary;
 
   /// Uses explicit state when a different widget owns row interaction.
   const HeroRadioIndicator.standalone({
@@ -308,11 +418,19 @@ class HeroRadioIndicator extends StatelessWidget {
     this.enabled = true,
     this.invalid = false,
     this.variant = HeroRadioVariant.primary,
+    this.background = defaultHeroThemeBackground,
+    this.thumb,
+    this.style = const HeroRadioIndicatorStyle(),
   });
 
   final bool? selected;
   final bool enabled, invalid;
   final HeroRadioVariant variant;
+  final HeroRadioIndicatorStyle style;
+  final Widget? background;
+
+  /// Replaces the built-in thumb when selected. The child owns its motion.
+  final Widget? thumb;
 
   @override
   Widget build(BuildContext context) {
@@ -326,40 +444,98 @@ class HeroRadioIndicator extends StatelessWidget {
     final tokens = HeroTheme.of(context);
     final selected = state?.selected ?? this.selected ?? false;
     final invalid = state?.invalid ?? this.invalid;
-    final color = invalid ? tokens.danger : tokens.accent;
-    final fill = (state?.variant ?? variant) == HeroRadioVariant.secondary
-        ? tokens.neutral
-        : tokens.field;
+    final color = invalid
+        ? tokens.danger
+        : style.selectedColor ?? tokens.accent;
+    final secondary = (state?.variant ?? variant) == HeroRadioVariant.secondary;
+    final fill = secondary ? tokens.neutral : tokens.field;
+    final border = invalid
+        ? color
+        : (selected
+                  ? style.selectedBorderColor
+                  : style.unselectedBorderColor) ??
+              tokens.fieldBorder;
+    final layer = resolveHeroThemeBackground(
+      context,
+      background,
+      fallbackColor: secondary && !selected && !invalid ? tokens.neutral : null,
+    );
+    final light = HeroTheme.brightnessOf(context) == Brightness.light;
+    final motion = style.thumbMotion;
+    final animate =
+        motion.enabled &&
+        !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
     return Opacity(
-      opacity: (state?.enabled ?? enabled) ? 1 : .5,
+      opacity: enabled ? 1 : .5,
       child: SizedBox.square(
-        dimension: 24,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: selected
-                ? color
-                : invalid
-                ? Colors.transparent
-                : fill,
-            border: Border.all(
-              color: selected || invalid ? color : tokens.border,
-              width: 2,
-            ),
-          ),
-          child: selected
-              ? Center(
-                  child: SizedBox.square(
-                    dimension: 10,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: tokens.accentForeground,
+        dimension: style.diameter,
+        child: CustomPaint(
+          painter: light && !secondary
+              ? const HeroExteriorShadow(CircleBorder(), cssBlur: true)
+              : null,
+          child: ClipOval(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: selected
+                    ? color
+                    : invalid
+                    ? Colors.transparent
+                    : fill,
+                border: Border.all(color: border),
+              ),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  if (layer != null)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: Padding(
+                          padding: EdgeInsets.all(border.a == 0 ? 0 : 1),
+                          child: layer,
+                        ),
                       ),
                     ),
-                  ),
-                )
-              : null,
+                  if (thumb == null)
+                    HeroIndicatorTransition<double>(
+                      target: selected || !animate
+                          ? motion.selectedScale
+                          : motion.unselectedScale,
+                      createTween: (scale) => Tween(begin: scale),
+                      duration: animate ? motion.duration : Duration.zero,
+                      curve: motion.curve,
+                      builder: (scale, child) => Opacity(
+                        opacity: selected ? 1 : 0,
+                        child: Transform.scale(scale: scale, child: child),
+                      ),
+                      child: SizedBox.square(
+                        dimension: style.thumbDiameter,
+                        child: CustomPaint(
+                          painter: light
+                              ? const HeroExteriorShadow(
+                                  CircleBorder(),
+                                  cssBlur: true,
+                                )
+                              : null,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color:
+                                  style.thumbColor ??
+                                  (invalid
+                                      ? Colors.white
+                                      : tokens.accentForeground),
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                  else if (selected)
+                    thumb!,
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

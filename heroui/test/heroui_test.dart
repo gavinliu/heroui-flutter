@@ -86,7 +86,7 @@ void main() {
     await tester.tap(find.text('Disabled'));
     await tester.tap(find.text('Busy'));
     expect(presses, 2);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(HeroSpinner), findsOneWidget);
   });
 
   testWidgets('secondary and tertiary share a rounded neutral fill', (
@@ -274,6 +274,9 @@ void main() {
     // ignore: deprecated_member_use
     expect(data.hasFlag(ui.SemanticsFlag.isTextField), isTrue);
     await tester.tap(label);
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isFalse);
+    await tester.tap(input);
     await tester.pump();
     expect(tester.testTextInput.isVisible, isTrue);
   });

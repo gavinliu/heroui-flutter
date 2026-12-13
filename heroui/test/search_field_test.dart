@@ -13,6 +13,7 @@ void main() {
     final submissions = <String>[];
     await tester.pumpWidget(
       MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.android),
         home: Scaffold(
           body: HeroSearchField(
             focusNode: focus,
@@ -30,7 +31,7 @@ void main() {
       find.byType(InputDecorator),
     );
     expect(decorator.isFocused, isTrue);
-    expect(decorator.decoration.focusedBorder!.borderSide.width, 2);
+    expect(decorator.decoration.focusedBorder!.borderSide.width, 1.5);
 
     await tester.enterText(editor, 'spring');
     expect(changes, ['spring']);
@@ -91,6 +92,150 @@ void main() {
       expect(focus.hasFocus, isTrue);
     },
   );
+
+  testWidgets('clearing can leave keyboard visibility alone', (tester) async {
+    final controller = TextEditingController(text: 'Stored term');
+    final focus = FocusNode();
+    addTearDown(controller.dispose);
+    addTearDown(focus.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HeroSearchField(
+            controller: controller,
+            focusNode: focus,
+            refocusOnClear: false,
+          ),
+        ),
+      ),
+    );
+
+    final clear = find.bySemanticsLabel('Clear search');
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    expect(controller.text, isEmpty);
+    expect(focus.hasFocus, isFalse);
+
+    await tester.enterText(find.byType(EditableText), 'studio');
+    await tester.pump();
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    expect(controller.text, isEmpty);
+    expect(focus.hasFocus, isTrue);
+  });
+
+  testWidgets(
+    'controlled edits and clears follow the value supplied by the caller',
+    (tester) async {
+      final query = ValueNotifier('garden');
+      addTearDown(query.dispose);
+      final events = <String>[];
+      var acceptChanges = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ValueListenableBuilder(
+              valueListenable: query,
+              builder: (context, value, child) => HeroSearchField(
+                value: value,
+                clearIcon: const Icon(Icons.remove_circle_outline),
+                onChanged: (next) {
+                  events.add('change:$next');
+                  if (acceptChanges) query.value = next;
+                },
+                onClear: () => events.add('clear'),
+              ),
+            ),
+          ),
+        ),
+      );
+      final editor = find.byType(EditableText);
+      final controller = tester.widget<EditableText>(editor).controller;
+      final clear = find.bySemanticsLabel('Clear search');
+      final editorSize = tester.getSize(editor);
+
+      expect(controller.text, 'garden');
+      expect(find.byIcon(Icons.remove_circle_outline), findsOneWidget);
+      await tester.enterText(editor, '');
+      await tester.pumpAndSettle();
+      expect(controller.text, 'garden');
+      expect(events, ['change:']);
+      expect(clear, findsOneWidget);
+
+      await tester.tap(clear);
+      await tester.pumpAndSettle();
+      expect(controller.text, 'garden');
+      expect(clear, findsOneWidget);
+      expect(events, ['change:', 'change:', 'clear']);
+
+      acceptChanges = true;
+      await tester.enterText(editor, 'tree');
+      await tester.pumpAndSettle();
+      expect(query.value, 'tree');
+      expect(controller.text, 'tree');
+      expect(controller.selection, const TextSelection.collapsed(offset: 4));
+
+      query.value = 'fig';
+      await tester.pumpAndSettle();
+      expect(controller.text, 'fig');
+      expect(controller.selection, const TextSelection.collapsed(offset: 3));
+
+      await tester.tap(clear);
+      await tester.pumpAndSettle();
+      expect(query.value, isEmpty);
+      expect(controller.text, isEmpty);
+      expect(clear, findsNothing);
+      expect(tester.getSize(editor), editorSize);
+      expect(events, [
+        'change:',
+        'change:',
+        'clear',
+        'change:tree',
+        'change:',
+        'clear',
+      ]);
+    },
+  );
+
+  testWidgets('holding Clear search clears once when the finger lifts', (
+    tester,
+  ) async {
+    final controller = TextEditingController(text: 'garden');
+    final focus = FocusNode();
+    final changes = <String>[];
+    addTearDown(controller.dispose);
+    addTearDown(focus.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HeroSearchField(
+            controller: controller,
+            focusNode: focus,
+            refocusOnClear: false,
+            onChanged: changes.add,
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(EditableText));
+    await tester.pumpAndSettle();
+
+    final clear = find.bySemanticsLabel('Clear search');
+    expect(tester.getSemantics(clear).rect.size, const Size.square(24));
+    final gesture = await tester.startGesture(
+      tester.getCenter(clear) + const Offset(18, 0),
+    );
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(controller.text, 'garden');
+    expect(changes, isEmpty);
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(controller.text, isEmpty);
+    expect(changes, ['']);
+    expect(focus.hasFocus, isTrue);
+    expect(clear, findsNothing);
+  });
 
   testWidgets('disabled query cannot be focused, submitted or cleared', (
     tester,

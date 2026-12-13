@@ -40,6 +40,102 @@ void main() {
     }
   });
 
+  testWidgets('Android text rounds scaled sizes to physical pixels', (
+    tester,
+  ) async {
+    const caption =
+        'Message and data rates may apply.\nSecond line.\nThird line.';
+    const density = 2.625;
+    for (final (scale, fontPixels, linePixels) in [
+      (1.0, 32, 53),
+      (1.3, 41, 69),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(
+              devicePixelRatio: density,
+              textScaler: TextScaler.linear(scale),
+            ),
+            child: const Align(
+              alignment: Alignment.topLeft,
+              child: HeroTypography.paragraph(
+                caption,
+                type: HeroTypographyType.bodyXs,
+              ),
+            ),
+          ),
+        ),
+      );
+      final paragraph = _paragraph(tester, caption);
+      final style = paragraph.text.style!;
+      final paintScale = paragraph.getTransformTo(null).entry(0, 0);
+      final size = paragraph.textScaler.scale(style.fontSize!) * paintScale;
+      expect(size * density, closeTo(fontPixels, .01));
+      expect(size * style.height! * density, closeTo(linePixels, .01));
+      expect(
+        tester.getRect(find.text(caption)).height * density,
+        closeTo(3 * linePixels, .02),
+      );
+    }
+  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
+
+  testWidgets('iOS uses the native Dynamic Type ramp for each constructor', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 3;
+    tester.view.physicalSize = const Size(2400, 1800);
+    tester.platformDispatcher.textScaleFactorTestValue = 28 / 17;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    const samples = [
+      (HeroTypography.heading('Large title'), 137 / 3, 40 / 36),
+      (
+        HeroTypography.heading('Title 3', type: HeroTypographyType.h4),
+        91 / 3,
+        28 / 20,
+      ),
+      (HeroTypography.paragraph('Body'), 74 / 3, 28 / 16),
+      (
+        HeroTypography.paragraph('Footnote', type: HeroTypographyType.bodyXs),
+        58 / 3,
+        20 / 12,
+      ),
+      (
+        HeroTypography('Title preset', type: HeroTypographyType.h1),
+        36 * 1.786,
+        40 / 36,
+      ),
+      (HeroTypography.code('Code'), 14 * 1.786, 20 / 14),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Wrap(children: [for (final (text, _, _) in samples) text]),
+      ),
+    );
+
+    for (final (text, size, lineHeight) in samples) {
+      final paragraph = _paragraph(tester, text.data);
+      final style = paragraph.text.style!;
+      final paintedSize = paragraph.textScaler.scale(style.fontSize!);
+      expect(paintedSize, closeTo(size, .001), reason: text.data);
+      expect(style.height, closeTo(lineHeight, .001), reason: text.data);
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.25,
+          child: const HeroTypography.heading('Clamped title'),
+        ),
+      ),
+    );
+    final title = _paragraph(tester, 'Clamped title');
+    expect(title.textScaler.scale(title.text.style!.fontSize!), 45);
+  }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+
   testWidgets(
     'headings expose levels while prose and code remain static text',
     (tester) async {

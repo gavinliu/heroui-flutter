@@ -10,6 +10,37 @@ Widget _host(Widget child, {ThemeMode mode = ThemeMode.light}) {
 }
 
 void main() {
+  testWidgets('default editor height stays fixed at large text sizes', (
+    tester,
+  ) async {
+    final controller = TextEditingController(
+      text: List.generate(9, (i) => 'Line ${i + 1}').join('\n'),
+    );
+    final scroll = ScrollController();
+    addTearDown(controller.dispose);
+    addTearDown(scroll.dispose);
+    Widget atScale(double scale) => _host(
+      Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(scale)),
+          child: HeroTextArea(controller: controller, scrollController: scroll),
+        ),
+      ),
+    );
+
+    final field = find.byType(InputDecorator);
+    await tester.pumpWidget(atScale(1));
+    expect(tester.getSize(field).height, 128);
+    final initialExtent = scroll.position.maxScrollExtent;
+    expect(initialExtent, greaterThan(0));
+    await tester.pumpWidget(atScale(1.5));
+    await tester.pump();
+    expect(tester.getSize(field).height, 128);
+    expect(scroll.position.maxScrollExtent, greaterThan(initialExtent));
+  });
+
   testWidgets('edits multiple lines through the caller controller', (
     tester,
   ) async {
@@ -30,7 +61,7 @@ void main() {
     );
 
     final editor = find.byType(EditableText);
-    expect(tester.getSize(editor).height, greaterThan(72));
+    expect(tester.getSize(find.byType(InputDecorator)).height, 128);
     await tester.tap(editor);
     await tester.pump();
     expect(focus.hasFocus, isTrue);

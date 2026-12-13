@@ -10,6 +10,46 @@ import 'package:heroui/src/switch.dart';
 Widget _app(Widget field) => MaterialApp(home: Scaffold(body: field));
 
 void main() {
+  for (final kind in [
+    HeroControlFieldIndicatorKind.checkbox,
+    HeroControlFieldIndicatorKind.switchControl,
+  ]) {
+    testWidgets('${kind.name} indicator scales when pressing the field label', (
+      tester,
+    ) async {
+      final changes = <bool>[];
+      await tester.pumpWidget(
+        _app(
+          HeroControlField(
+            label: 'Enable',
+            value: false,
+            indicator: kind,
+            onChanged: changes.add,
+          ),
+        ),
+      );
+      final visual = kind == HeroControlFieldIndicatorKind.checkbox
+          ? find.byType(HeroCheckboxIndicator)
+          : find
+                .descendant(
+                  of: find.byType(HeroSwitchIndicator),
+                  matching: find.byType(ClipRRect),
+                )
+                .first;
+      final restingWidth = tester.getRect(visual).width;
+      final press = await tester.startGesture(
+        tester.getCenter(find.text('Enable')),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(tester.getRect(visual).width, closeTo(restingWidth * .96, .001));
+      await press.cancel();
+      await tester.pumpAndSettle();
+      expect(tester.getRect(visual).width, restingWidth);
+      expect(changes, isEmpty);
+    });
+  }
+
   testWidgets(
     'checkbox label and indicator each toggle the same controlled row',
     (tester) async {
@@ -111,7 +151,6 @@ void main() {
       expect(calls, [true, true, true, true, true]);
 
       await show(true, invalid: false);
-      expect(find.text('Choose a preference'), findsNothing);
       expect(
         tester.getSemantics(row),
         matchesSemantics(
@@ -129,6 +168,8 @@ void main() {
           isRequired: true,
         ),
       );
+      await tester.pumpAndSettle();
+      expect(find.text('Choose a preference'), findsNothing);
 
       semantics.dispose();
     },

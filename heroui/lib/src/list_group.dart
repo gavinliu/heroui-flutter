@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'chevron_mark.dart';
 import 'pressable_feedback.dart';
 import 'surface.dart';
 import 'theme.dart';
@@ -22,6 +23,7 @@ class HeroListGroup extends StatelessWidget {
   Widget build(BuildContext context) => HeroSurface(
     padding: EdgeInsets.zero,
     variant: variant,
+    clipBehavior: Clip.antiAlias,
     child: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -42,9 +44,14 @@ class HeroListGroupItem extends StatelessWidget {
     this.leading,
     this.trailing,
     this.onPressed,
+    this.onLongPress,
+    this.onPressIn,
+    this.onPressOut,
     this.isDisabled = false,
     this.focusNode,
     this.semanticLabel,
+    this.feedback = HeroFeedback.none,
+    this.animate = true,
   });
 
   final Widget title;
@@ -52,8 +59,16 @@ class HeroListGroupItem extends StatelessWidget {
   final Widget? leading;
   final Widget? trailing;
   final VoidCallback? onPressed;
+  final VoidCallback? onLongPress;
+
+  /// Pointer feedback for the row, including leave and re-entry.
+  final VoidCallback? onPressIn, onPressOut;
   final bool isDisabled;
   final FocusNode? focusNode;
+  final HeroFeedback feedback;
+
+  /// Runs the selected feedback separately from the row's actions.
+  final bool animate;
 
   /// Replaces the row's spoken name. By default the visible text is announced.
   final String? semanticLabel;
@@ -70,8 +85,11 @@ class HeroListGroupItem extends StatelessWidget {
           style: TextStyle(
             color: tokens.foreground,
             fontSize: 16,
-            fontWeight: FontWeight.w500,
+            fontWeight: Theme.of(context).platform == TargetPlatform.android
+                ? FontWeight.w400
+                : FontWeight.w500,
             height: 1.5,
+            letterSpacing: 0,
           ),
           child: title,
         ),
@@ -81,69 +99,71 @@ class HeroListGroupItem extends StatelessWidget {
               color: tokens.muted,
               fontSize: 14,
               fontWeight: FontWeight.w400,
-              height: 1.4,
+              height: 20 / 14,
+              letterSpacing: 0,
             ),
             child: description,
           ),
       ],
     );
-    final content = Opacity(
-      opacity: isDisabled ? .55 : 1,
-      child: IconTheme.merge(
-        data: IconThemeData(color: tokens.foreground),
-        child: Row(
-          children: [
-            if (leading case final leading?) ...[
-              leading,
-              const SizedBox(width: 12),
-            ],
-            Expanded(
-              child: semanticLabel == null
-                  ? mainContent
-                  : Semantics(
-                      label: semanticLabel,
-                      excludeSemantics: true,
-                      child: mainContent,
-                    ),
-            ),
-            if (trailing case final trailing?) ...[
-              const SizedBox(width: 12),
-              trailing,
-            ],
+    final content = IconTheme.merge(
+      data: IconThemeData(color: tokens.foreground),
+      child: Row(
+        children: [
+          if (leading case final leading?) ...[
+            leading,
+            const SizedBox(width: 12),
           ],
-        ),
+          Expanded(
+            child: semanticLabel == null
+                ? mainContent
+                : Semantics(
+                    label: semanticLabel,
+                    excludeSemantics: true,
+                    child: mainContent,
+                  ),
+          ),
+          if (trailing case final trailing?) ...[
+            const SizedBox(width: 12),
+            trailing,
+          ],
+        ],
       ),
     );
 
-    if (onPressed == null && !isDisabled) {
+    if (onPressed == null &&
+        onLongPress == null &&
+        onPressIn == null &&
+        onPressOut == null &&
+        !isDisabled) {
       return Padding(padding: padding, child: content);
     }
 
+    final ripple = feedback == HeroFeedback.ripple;
     return HeroPressableFeedback(
       onPressed: isDisabled ? null : onPressed,
+      onLongPress: isDisabled ? null : onLongPress,
+      onPressIn: isDisabled ? null : onPressIn,
+      onPressOut: isDisabled ? null : onPressOut,
       focusNode: focusNode,
-      feedback: HeroFeedback.none,
+      feedback: feedback,
+      animate: animate,
+      foregroundFeedback: ripple,
+      scaleContentOnly: ripple,
       style: ButtonStyle(
-        padding: const WidgetStatePropertyAll(padding),
+        padding: WidgetStatePropertyAll(ripple ? EdgeInsets.zero : padding),
         minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
         visualDensity: VisualDensity.standard,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(tokens.surfaceRadius),
-          ),
+          ripple
+              ? const RoundedRectangleBorder()
+              : RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(tokens.surfaceRadius),
+                ),
         ),
-        overlayColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.pressed)) {
-            return tokens.foreground.withValues(alpha: .12);
-          }
-          if (states.contains(WidgetState.hovered)) {
-            return tokens.foreground.withValues(alpha: .08);
-          }
-          return Colors.transparent;
-        }),
       ),
-      child: content,
+      child: ripple ? Padding(padding: padding, child: content) : content,
     );
   }
 }
@@ -156,11 +176,11 @@ class HeroListGroupChevron extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) => Icon(
-    Directionality.of(context) == TextDirection.ltr
-        ? Icons.chevron_right
-        : Icons.chevron_left,
-    size: size,
-    color: color ?? HeroTheme.of(context).muted,
+  Widget build(BuildContext context) => RotatedBox(
+    quarterTurns: Directionality.of(context) == TextDirection.ltr ? 3 : 1,
+    child: CustomPaint(
+      size: Size.square(size),
+      painter: HeroChevronPainter(color ?? HeroTheme.of(context).muted),
+    ),
   );
 }

@@ -1,6 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import 'android_text_layout.dart';
+import 'android_text_scaler.dart';
+import 'ios_text_layout.dart';
 import 'theme.dart';
 
 /// The HeroUI Native typography presets, from page titles to code snippets.
@@ -39,7 +42,8 @@ class HeroTypography extends StatelessWidget {
     this.maxLines,
     this.truncate = false,
     this.semanticsLabel,
-  }) : assert(maxLines == null || maxLines > 0);
+  }) : _usesDynamicTypeRamp = false,
+       assert(maxLines == null || maxLines > 0);
 
   /// A heading, announced at the level associated with [type].
   const HeroTypography.heading(
@@ -53,7 +57,8 @@ class HeroTypography extends StatelessWidget {
     this.maxLines,
     this.truncate = false,
     this.semanticsLabel,
-  }) : assert(
+  }) : _usesDynamicTypeRamp = true,
+       assert(
          type == HeroTypographyType.h1 ||
              type == HeroTypographyType.h2 ||
              type == HeroTypographyType.h3 ||
@@ -76,7 +81,8 @@ class HeroTypography extends StatelessWidget {
     this.maxLines,
     this.truncate = false,
     this.semanticsLabel,
-  }) : assert(
+  }) : _usesDynamicTypeRamp = true,
+       assert(
          type == HeroTypographyType.body ||
              type == HeroTypographyType.bodySm ||
              type == HeroTypographyType.bodyXs,
@@ -96,11 +102,13 @@ class HeroTypography extends StatelessWidget {
     this.truncate = false,
     this.semanticsLabel,
   }) : type = HeroTypographyType.code,
+       _usesDynamicTypeRamp = false,
        assert(maxLines == null || maxLines > 0);
 
   final String data;
   final HeroTypographyType type;
   final HeroTypographyColor color;
+  final bool _usesDynamicTypeRamp;
 
   /// Overrides the preset weight unless [style] supplies a weight.
   final FontWeight? weight;
@@ -127,24 +135,60 @@ class HeroTypography extends StatelessWidget {
     final code = type == HeroTypographyType.code;
     final tokens = HeroTheme.of(context);
     final lineLimit = maxLines ?? (truncate ? 1 : null);
-    final text = Text(
+    var textStyle = TextStyle(
+      color: color == HeroTypographyColor.muted
+          ? tokens.muted
+          : tokens.foreground,
+      fontFamily: code ? _codeFontFamily : null,
+      fontSize: size,
+      height: type._lineHeight / size,
+      fontWeight: weight ?? (heading ? FontWeight.w600 : FontWeight.w400),
+      letterSpacing: heading ? size * -.025 : 0,
+    ).merge(style);
+    TextScaler? textScaler;
+    var pixelDensity = 1.0;
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      textScaler = _iosTypographyScaler(
+        context,
+        textStyle.fontSize,
+        _usesDynamicTypeRamp ? _IosTypographyRamp.forType(type) : null,
+      );
+    } else if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      final density =
+          MediaQuery.maybeDevicePixelRatioOf(context) ??
+          View.maybeOf(context)?.devicePixelRatio;
+      final fontSize = textStyle.fontSize;
+      if (density != null && fontSize != null && fontSize > 0) {
+        final scaler = AndroidTextScaler(
+          MediaQuery.textScalerOf(context),
+          density,
+        );
+        textStyle = scaler.roundStyle(textStyle);
+        textScaler = TextScaler.noScaling;
+        // Measure preset line boxes in the same units as Android. Custom
+        // styles keep their logical units for paint and spacing overrides.
+        if (style == null) {
+          pixelDensity = density;
+          textStyle = textStyle.copyWith(
+            letterSpacing: textStyle.letterSpacing! * density,
+          );
+          textScaler = TextScaler.linear(density);
+        }
+      }
+    }
+    final label = Text(
       data,
       textAlign: textAlign,
       softWrap: true,
       maxLines: lineLimit,
       overflow: lineLimit == null ? null : TextOverflow.ellipsis,
       semanticsLabel: semanticsLabel,
-      style: TextStyle(
-        color: color == HeroTypographyColor.muted
-            ? tokens.muted
-            : tokens.foreground,
-        fontFamily: code ? _codeFontFamily : null,
-        fontSize: size,
-        height: type._lineHeight / size,
-        fontWeight: weight ?? (heading ? FontWeight.w600 : FontWeight.w400),
-        letterSpacing: heading ? size * -.025 : 0,
-      ).merge(style),
+      style: textStyle,
+      textScaler: textScaler,
     );
+    final text = pixelDensity == 1
+        ? label
+        : AndroidTextPixelLayout(density: pixelDensity, child: label);
 
     if (heading) {
       return Semantics(
@@ -172,6 +216,58 @@ class HeroTypography extends StatelessWidget {
       ),
     );
   }
+}
+
+enum _IosTypographyRamp {
+  // Each row gives the UIFontMetrics ratio for the 12 Dynamic Type categories.
+  largeTitle(41, [38, 39, 40, 41, 43, 46, 48, 52, 57, 61, 66, 70]),
+  title1(34, [31, 32, 33, 34, 36, 38, 41, 46, 51, 57, 61, 68]),
+  title2(28, [24, 25, 26, 28, 30, 32, 34, 41, 47, 52, 59, 66]),
+  title3(25, [22, 23, 24, 25, 28, 30, 32, 38, 44, 51, 58, 65]),
+  headline(22, [19, 20, 21, 22, 24, 26, 29, 34, 40, 48, 51, 62]),
+  subheadline(20, [16, 18, 19, 20, 22, 24, 26, 31, 36, 43, 50, 58]),
+  body(22, [19, 20, 21, 22, 24, 26, 29, 34, 40, 48, 56, 62]),
+  footnote(18, [16, 16, 16, 18, 20, 22, 24, 29, 33, 40, 46, 52]);
+
+  const _IosTypographyRamp(this._base, this._sizes);
+
+  final int _base;
+  final List<int> _sizes;
+
+  double scaleFor(int category) => _sizes[category] / _base;
+
+  static _IosTypographyRamp forType(HeroTypographyType type) => switch (type) {
+    HeroTypographyType.h1 => largeTitle,
+    HeroTypographyType.h2 => title1,
+    HeroTypographyType.h3 => title2,
+    HeroTypographyType.h4 => title3,
+    HeroTypographyType.h5 => headline,
+    HeroTypographyType.h6 => subheadline,
+    HeroTypographyType.body || HeroTypographyType.bodySm => body,
+    HeroTypographyType.bodyXs => footnote,
+    HeroTypographyType.code => body,
+  };
+}
+
+TextScaler? _iosTypographyScaler(
+  BuildContext context,
+  double? fontSize,
+  _IosTypographyRamp? ramp,
+) {
+  if (fontSize == null || !fontSize.isFinite || fontSize <= 0) {
+    return null;
+  }
+  final dynamicType = heroIosDynamicType(context);
+  if (dynamicType == null) return null;
+  if (ramp == null) return TextScaler.linear(dynamicType.multiplier);
+
+  // UIFontMetrics rounds the scaled font size to the nearest screen pixel.
+  // React Native applies that same multiplier to the line height.
+  final density = dynamicType.density;
+  final scaledSize =
+      (fontSize * ramp.scaleFor(dynamicType.category) * density).round() /
+      density;
+  return TextScaler.linear(scaledSize / fontSize);
 }
 
 String get _codeFontFamily => kIsWeb

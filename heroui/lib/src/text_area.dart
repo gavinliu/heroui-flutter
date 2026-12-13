@@ -4,8 +4,9 @@ import 'input.dart';
 
 /// A multiline [HeroInput] for longer text such as notes and messages.
 ///
-/// It shows four lines by default and scrolls when the text exceeds that
-/// space. Set [minLines] and [maxLines] to control its visible height.
+/// The editor is 128 logical pixels high by default. It scrolls when its
+/// content exceeds that height. Set [height] to size the editor explicitly
+/// or specify a different [minLines] or [maxLines] for line-based sizing.
 ///
 /// Use [semanticLabel] to give the editor an accessible name. As with
 /// [HeroInput], [requiredField] marks the editor for assistive technology;
@@ -25,13 +26,28 @@ class HeroTextArea extends HeroInput {
     super.description,
     super.placeholder,
     super.semanticLabel,
+    super.selectionColor,
     super.enabled,
+    super.editable,
     super.requiredField,
     super.readOnly,
+    super.showReadOnlyIndicator,
+    super.autocorrect,
+    super.autofocus,
     super.keyboardType = TextInputType.multiline,
     super.textInputAction = TextInputAction.newline,
+    super.textCapitalization = TextCapitalization.sentences,
+    super.autofillHints,
+    super.inputFormatters,
+    super.scrollController,
+    super.scrollPhysics,
     super.variant,
+    super.background,
     super.minLines = 4,
     super.maxLines = 4,
-  }) : super(textAlignVertical: TextAlignVertical.top);
+    double? height,
+  }) : super(
+         height: height ?? (minLines == 4 && maxLines == 4 ? 128 : null),
+         textAlignVertical: TextAlignVertical.top,
+       );
 }

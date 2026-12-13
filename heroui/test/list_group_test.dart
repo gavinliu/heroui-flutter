@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heroui/heroui.dart';
+import 'package:heroui/src/chevron_mark.dart';
 
 Widget host(Widget child, {double width = 300}) => MaterialApp(
   home: Scaffold(
@@ -19,6 +20,7 @@ void main() {
     tester,
   ) async {
     var rowPresses = 0, archives = 0;
+    final pointerEvents = <String>[];
     final archiveFocus = FocusNode();
     addTearDown(archiveFocus.dispose);
     await tester.pumpWidget(
@@ -29,6 +31,8 @@ void main() {
               title: const Text('Visible draft title'),
               semanticLabel: 'Open draft',
               onPressed: () => rowPresses++,
+              onPressIn: () => pointerEvents.add('in'),
+              onPressOut: () => pointerEvents.add('out'),
               trailing: HeroButton(
                 semanticLabel: 'Archive draft',
                 focusNode: archiveFocus,
@@ -59,6 +63,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     expect(rowPresses, 1);
     expect(archives, 3);
+    expect(pointerEvents, isEmpty);
   });
 
   testWidgets('an actionable row responds to touch, Enter and Space', (
@@ -93,6 +98,156 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     expect(activations, 3);
+  });
+
+  testWidgets('a ripple row scales its content without scaling the row', (
+    tester,
+  ) async {
+    var activations = 0;
+    await tester.pumpWidget(
+      host(
+        HeroListGroup(
+          children: [
+            HeroListGroupItem(
+              title: const Text('Notifications'),
+              trailing: const HeroListGroupChevron(),
+              feedback: HeroFeedback.ripple,
+              onPressed: () => activations++,
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final button = find.byType(TextButton);
+    final title = find.text('Notifications');
+    expect(
+      tester.widget<HeroSurface>(find.byType(HeroSurface)).clipBehavior,
+      Clip.antiAlias,
+    );
+    final buttonRect = tester.getRect(button);
+    final titleWidth = tester.getRect(title).width;
+    final press = await tester.startGesture(tester.getCenter(title));
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(tester.getRect(button), buttonRect);
+    expect(tester.getRect(title).width, lessThan(titleWidth));
+
+    await press.up();
+    await tester.pumpAndSettle();
+    expect(activations, 1);
+    expect(tester.getRect(title).width, closeTo(titleWidth, .001));
+  });
+
+  testWidgets('row press callbacks survive changes to visual feedback', (
+    tester,
+  ) async {
+    final events = <String>[];
+    Widget row({
+      HeroFeedback feedback = HeroFeedback.none,
+      bool animate = true,
+      bool disabled = false,
+    }) => host(
+      HeroListGroup(
+        children: [
+          HeroListGroupItem(
+            title: const Text('Appearance'),
+            onPressIn: () => events.add('in'),
+            onPressOut: () => events.add('out'),
+            onPressed: () => events.add('tap'),
+            onLongPress: () => events.add('hold'),
+            isDisabled: disabled,
+            feedback: feedback,
+            animate: animate,
+          ),
+        ],
+      ),
+    );
+
+    await tester.pumpWidget(row());
+    final target = find.bySubtype<TextButton>();
+    final style = tester.widget<TextButton>(target).style!;
+    expect(
+      style.overlayColor!.resolve({WidgetState.pressed}),
+      Colors.transparent,
+    );
+    final position = tester.getCenter(target);
+    final brief = await tester.startGesture(position);
+    expect(events, ['in']);
+    await tester.pump(const Duration(milliseconds: 40));
+    await brief.up();
+    expect(events, ['in', 'tap']);
+    await tester.pump(const Duration(milliseconds: 90));
+    expect(events, ['in', 'tap', 'out']);
+
+    events.clear();
+    await tester.pumpWidget(row(feedback: HeroFeedback.ripple));
+    final hold = await tester.startGesture(position);
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpWidget(row(feedback: HeroFeedback.ripple, animate: false));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(events, ['in', 'hold']);
+    await hold.up();
+    expect(events, ['in', 'hold', 'out']);
+
+    events.clear();
+    await tester.pumpWidget(row(disabled: true));
+    await tester.longPressAt(position);
+    await tester.pumpAndSettle();
+    expect(events, isEmpty);
+  });
+
+  testWidgets('a row with press callbacks tracks the pointer without a tap', (
+    tester,
+  ) async {
+    final events = <String>[];
+    Widget row({bool disabled = false}) => host(
+      HeroListGroup(
+        children: [
+          HeroListGroupItem(
+            title: const Text('Appearance'),
+            onPressIn: () => events.add('in'),
+            onPressOut: () => events.add('out'),
+            isDisabled: disabled,
+            trailing: HeroButton(
+              onPressed: () => events.add('trailing'),
+              child: const Text('Change'),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    await tester.pumpWidget(row());
+    final label = find.text('Appearance');
+    expect(
+      tester
+          .getSemantics(label)
+          .getSemanticsData()
+          .hasAction(ui.SemanticsAction.tap),
+      isFalse,
+    );
+    final center = tester.getCenter(label);
+    final press = await tester.startGesture(center);
+    expect(events, ['in']);
+    await tester.pump(const Duration(milliseconds: 140));
+    await press.moveTo(const Offset(350, 150));
+    expect(events, ['in', 'out']);
+    await press.moveTo(center);
+    expect(events, ['in', 'out', 'in']);
+    await press.up();
+    await tester.pump(const Duration(milliseconds: 140));
+    expect(events, ['in', 'out', 'in', 'out']);
+
+    await tester.tap(find.text('Change'));
+    await tester.pumpAndSettle();
+    expect(events, ['in', 'out', 'in', 'out', 'trailing']);
+
+    events.clear();
+    await tester.pumpWidget(row(disabled: true));
+    await tester.tap(label);
+    await tester.pumpAndSettle();
+    expect(events, isEmpty);
   });
 
   testWidgets(
@@ -201,7 +356,11 @@ void main() {
         tester.getRect(find.byKey(trailing)).right,
         lessThan(rtlMain.left),
       );
-      expect(find.byIcon(Icons.chevron_left), findsOneWidget);
+      final rotation = find.descendant(
+        of: find.byKey(trailing),
+        matching: find.byType(RotatedBox),
+      );
+      expect(tester.widget<RotatedBox>(rotation).quarterTurns, 1);
     },
   );
 
@@ -252,16 +411,13 @@ void main() {
       DefaultTextStyle.of(tester.element(find.text('Settings'))).style.color,
       local.muted,
     );
-    expect(
-      tester.widget<Icon>(find.byIcon(Icons.chevron_right)).color,
-      local.muted,
-    );
-    final divider = tester.widget<ColoredBox>(
+    final chevron = tester.widget<CustomPaint>(
       find.descendant(
-        of: find.byType(HeroSeparator),
-        matching: find.byType(ColoredBox),
+        of: find.byType(HeroListGroupChevron),
+        matching: find.byType(CustomPaint),
       ),
     );
-    expect(divider.color, local.separator);
+    expect((chevron.painter! as HeroChevronPainter).color, local.muted);
+    expect(find.byType(HeroSeparator), paints..rect(color: local.separator));
   });
 }

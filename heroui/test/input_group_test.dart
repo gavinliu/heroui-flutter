@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -93,9 +95,10 @@ void main() {
       expect(focus.hasFocus, isTrue);
       await tester.enterText(editor, 'abc');
       expect(changes, ['abc']);
-      await tester.tap(action);
+      await tester.tap(action, kind: PointerDeviceKind.mouse);
       expect(actionCount, 1);
       expect(submissions, isEmpty);
+      expect(focus.hasFocus, isTrue);
       expect(
         tester.getSemantics(action).getSemanticsData().label,
         'Show password',
@@ -103,32 +106,47 @@ void main() {
     },
   );
 
-  testWidgets('RTL slots reserve space in their logical order', (tester) async {
+  testWidgets('slots use measured insets in both text directions', (
+    tester,
+  ) async {
     const leading = Key('leading');
     const trailing = Key('trailing');
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
-          body: Directionality(
-            textDirection: TextDirection.rtl,
-            child: SizedBox(
-              width: 270,
-              child: HeroInputGroup(
-                leading: Icon(Icons.link, key: leading),
-                trailing: SizedBox(key: trailing, width: 74, height: 24),
+    const group = Key('group');
+    for (final direction in TextDirection.values) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Directionality(
+              textDirection: direction,
+              child: const SizedBox(
+                key: group,
+                width: 270,
+                child: HeroInputGroup(
+                  leading: Icon(Icons.link, key: leading),
+                  trailing: SizedBox(key: trailing, width: 74, height: 24),
+                ),
               ),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    final editor = tester.getRect(find.byType(EditableText));
-    expect(
-      tester.getRect(find.byKey(trailing)).right,
-      lessThanOrEqualTo(editor.left),
-    );
-    expect(tester.getRect(find.byKey(leading)).left, greaterThan(editor.right));
+      final input = tester.getRect(find.byKey(group));
+      final editor = tester.getRect(find.byType(EditableText));
+      final prefix = tester.getRect(find.byKey(leading));
+      final suffix = tester.getRect(find.byKey(trailing));
+      if (direction == TextDirection.ltr) {
+        expect(prefix.left - input.left, 12);
+        expect(editor.left - prefix.right, 12);
+        expect(suffix.left - editor.right, 12);
+        expect(input.right - suffix.right, 12);
+      } else {
+        expect(input.right - prefix.right, 12);
+        expect(prefix.left - editor.right, 12);
+        expect(editor.left - suffix.right, 12);
+        expect(suffix.left - input.left, 12);
+      }
+    }
   });
 
   testWidgets(

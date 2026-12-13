@@ -1,7 +1,9 @@
 /// HeroUI v3 inspired themes and controls for Flutter.
 library;
 
-export 'src/theme.dart';
+export 'src/theme.dart' hide heroThemeSettingsOf;
+export 'src/glass_view.dart' show HeroGlassView, HeroGlassTint;
+export 'src/theme_background.dart' show HeroThemeBackground;
 export 'src/button.dart';
 export 'src/card.dart';
 export 'src/text_field.dart';
@@ -29,6 +31,7 @@ export 'src/popover.dart';
 export 'src/list_group.dart';
 export 'src/menu.dart';
 export 'src/tag_group.dart';
+export 'src/animated_wrap.dart';
 export 'src/tabs.dart';
 export 'src/alert.dart';
 export 'src/skeleton.dart';

@@ -14,9 +14,15 @@ class HeroTokens {
     required this.accent,
     required this.accentForeground,
     required this.danger,
+    this.dangerForeground = const Color(0xfffcfcfc),
+    this.success = const Color(0xff17c964),
+    this.successForeground = const Color(0xff18181b),
+    this.warning = const Color(0xfff5a524),
+    this.warningForeground = const Color(0xff18181b),
     Color? separator,
     Color? neutral,
     Color? field,
+    Color? fieldBorder,
     Color? overlay,
     Color? surfaceSecondary,
     Color? surfaceTertiary,
@@ -25,6 +31,7 @@ class HeroTokens {
   }) : _separator = separator,
        _neutral = neutral,
        _field = field,
+       _fieldBorder = fieldBorder,
        _overlay = overlay,
        _surfaceSecondary = surfaceSecondary,
        _surfaceTertiary = surfaceTertiary;
@@ -56,6 +63,7 @@ class HeroTokens {
     accent: Color(0xff0485f7),
     accentForeground: Color(0xfffcfcfc),
     danger: Color(0xffdb3b3e),
+    warning: Color(0xfff7b750),
   );
 
   final Color background,
@@ -65,16 +73,27 @@ class HeroTokens {
       border,
       accent,
       accentForeground,
-      danger;
+      danger,
+      dangerForeground,
+      success,
+      successForeground,
+      warning,
+      warningForeground;
   final double controlRadius, surfaceRadius;
   final Color? _neutral, _surfaceSecondary, _surfaceTertiary, _field, _overlay;
 
-  final Color? _separator;
+  final Color? _separator, _fieldBorder;
 
   /// Paint for visual dividers; custom palettes fall back to [border].
   Color get separator => _separator ?? border;
 
   Color get field => _field ?? surface;
+
+  /// Resting field outline. Falls back to the general border when unspecified.
+  Color get fieldBorder => _fieldBorder ?? border;
+
+  /// The explicit field outline override, if the palette specifies one.
+  Color? get configuredFieldBorder => _fieldBorder;
   Color get overlay => _overlay ?? surface;
 
   /// Fill for secondary surfaces.
@@ -86,6 +105,22 @@ class HeroTokens {
   /// Neutral fill shared by controls with a subdued visual emphasis.
   Color get neutral => _neutral ?? background;
 
+  Color get accentSoft => _softFill(accent);
+  Color get dangerSoft => _softFill(danger);
+  Color get successSoft => _softFill(success);
+  Color get warningSoft => _softFill(warning);
+
+  // Uniwind's native runtime resolves variable color mixes in sRGB.
+  Color get accentSoftForeground => Color.lerp(accent, foreground, .20)!;
+  Color get dangerSoftForeground => Color.lerp(danger, foreground, .20)!;
+  Color get successSoftForeground => Color.lerp(success, foreground, .30)!;
+  Color get warningSoftForeground => Color.lerp(warning, foreground, .35)!;
+
+  Color get neutralHover => Color.lerp(neutral, foreground, .04)!;
+
+  static Color _softFill(Color color) =>
+      color.withAlpha((color.a * .15 * 255).round());
+
   HeroTokens copyWith({
     Color? background,
     Color? surface,
@@ -95,9 +130,15 @@ class HeroTokens {
     Color? accent,
     Color? accentForeground,
     Color? danger,
+    Color? dangerForeground,
+    Color? success,
+    Color? successForeground,
+    Color? warning,
+    Color? warningForeground,
     Color? separator,
     Color? neutral,
     Color? field,
+    Color? fieldBorder,
     Color? overlay,
     Color? surfaceSecondary,
     Color? surfaceTertiary,
@@ -113,8 +154,14 @@ class HeroTokens {
     accent: accent ?? this.accent,
     accentForeground: accentForeground ?? this.accentForeground,
     danger: danger ?? this.danger,
+    dangerForeground: dangerForeground ?? this.dangerForeground,
+    success: success ?? this.success,
+    successForeground: successForeground ?? this.successForeground,
+    warning: warning ?? this.warning,
+    warningForeground: warningForeground ?? this.warningForeground,
     neutral: neutral ?? _neutral,
     field: field ?? _field,
+    fieldBorder: fieldBorder ?? _fieldBorder,
     overlay: overlay ?? _overlay,
     surfaceSecondary: surfaceSecondary ?? _surfaceSecondary,
     surfaceTertiary: surfaceTertiary ?? _surfaceTertiary,
@@ -123,34 +170,58 @@ class HeroTokens {
   );
 }
 
+/// Background appearance for the components in a [HeroTheme] subtree.
+enum HeroThemeAppearance { standard, glass }
+
 /// A subtree-scoped theme that works inside a Material or Cupertino app.
-/// A nested theme inherits its parent's mode and tokens unless overridden.
+/// A nested theme inherits its parent's mode, tokens and appearance.
 class HeroTheme extends StatelessWidget {
   const HeroTheme({
     super.key,
     this.mode,
     this.light,
     this.dark,
+    this.appearance,
     required this.child,
   });
 
   final ThemeMode? mode;
   final HeroTokens? light, dark;
+  final HeroThemeAppearance? appearance;
   final Widget child;
+
+  static const _defaults = (
+    ThemeMode.system,
+    HeroTokens.light,
+    HeroTokens.dark,
+    HeroThemeAppearance.standard,
+  );
 
   @override
   Widget build(BuildContext context) {
-    final parent = _resolve(context);
+    final scope = context.dependOnInheritedWidgetOfExactType<_HeroScope>();
+    final parent = scope?.value ?? _defaults;
     return _HeroScope(
-      value: (mode ?? parent.$1, light ?? parent.$2, dark ?? parent.$3),
+      modeSource: mode == null ? scope?.modeSource : context,
+      value: (
+        mode ?? parent.$1,
+        light ?? parent.$2,
+        dark ?? parent.$3,
+        appearance ?? parent.$4,
+      ),
       child: child,
     );
   }
 
-  static (ThemeMode, HeroTokens, HeroTokens) _resolve(BuildContext context) {
+  static (ThemeMode, HeroTokens, HeroTokens, HeroThemeAppearance) _resolve(
+    BuildContext context,
+  ) {
     return context.dependOnInheritedWidgetOfExactType<_HeroScope>()?.value ??
-        (ThemeMode.system, HeroTokens.light, HeroTokens.dark);
+        _defaults;
   }
+
+  static HeroThemeAppearance appearanceOf(BuildContext context) =>
+      _resolve(context).$4;
 
   static Brightness brightnessOf(BuildContext context) {
     return switch (_resolve(context).$1) {
@@ -163,16 +234,46 @@ class HeroTheme extends StatelessWidget {
   }
 
   static HeroTokens of(BuildContext context) {
-    final (_, light, dark) = _resolve(context);
+    final (_, light, dark, _) = _resolve(context);
     return brightnessOf(context) == Brightness.dark ? dark : light;
   }
 }
 
-class _HeroScope extends InheritedWidget {
-  const _HeroScope({required this.value, required super.child});
-  final (ThemeMode, HeroTokens, HeroTokens) value;
+({
+  ThemeMode mode,
+  HeroTokens light,
+  HeroTokens dark,
+  HeroThemeAppearance appearance,
+  Object? modeSource,
+})
+heroThemeSettingsOf(BuildContext context) {
+  final scope = context.dependOnInheritedWidgetOfExactType<_HeroScope>();
+  final (mode, light, dark, appearance) = scope?.value ?? HeroTheme._defaults;
+  return (
+    mode: mode,
+    light: light,
+    dark: dark,
+    appearance: appearance,
+    modeSource: scope?.modeSource,
+  );
+}
+
+class _HeroScope extends InheritedTheme {
+  const _HeroScope({
+    required this.value,
+    required this.modeSource,
+    required super.child,
+  });
+  final (ThemeMode, HeroTokens, HeroTokens, HeroThemeAppearance) value;
+  final Object? modeSource;
+
   @override
-  bool updateShouldNotify(_HeroScope oldWidget) => value != oldWidget.value;
+  Widget wrap(BuildContext context, Widget child) =>
+      _HeroScope(value: value, modeSource: modeSource, child: child);
+
+  @override
+  bool updateShouldNotify(_HeroScope oldWidget) =>
+      value != oldWidget.value || modeSource != oldWidget.modeSource;
 }
 
 /// Provides a local Material bridge for text input, menus and ink effects
@@ -186,25 +287,37 @@ class HeroControlScope extends StatelessWidget {
     final t = HeroTheme.of(context);
     final brightness = HeroTheme.brightnessOf(context);
     final direction = Directionality.maybeOf(context);
+    final ambient = Theme.of(context);
+    final inheritedText = DefaultTextStyle.of(context).style;
     final material = Material(type: MaterialType.transparency, child: child);
+    final bridge = ThemeData(
+      brightness: brightness,
+      platform: ambient.platform,
+      useMaterial3: true,
+      fontFamily:
+          inheritedText.fontFamily ?? ambient.textTheme.bodyMedium?.fontFamily,
+      colorScheme:
+          ColorScheme.fromSeed(
+            seedColor: t.accent,
+            brightness: brightness,
+          ).copyWith(
+            primary: t.accent,
+            onPrimary: t.accentForeground,
+            surface: t.surface,
+            onSurface: t.foreground,
+            error: t.danger,
+            onSurfaceVariant: t.muted,
+            outline: t.border,
+          ),
+      splashFactory: InkRipple.splashFactory,
+    );
     return Theme(
-      data: ThemeData(
-        brightness: brightness,
-        useMaterial3: true,
-        colorScheme:
-            ColorScheme.fromSeed(
-              seedColor: t.accent,
-              brightness: brightness,
-            ).copyWith(
-              primary: t.accent,
-              onPrimary: t.accentForeground,
-              surface: t.surface,
-              onSurface: t.foreground,
-              error: t.danger,
-              onSurfaceVariant: t.muted,
-              outline: t.border,
-            ),
-        splashFactory: InkRipple.splashFactory,
+      data: bridge.copyWith(
+        textTheme: bridge.textTheme.copyWith(
+          bodyMedium: bridge.textTheme.bodyMedium?.copyWith(
+            letterSpacing: ambient.textTheme.bodyMedium?.letterSpacing,
+          ),
+        ),
       ),
       child: Localizations.override(
         context: context,
