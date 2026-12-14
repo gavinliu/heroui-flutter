@@ -153,7 +153,7 @@ void main() {
       await tap(tester, option('Motion'));
       expect(find.text('Design'), findsOneWidget);
       await tap(tester, option('Color'));
-      expect(visibleValue(control, 'Motion, Color'), findsOneWidget);
+      expect(visibleValue(control, 'Motion and Color'), findsOneWidget);
       await tap(tester, option('Motion'));
       expect(visibleValue(control, 'Color'), findsOneWidget);
       expect(find.text('Design'), findsOneWidget);

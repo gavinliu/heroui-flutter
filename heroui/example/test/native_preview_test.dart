@@ -5078,10 +5078,12 @@ void main() {
       final bytes = (await tester.runAsync(
         () => image.toByteData(format: ImageByteFormat.rawRgba),
       ))!;
-      int redAt(int dx) => bytes.getUint8(
-        4 * (center.dy.floor() * image.width + center.dx.floor() + dx),
-      );
-      final colors = (inside: redAt(17), outside: redAt(27));
+      // Sample above the moving moon. Its light glyph crosses the center
+      // line and can completely hide the sliding background on some hosts.
+      final y = center.dy.floor() - 12;
+      int redAt(int dx) =>
+          bytes.getUint8(4 * (y * image.width + center.dx.floor() + dx));
+      final colors = (inside: redAt(15), outside: redAt(27));
       image.dispose();
       return colors;
     }
@@ -5091,17 +5093,18 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 135));
     final delayed = await sample();
-    expect(
-      delayed.inside,
-      inExclusiveRange(resting.inside - 35, resting.inside),
-    );
+    // The spring caps a long first frame at 64 ms, about 25% opacity.
+    const day = 0xe2;
+    const night = 0x1d;
+    expect(resting.inside, closeTo(day, 2));
+    expect(delayed.inside, closeTo(day + (night - day) * .25, 4));
     expect(delayed.outside, closeTo(resting.outside, 8));
     await _pumpDisplayFrames(tester, const Duration(milliseconds: 71));
     final switching = await sample();
-    expect(switching.inside, lessThan(resting.inside - 35));
+    expect(switching.inside, closeTo(day + (night - day) * .60, 4));
     expect(switching.outside, closeTo(resting.outside, 8));
     await tester.pumpAndSettle();
-    expect((await sample()).inside, lessThan(switching.inside));
+    expect((await sample()).inside, closeTo(night, 2));
   }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
 
   testWidgets('custom Switch sun and moon each restart their entrance', (

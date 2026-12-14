@@ -222,7 +222,7 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
       await capture('dialog-dark');
       await use(close);
       await group.waitFor({ state: 'hidden' });
-      await dialog.and(accessible('Motion, Color')).waitFor();
+      await dialog.and(accessible('Motion and Color')).waitFor();
       console.log('PASS ' + viewport.width + ' adaptive multi-select, deselect, and explicit dialog');
       const chooseCatalogEntry = async (name) => {
         await page.goto(base);
