@@ -1608,6 +1608,8 @@ class _PreviewThemesState extends State<_PreviewThemes> {
                       widget.onMode(mode);
                     },
                     style: const ButtonStyle(
+                      // Only the swatch is circular. Keep the label inside the clip.
+                      shape: WidgetStatePropertyAll(RoundedRectangleBorder()),
                       padding: WidgetStatePropertyAll(EdgeInsets.zero),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),

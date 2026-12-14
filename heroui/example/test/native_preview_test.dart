@@ -399,6 +399,34 @@ void main() {
     }),
   );
 
+  testWidgets(
+    'Themes keeps the full palette labels inside the button clip',
+    (tester) async {
+      _usePhoneViewport(tester);
+      await tester.pumpWidget(const GalleryApp(useNativePreview: true));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Themes'));
+      await tester.pumpAndSettle();
+
+      for (final name in ['Default', 'Lavender', 'Mint', 'Sky']) {
+        final label = find.text(name);
+        final surface = find
+            .ancestor(of: label, matching: find.byType(Material))
+            .first;
+        final material = tester.widget<Material>(surface);
+        if (material.clipBehavior == Clip.none) continue;
+        final clip = material.shape!.getOuterPath(tester.getRect(surface));
+        final bounds = tester.getRect(label).deflate(.5);
+        expect(clip.contains(bounds.bottomLeft), isTrue, reason: name);
+        expect(clip.contains(bounds.bottomRight), isTrue, reason: name);
+      }
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
+
   testWidgets('Themes fades the selected ring in with the native curve', (
     tester,
   ) async {
