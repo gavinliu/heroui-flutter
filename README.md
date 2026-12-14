@@ -1,15 +1,8 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="heroui/example/assets/native/logo-dark.png">
-    <img src="heroui/example/assets/native/logo-light.png" width="144" alt="HeroUI">
-  </picture>
-</p>
-
-<h1 align="center">HeroUI Flutter</h1>
-
-<p align="center">
-  39 components inspired by HeroUI Native, built entirely with Flutter.
-</p>
+<h1 align="center">
+  <a href="https://gavinliu.github.io/heroui-flutter/">
+    <img src="docs/images/heroui-flutter.png" width="100%" alt="HeroUI Flutter — the example app on iOS and Android">
+  </a>
+</h1>
 
 <p align="center">
   <a href="heroui/pubspec.yaml"><img src="https://img.shields.io/badge/heroui-v0.0.1-006fee" alt="heroui version 0.0.1"></a>
