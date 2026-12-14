@@ -1,15 +1,14 @@
 part of '../main.dart';
 
 typedef _PreviewHistoryEntry = ({int id, Route<dynamic> route});
-typedef _PreviewHistoryChoice = ({int id, String title});
 
 class _PreviewNavigationHistory extends NavigatorObserver {
-  final entries = ValueNotifier<List<_PreviewHistoryEntry>>(const []);
+  final _entries = <_PreviewHistoryEntry>[];
   int _nextId = 0;
 
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    entries.value = [...entries.value, (id: _nextId++, route: route)];
+    _entries.add((id: _nextId++, route: route));
   }
 
   @override
@@ -19,28 +18,24 @@ class _PreviewNavigationHistory extends NavigatorObserver {
 
   @override
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    entries.value = [
-      for (final entry in entries.value)
-        if (entry.route != route) entry,
-    ];
+    _entries.removeWhere((entry) => entry.route == route);
   }
 
   @override
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
-    entries.value = [
-      for (final entry in entries.value)
-        if (entry.route != oldRoute)
-          entry
-        else if (newRoute != null)
-          (id: _nextId++, route: newRoute),
-    ];
+    final index = _entries.indexWhere((entry) => entry.route == oldRoute);
+    if (index == -1) return;
+    if (newRoute == null) {
+      _entries.removeAt(index);
+    } else {
+      _entries[index] = (id: _nextId++, route: newRoute);
+    }
   }
 
   Iterable<_PreviewHistoryEntry> pagesBefore(Route<dynamic>? source) {
-    final stack = entries.value;
-    final index = stack.indexWhere((entry) => entry.route == source);
+    final index = _entries.indexWhere((entry) => entry.route == source);
     if (index <= 0) return const [];
-    return stack
+    return _entries
         .take(index)
         .toList()
         .reversed

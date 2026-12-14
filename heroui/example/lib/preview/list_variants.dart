@@ -370,28 +370,22 @@ class _ScrollShadowExample extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ios = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
     final media = MediaQuery.of(context);
-    final behavior = ios
-        ? const _PreviewListScrollBehavior()
-        : ScrollConfiguration.of(context);
+    const behavior = _PreviewListScrollBehavior();
     final sample = HeroScrollShadow(
       size: shadowSize,
       child: ScrollConfiguration(
         behavior: behavior.copyWith(scrollbars: false),
         child: ListView(
-          primary: ios,
+          primary: true,
           scrollDirection: axis,
           padding: padding,
-          physics: ios ? const _PreviewListScrollPhysics() : null,
-          dragStartBehavior: ios
-              ? DragStartBehavior.down
-              : DragStartBehavior.start,
+          physics: const _PreviewListScrollPhysics(),
+          dragStartBehavior: DragStartBehavior.down,
           children: children,
         ),
       ),
     );
-    if (!ios) return sample;
     return _PreviewListScrollScope(
       child: MediaQuery(
         data: media.copyWith(

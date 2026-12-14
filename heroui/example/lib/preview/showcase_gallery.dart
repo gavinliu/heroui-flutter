@@ -144,7 +144,6 @@ class _ShowcaseRoute extends _PreviewBackSwipeRoute {
     required super.builder,
     super.title,
     required this.transitionDuration,
-    required this.platform,
     required this.background,
     required super.liquidGlassNavigation,
     this.slidesFromBottom = false,
@@ -152,7 +151,6 @@ class _ShowcaseRoute extends _PreviewBackSwipeRoute {
 
   @override
   final Duration transitionDuration;
-  final TargetPlatform platform;
   final Color background;
   final bool slidesFromBottom;
 
@@ -174,8 +172,6 @@ class _ShowcaseRoute extends _PreviewBackSwipeRoute {
   );
   static final _previousPageShade = Tween(begin: 0.0, end: .1);
 
-  bool get _ios => platform == TargetPlatform.iOS;
-  bool get _android => platform == TargetPlatform.android;
   bool get _fades => transitionDuration != Duration.zero;
   bool get _usesLiquidGlassDetailSwipe =>
       liquidGlassNavigation && !slidesFromBottom;
@@ -190,7 +186,7 @@ class _ShowcaseRoute extends _PreviewBackSwipeRoute {
 
   @override
   DelegatedTransitionBuilder? get delegatedTransition =>
-      _ios || (_android && _fades) ? _buildPreviousPageTransition : null;
+      _buildPreviousPageTransition;
 
   Widget? _buildPreviousPageTransition(
     BuildContext context,
@@ -199,19 +195,6 @@ class _ShowcaseRoute extends _PreviewBackSwipeRoute {
     bool allowSnapshotting,
     Widget? child,
   ) {
-    if (_android) {
-      return ColoredBox(
-        color: background,
-        child: FadeTransition(
-          opacity: ReverseAnimation(
-            secondaryAnimation.drive(
-              CurveTween(curve: const _PreviewAndroidAccelerateDecelerate()),
-            ),
-          ),
-          child: child,
-        ),
-      );
-    }
     return ColoredBox(
       color: background,
       child: ValueListenableBuilder(
@@ -253,16 +236,8 @@ class _ShowcaseRoute extends _PreviewBackSwipeRoute {
     Widget child,
   ) {
     final opacity = _fades
-        ? animation.drive(
-            CurveTween(
-              curve: _android
-                  ? const _PreviewAndroidAccelerateDecelerate()
-                  : Curves.easeInOut,
-            ),
-          )
+        ? animation.drive(CurveTween(curve: Curves.easeInOut))
         : _settled;
-    if (!_ios) return FadeTransition(opacity: opacity, child: child);
-
     final transition = ValueListenableBuilder(
       valueListenable: navigator!.userGestureInProgressNotifier,
       builder: (context, swiping, child) {
@@ -361,7 +336,6 @@ class _ShowcaseGalleryState extends State<_ShowcaseGallery> {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final platform = Theme.of(context).platform;
     final android = !kIsWeb && platform == TargetPlatform.android;
-    final ios = !kIsWeb && platform == TargetPlatform.iOS;
     final media = MediaQuery.of(context);
     final chipLabelStyle = android
         ? _previewPlatformLabelStyle(
@@ -381,18 +355,14 @@ class _ShowcaseGalleryState extends State<_ShowcaseGallery> {
             key: const ValueKey('showcase-pages'),
             controller: _pages,
             scrollDirection: Axis.vertical,
-            pageSnapping: !ios,
-            dragStartBehavior: ios
-                ? DragStartBehavior.down
-                : DragStartBehavior.start,
-            scrollBehavior: ios ? const _PreviewListScrollBehavior() : null,
-            physics: ios
-                ? _PreviewTouchSlopPhysics(
-                    dragStart: _dragStart,
-                    touchSlop: _previewListTouchSlop,
-                    parent: basePhysics,
-                  )
-                : null,
+            pageSnapping: false,
+            dragStartBehavior: DragStartBehavior.down,
+            scrollBehavior: const _PreviewListScrollBehavior(),
+            physics: _PreviewTouchSlopPhysics(
+              dragStart: _dragStart,
+              touchSlop: _previewListTouchSlop,
+              parent: basePhysics,
+            ),
             itemCount: _showcases.length,
             itemBuilder: (context, index) {
               final item = _showcases[index];
@@ -414,11 +384,11 @@ class _ShowcaseGalleryState extends State<_ShowcaseGallery> {
                   top: false,
                   bottom: false,
                   minimum: const EdgeInsets.all(32),
-                  // The native iOS gallery centers cards taller than a page.
+                  // Keep titles reachable when large text makes the card taller.
                   child: OverflowBox(
                     minWidth: 0,
                     minHeight: 0,
-                    maxHeight: ios ? double.infinity : null,
+                    maxHeight: android ? null : double.infinity,
                     child: SingleChildScrollView(
                       primary: false,
                       physics: const NeverScrollableScrollPhysics(),
@@ -600,7 +570,7 @@ class _ShowcaseGalleryState extends State<_ShowcaseGallery> {
                       Opacity(
                         opacity: visibility,
                         child: Transform.translate(
-                          offset: Offset(0, ios ? outgoingTravel : 0),
+                          offset: Offset(0, outgoingTravel),
                           child: Transform.scale(
                             scale: reduceMotion
                                 ? 1.0
@@ -621,13 +591,15 @@ class _ShowcaseGalleryState extends State<_ShowcaseGallery> {
         ValueListenableBuilder<bool>(
           valueListenable: widget.liquidGlassNavigation,
           builder: (_, available, _) {
-            final glass = ios && available;
+            final glass = available;
             return PositionedDirectional(
               end: glass ? 16 : 0,
               top: media.viewPadding.top + (glass ? 12 : 0),
-              child: glass
-                  ? _ShowcaseGlassClose(color: tokens.muted, onPressed: _close)
-                  : _ShowcaseClose(tokens: tokens, onPressed: _close),
+              child: _ShowcaseClose(
+                color: tokens.muted,
+                compact: glass,
+                onPressed: _close,
+              ),
             );
           },
         ),
@@ -670,10 +642,6 @@ class _ShowcaseCover extends StatefulWidget {
 class _ShowcaseCoverState extends State<_ShowcaseCover>
     with SingleTickerProviderStateMixin {
   static final _iosCurve = CurveTween(curve: Curves.easeInOut);
-  static final _androidCurve = CurveTween(
-    curve: const _PreviewAndroidAccelerateDecelerate(),
-  );
-
   late final _fade = AnimationController(
     vsync: this,
     value: 1,
@@ -767,14 +735,11 @@ class _ShowcaseCoverState extends State<_ShowcaseCover>
         child: const Icon(Icons.phone_iphone_outlined, size: 48),
       );
     }
-    final android =
-        !kIsWeb && Theme.of(context).platform == TargetPlatform.android;
-    final opacity = _fade.drive(android ? _androidCurve : _iosCurve);
+    final opacity = _fade.drive(_iosCurve);
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (_outgoing case final image?)
-          _bitmap(image, android ? ReverseAnimation(opacity) : null),
+        if (_outgoing case final image?) _bitmap(image, null),
         if (_current case final image?) _bitmap(image, opacity),
       ],
     );
@@ -790,103 +755,40 @@ class _ShowcaseCoverState extends State<_ShowcaseCover>
 }
 
 class _ShowcaseClose extends StatelessWidget {
-  const _ShowcaseClose({required this.tokens, required this.onPressed});
-
-  final HeroTokens tokens;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: 'Close showcases',
-    child: IconButton(
-      onPressed: onPressed,
-      style: const ButtonStyle(
-        fixedSize: WidgetStatePropertyAll(Size.square(64)),
-        padding: WidgetStatePropertyAll(EdgeInsets.zero),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        splashFactory: NoSplash.splashFactory,
-        overlayColor: WidgetStatePropertyAll(Colors.transparent),
-      ),
-      icon: DecoratedBox(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: tokens.foreground.withValues(alpha: .1),
-        ),
-        child: SizedBox.square(
-          dimension: 40,
-          child: Icon(_controlClose, size: 20, color: tokens.muted),
-        ),
-      ),
-    ),
-  );
-}
-
-class _ShowcaseGlassClose extends StatefulWidget {
-  const _ShowcaseGlassClose({required this.color, required this.onPressed});
+  const _ShowcaseClose({
+    required this.color,
+    required this.compact,
+    required this.onPressed,
+  });
 
   final Color color;
+  final bool compact;
   final VoidCallback onPressed;
 
   @override
-  State<_ShowcaseGlassClose> createState() => _ShowcaseGlassCloseState();
-}
+  Widget build(BuildContext context) {
+    final action = _PreviewToolbarAction(
+      label: 'Close showcases',
+      icon: _controlClose,
+      color: color,
+      size: const Size.square(40),
+      onPressed: onPressed,
+    );
+    if (compact) return action;
 
-class _ShowcaseGlassCloseState extends State<_ShowcaseGlassClose> {
-  static const _viewType = 'dev.heroui.example/showcase_glass_close';
-  MethodChannel? _channel;
-
-  void _setColor() {
-    _channel?.invokeMethod<void>('setColor', widget.color.toARGB32());
-  }
-
-  @override
-  void didUpdateWidget(_ShowcaseGlassClose oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.color != widget.color) _setColor();
-  }
-
-  @override
-  void dispose() {
-    _channel?.setMethodCallHandler(null);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: 'Close showcases',
-    button: true,
-    onTap: widget.onPressed,
-    child: FocusableActionDetector(
-      actions: {
-        ActivateIntent: CallbackAction<ActivateIntent>(
-          onInvoke: (_) {
-            widget.onPressed();
-            return null;
-          },
-        ),
-      },
-      child: SizedBox.square(
-        dimension: 40,
-        child: UiKitView(
-          viewType: _viewType,
-          creationParams: widget.color.toARGB32(),
-          creationParamsCodec: const StandardMessageCodec(),
-          gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
-            Factory<EagerGestureRecognizer>(EagerGestureRecognizer.new),
-          },
-          onPlatformViewCreated: (id) {
-            if (!mounted) return;
-            final channel = MethodChannel('$_viewType/$id');
-            _channel = channel;
-            channel.setMethodCallHandler((call) async {
-              if (mounted && call.method == 'close') widget.onPressed();
-            });
-            _setColor();
-          },
-        ),
+    return Semantics(
+      label: 'Close showcases',
+      button: true,
+      onTap: onPressed,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: onPressed,
+        child: SizedBox.square(dimension: 64, child: Center(child: action)),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _ShowcasePageLine extends StatelessWidget {

@@ -20,12 +20,6 @@ import UIKit
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     let registrar = engineBridge.applicationRegistrar
-    registrar.register(PreviewToolbarActionFactory(messenger: registrar.messenger()),
-                       withId: PreviewToolbarActionFactory.viewType)
-    if ShowcaseGlassCloseFactory.isAvailable {
-      registrar.register(ShowcaseGlassCloseFactory(messenger: registrar.messenger()),
-                         withId: ShowcaseGlassCloseFactory.viewType)
-    }
     inputKeyboard = FlutterMethodChannel(
       name: "dev.heroui.example/input_keyboard",
       binaryMessenger: engineBridge.applicationRegistrar.messenger())
@@ -41,9 +35,7 @@ import UIKit
       case "reduceTransparency":
         result(UIAccessibility.isReduceTransparencyEnabled)
       case "liquidGlassNavigation":
-        result(ShowcaseGlassCloseFactory.isAvailable)
-      case "nativeBackHistory":
-        result(true)
+        result(SceneDelegate.supportsModernBackSwipe)
       default:
         result(FlutterMethodNotImplemented)
       }

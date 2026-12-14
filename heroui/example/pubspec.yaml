@@ -33,6 +33,8 @@ dependencies:
 
   heroui:
     path: ..
+  # Starting in 1.11.0, the package registers a UIKit plugin on iOS.
+  liquid_glass_widgets: 1.10.0
 
 dev_dependencies:
   flutter_test:

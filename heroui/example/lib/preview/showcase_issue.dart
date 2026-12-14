@@ -186,14 +186,13 @@ class _IssueShowcaseState extends State<_IssueShowcase>
   void _edit(_IssueField field) {
     _lightImpact();
     final dark = HeroTheme.brightnessOf(context) == Brightness.dark;
-    final ios = Theme.of(context).platform == TargetPlatform.iOS;
     Navigator.of(context).push(
       HeroDialog.contentRoute<void>(
         context,
         useSafeArea: false,
         scaleFromSurface: true,
         backdropBuilder: (_, animation) =>
-            _IssueBackdrop(animation: animation, ios: ios, dark: dark),
+            _IssueBackdrop(animation: animation, dark: dark),
         builder: (_) => _ShowcaseContentScope(
           child: _IssueDialog(
             field: field,
@@ -792,14 +791,10 @@ class _IssueLabelDot extends StatelessWidget {
 }
 
 class _IssueBackdrop extends StatelessWidget {
-  const _IssueBackdrop({
-    required this.animation,
-    required this.ios,
-    required this.dark,
-  });
+  const _IssueBackdrop({required this.animation, required this.dark});
 
   final Animation<double> animation;
-  final bool ios, dark;
+  final bool dark;
 
   @override
   Widget build(BuildContext context) {
@@ -809,20 +804,12 @@ class _IssueBackdrop extends StatelessWidget {
         ? value
         : heroNativeEaseInOutQuad.transform(value);
     if (progress == 0) return const SizedBox.expand();
-    if (ios) {
-      return HeroGlassView(
-        key: backdropKey,
-        intensity: (dark ? 75 : 50) * progress,
-        tint: dark
-            ? HeroGlassTint.dark
-            : HeroGlassTint.systemUltraThinMaterialDark,
-      );
-    }
-    // Expo's translucent tint when Android renders without native blur.
-    final tint = dark ? const Color(0x83191919) : const Color(0x46252525);
-    return ColoredBox(
+    return HeroBlurView(
       key: backdropKey,
-      color: tint.withValues(alpha: tint.a * progress),
+      intensity: (dark ? 75 : 50) * progress,
+      tint: dark
+          ? HeroGlassTint.dark
+          : HeroGlassTint.systemUltraThinMaterialDark,
     );
   }
 }

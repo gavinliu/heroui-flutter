@@ -50,22 +50,16 @@ class _SuperPaywallState extends State<_SuperPaywall> {
       semanticLabel: 'Super App Paywall',
       builder: (context, controller) {
         final media = MediaQuery.of(context);
-        final platform = Theme.of(context).platform;
-        final ios = !kIsWeb && platform == TargetPlatform.iOS;
         const basePhysics = AlwaysScrollableScrollPhysics();
         final plans = _ShowcaseContentScope(
           child: ListView(
             controller: controller,
-            dragStartBehavior: ios
-                ? DragStartBehavior.down
-                : DragStartBehavior.start,
-            physics: ios
-                ? _PreviewTouchSlopPhysics(
-                    dragStart: _dragStart,
-                    touchSlop: _previewListTouchSlop,
-                    parent: basePhysics,
-                  )
-                : basePhysics,
+            dragStartBehavior: DragStartBehavior.down,
+            physics: _PreviewTouchSlopPhysics(
+              dragStart: _dragStart,
+              touchSlop: _previewListTouchSlop,
+              parent: basePhysics,
+            ),
             padding: EdgeInsets.only(
               bottom: media.padding.bottom + media.viewPadding.bottom + 150,
             ),
@@ -100,23 +94,21 @@ class _SuperPaywallState extends State<_SuperPaywall> {
             ],
           ),
         );
-        return ios
-            ? MediaQuery(
-                data: media.copyWith(
-                  gestureSettings: const DeviceGestureSettings(
-                    touchSlop: _previewListTouchSlop,
-                  ),
-                ),
-                child: NotificationListener<ScrollNotification>(
-                  onNotification: _dragStart.track,
-                  child: ScrollConfiguration(
-                    behavior: ScrollConfiguration.of(context)
-                        .copyWith(scrollbars: false, overscroll: false),
-                    child: plans,
-                  ),
-                ),
-              )
-            : plans;
+        return MediaQuery(
+          data: media.copyWith(
+            gestureSettings: const DeviceGestureSettings(
+              touchSlop: _previewListTouchSlop,
+            ),
+          ),
+          child: NotificationListener<ScrollNotification>(
+            onNotification: _dragStart.track,
+            child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context)
+                  .copyWith(scrollbars: false, overscroll: false),
+              child: plans,
+            ),
+          ),
+        );
       },
     );
     await navigator.push(sheet);

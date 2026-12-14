@@ -34,7 +34,7 @@ class _VariantPreviewState extends State<_VariantPreview>
     final page = _pages.hasClients ? _pages.page : null;
     if (page == null) return _selected.value.toDouble();
     final position = _pages.position;
-    if (!_ios || !position.outOfRange || position.viewportDimension <= 0) {
+    if (!position.outOfRange || position.viewportDimension <= 0) {
       return page;
     }
     final edge = position.pixels.clamp(
@@ -108,9 +108,7 @@ class _VariantPreviewState extends State<_VariantPreview>
     ];
     final exitDuration = reduceMotion
         ? Duration.zero
-        : theme.platform == TargetPlatform.iOS
-        ? _variantPickerBackdropTiming
-        : _variantPickerContentExit;
+        : _variantPickerBackdropTiming;
     final route = _VariantPickerRoute(
       // Android can dismiss the keyboard and leave its editor focused.
       // Restoring that focus after the picker would reopen the keyboard.
@@ -156,29 +154,27 @@ class _VariantPreviewState extends State<_VariantPreview>
     final tokens = HeroTheme.of(context);
     final safe = MediaQuery.viewPaddingOf(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final blurPages = _ios && !widget.reduceTransparency;
+    final blurPages = !widget.reduceTransparency;
     final dark = HeroTheme.brightnessOf(context) == Brightness.dark;
     final media = MediaQuery.of(context);
-    final iosTouchPaging = _ios && widget.scrollEnabled;
+    final touchPaging = widget.scrollEnabled;
     final hasVariantChoice = widget.variants.length > 1;
     final triggerOpacity = hasVariantChoice ? 1.0 : .5;
     final pager = PageView.builder(
       key: const ValueKey('variant-pages'),
       controller: _pages,
       scrollDirection: Axis.vertical,
-      pageSnapping: !_ios,
-      dragStartBehavior: iosTouchPaging
+      pageSnapping: false,
+      dragStartBehavior: touchPaging
           ? DragStartBehavior.down
           : DragStartBehavior.start,
-      scrollBehavior: _ios ? const _PreviewListScrollBehavior() : null,
+      scrollBehavior: const _PreviewListScrollBehavior(),
       physics: widget.scrollEnabled
-          ? iosTouchPaging
-                ? _PreviewTouchSlopPhysics(
-                    dragStart: _dragStart,
-                    touchSlop: _previewListTouchSlop,
-                    parent: const _IosVariantPagePhysics(),
-                  )
-                : const PageScrollPhysics()
+          ? _PreviewTouchSlopPhysics(
+              dragStart: _dragStart,
+              touchSlop: _previewListTouchSlop,
+              parent: const _IosVariantPagePhysics(),
+            )
           : const NeverScrollableScrollPhysics(),
       onPageChanged: (index) {
         if (_selected.value == index) return;
@@ -193,7 +189,7 @@ class _VariantPreviewState extends State<_VariantPreview>
         );
         return AnimatedBuilder(
           animation: _pages,
-          child: iosTouchPaging
+          child: touchPaging
               ? MediaQuery(data: media, child: content)
               : content,
           builder: (_, child) {
@@ -217,7 +213,7 @@ class _VariantPreviewState extends State<_VariantPreview>
       children: [
         NotificationListener<ScrollNotification>(
           onNotification: (notification) {
-            if (iosTouchPaging) _dragStart.track(notification);
+            if (touchPaging) _dragStart.track(notification);
             if (notification is ScrollUpdateNotification &&
                 notification.depth == 0 &&
                 notification.scrollDelta != 0 &&
@@ -228,7 +224,7 @@ class _VariantPreviewState extends State<_VariantPreview>
             }
             return false;
           },
-          child: iosTouchPaging
+          child: touchPaging
               ? MediaQuery(
                   data: media.copyWith(
                     gestureSettings: const DeviceGestureSettings(
@@ -248,7 +244,7 @@ class _VariantPreviewState extends State<_VariantPreview>
                 final interpolated = 1 - (1 - (page - page.floor()) * 2).abs();
                 return interpolated == 0
                     ? const SizedBox.shrink()
-                    : HeroGlassView(
+                    : HeroBlurView(
                         intensity: 30 * interpolated,
                         tint: dark
                             ? HeroGlassTint.systemUltraThinMaterialDark
@@ -594,18 +590,6 @@ class _PreviewStateField extends StatelessWidget {
   );
 }
 
-class _PreviewBlur extends StatelessWidget {
-  const _PreviewBlur({required this.sigma});
-
-  final double sigma;
-
-  @override
-  Widget build(BuildContext context) => BackdropFilter(
-    filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-    child: const SizedBox.expand(),
-  );
-}
-
 class _VariantPageMarker extends StatelessWidget {
   const _VariantPageMarker({
     required this.distance,
@@ -750,30 +734,6 @@ class _VariantPickerState extends State<_VariantPicker>
     vsync: this,
     value: widget.reduceMotion ? 0 : _initialSlide,
   );
-  // The light UIKit blur increases saturation and mixes in white.
-  static const _lightBackdropTint = ui.ColorFilter.matrix(<double>[
-    1.117716,
-    -.243168,
-    -.024548,
-    0,
-    38.25,
-    -.072284,
-    .946832,
-    -.024548,
-    0,
-    38.25,
-    -.072284,
-    -.243168,
-    1.165452,
-    0,
-    38.25,
-    0,
-    0,
-    0,
-    1,
-    0,
-  ]);
-
   double _exitFrom = 1;
 
   @override
@@ -814,28 +774,15 @@ class _VariantPickerState extends State<_VariantPicker>
   Widget build(BuildContext context) {
     final safe = MediaQuery.viewPaddingOf(context);
     final height = MediaQuery.sizeOf(context).height;
-    final platform = Theme.of(context).platform;
-    final ios = platform == TargetPlatform.iOS;
-    final nativeBackdrop =
-        ios && !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
     final tokens = widget.tokens;
-    final scrollPhysics = kIsWeb
-        ? null
-        : switch (platform) {
-            TargetPlatform.iOS => const _PreviewListScrollPhysics(
-              minFlingVelocity: 200,
-            ),
-            _ => null,
-          };
+    const scrollPhysics = _PreviewListScrollPhysics(minFlingVelocity: 200);
     // The options portal starts 100 points below the quarter-window spacer.
     final optionStart = safe.top + (height - safe.bottom) * .25 + 100;
     final list = MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.2,
       child: ListView(
-        primary: scrollPhysics == null ? null : true,
-        dragStartBehavior: scrollPhysics == null
-            ? DragStartBehavior.start
-            : DragStartBehavior.down,
+        primary: true,
+        dragStartBehavior: DragStartBehavior.down,
         physics: scrollPhysics,
         padding: EdgeInsets.fromLTRB(16, 0, 16, safe.bottom + 80),
         children: [
@@ -860,26 +807,21 @@ class _VariantPickerState extends State<_VariantPicker>
         ],
       ),
     );
-    final options = scrollPhysics == null
-        ? list
-        : _PreviewListScrollScope(
-            child: ScrollConfiguration(
-              behavior: _PreviewListScrollBehavior(
-                iosTouchTracker: (event) =>
-                    _VariantPickerVelocityTracker(event.kind),
-              ),
-              child: ios
-                  ? MediaQuery(
-                      data: MediaQuery.of(context).copyWith(
-                        gestureSettings: const DeviceGestureSettings(
-                          touchSlop: _previewListTouchSlop,
-                        ),
-                      ),
-                      child: list,
-                    )
-                  : list,
+    final options = _PreviewListScrollScope(
+      child: ScrollConfiguration(
+        behavior: _PreviewListScrollBehavior(
+          iosTouchTracker: (event) => _VariantPickerVelocityTracker(event.kind),
+        ),
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            gestureSettings: const DeviceGestureSettings(
+              touchSlop: _previewListTouchSlop,
             ),
-          );
+          ),
+          child: list,
+        ),
+      ),
+    );
 
     return Material(
       type: MaterialType.transparency,
@@ -937,41 +879,11 @@ class _VariantPickerState extends State<_VariantPicker>
           return Stack(
             fit: StackFit.expand,
             children: [
-              if (nativeBackdrop)
-                HeroGlassView(
-                  key: const ValueKey('variant-picker-backdrop'),
-                  intensity: backdrop * (widget.dark ? 75 : 50),
-                  tint: widget.dark ? HeroGlassTint.dark : HeroGlassTint.light,
-                )
-              else
-                Opacity(
-                  key: const ValueKey('variant-picker-backdrop'),
-                  opacity: backdrop,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (ios && !widget.dark)
-                        BackdropFilter(
-                          filter: ui.ImageFilter.compose(
-                            outer: _lightBackdropTint,
-                            inner: ui.ImageFilter.blur(
-                              sigmaX: 14.67 * backdrop,
-                              sigmaY: 14.67 * backdrop,
-                            ),
-                          ),
-                          child: const SizedBox.expand(),
-                        )
-                      else ...[
-                        if (ios) _PreviewBlur(sigma: 20 * backdrop),
-                        ColoredBox(
-                          color: ios
-                              ? tokens.surface.withValues(alpha: .86)
-                              : tokens.background,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
+              HeroBlurView(
+                key: const ValueKey('variant-picker-backdrop'),
+                intensity: backdrop * (widget.dark ? 75 : 50),
+                tint: widget.dark ? HeroGlassTint.dark : HeroGlassTint.light,
+              ),
               IgnorePointer(
                 ignoring: closing,
                 child: Opacity(

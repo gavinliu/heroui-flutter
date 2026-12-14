@@ -133,8 +133,9 @@ class _NativeGalleryState extends State<_NativeGallery> {
 
   final _language = ValueNotifier('en');
   final _reduceTransparency = ValueNotifier<bool?>(null);
-  final _liquidGlassNavigation = ValueNotifier(false);
-  final _nativeBackHistory = ValueNotifier(false);
+  final _liquidGlassNavigation = ValueNotifier(
+    defaultTargetPlatform == TargetPlatform.android,
+  );
   final _ios = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
   bool _checkedStartupMotion = false;
 
@@ -165,15 +166,7 @@ class _NativeGalleryState extends State<_NativeGallery> {
     final value = await _previewPresentationAccessibility.invokeMethod<bool>(
       'liquidGlassNavigation',
     );
-    final backHistory =
-        value == true ||
-        await _previewPresentationAccessibility.invokeMethod<bool>(
-              'nativeBackHistory',
-            ) ==
-            true;
-    if (!mounted) return;
-    _liquidGlassNavigation.value = value ?? false;
-    _nativeBackHistory.value = backHistory;
+    if (mounted) _liquidGlassNavigation.value = value ?? false;
   }
 
   @override
@@ -181,7 +174,6 @@ class _NativeGalleryState extends State<_NativeGallery> {
     if (_ios) _previewPresentationAccessibility.setMethodCallHandler(null);
     _reduceTransparency.dispose();
     _liquidGlassNavigation.dispose();
-    _nativeBackHistory.dispose();
     _language.dispose();
     super.dispose();
   }
@@ -201,7 +193,6 @@ class _NativeGalleryState extends State<_NativeGallery> {
       _language,
       _reduceTransparency,
       _liquidGlassNavigation,
-      _nativeBackHistory,
     ]),
     builder: (context, child) {
       final (light, dark, font) = _previewPalettes[_palette.value];
@@ -218,60 +209,20 @@ class _NativeGalleryState extends State<_NativeGallery> {
                 final tokens = HeroTheme.of(context);
                 final dark = HeroTheme.brightnessOf(context) == Brightness.dark;
                 final theme = Theme.of(context);
-                final ios = theme.platform == TargetPlatform.iOS;
-                final android =
-                    !kIsWeb && theme.platform == TargetPlatform.android;
-                final iosHome = home && ios;
-                final showcaseBack = iosHome
+                final showcaseBack = home
                     ? _ShowcaseBackTransition.maybeOf(context)
                     : null;
                 final reducedTransparency = _reduceTransparency.value ?? false;
-                final scrollBehindHeader =
-                    _ios && ios && showNavigation && !formSheet;
+                final scrollBehindHeader = showNavigation && !formSheet;
                 final blurHeader = scrollBehindHeader && !reducedTransparency;
-                final nativeGlassActions =
-                    scrollBehindHeader && _liquidGlassNavigation.value;
-                final toolbarRoute = nativeGlassActions
+                final toolbarRoute = scrollBehindHeader
                     ? ModalRoute.of(context)
                     : null;
-                final nativeBackAction =
-                    scrollBehindHeader && _nativeBackHistory.value;
-                final brightDarkButton = nativeGlassActions && dark;
+                final animateToolbar = toolbarRoute != null;
                 final headerColor = formSheet
                     ? Color.lerp(tokens.background, tokens.surface, .3)
-                    : ios
-                    ? tokens.surface.withValues(
-                        alpha: reducedTransparency ? 1 : (dark ? .94 : .97),
-                      )
-                    : tokens.background;
-                final actionColor = tokens.foreground.withValues(
-                  alpha: brightDarkButton ? .52 : .015,
-                );
-                final actionStroke = BorderSide(
-                  color: tokens.foreground.withValues(
-                    alpha: brightDarkButton ? .03 : .12,
-                  ),
-                  width: 1 / MediaQuery.devicePixelRatioOf(context),
-                );
-                final actionStyle = ios
-                    ? IconButton.styleFrom(
-                        minimumSize: Size.square(formSheet ? 50 : 44),
-                        shape: const CircleBorder(),
-                        backgroundColor: actionColor,
-                        side: actionStroke,
-                      )
-                    : null;
-                final actionDecoration = ios
-                    ? BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: actionColor,
-                        border: Border.fromBorderSide(actionStroke),
-                      )
-                    : null;
-                final actionSize = formSheet
-                    ? const Size.square(50)
-                    : Size(android ? 44 : 48, ios ? 44 : 48);
-                final reduceMotion = MediaQuery.disableAnimationsOf(context);
+                    : tokens.surface;
+                final actionSize = Size.square(formSheet ? 50 : 48);
                 final textTheme = theme.textTheme.apply(
                   // The Native example's CSS font names resolve to the
                   // system face on Android. Its iOS palettes use registered
@@ -288,17 +239,11 @@ class _NativeGalleryState extends State<_NativeGallery> {
                 final appBar = showNavigation
                     ? AppBar(
                         centerTitle: true,
-                        toolbarHeight: formSheet ? 70 : (ios ? 44 : 56),
-                        leadingWidth: ios
-                            ? (home && nativeGlassActions ? 80 : 76)
-                            : (home || android ? 72 : 56),
-                        titleSpacing: android ? 0 : null,
-                        bottom: ios && !formSheet
-                            ? const PreferredSize(
-                                preferredSize: Size.fromHeight(10),
-                                child: SizedBox(height: 10),
-                              )
-                            : null,
+                        toolbarHeight: formSheet ? 70 : 56,
+                        // Keep the glass rim and pressed lens outside the row.
+                        clipBehavior: Clip.none,
+                        leadingWidth: 80,
+                        titleSpacing: 0,
                         automaticallyImplyLeading: false,
                         elevation: 0,
                         scrolledUnderElevation: 0,
@@ -307,13 +252,13 @@ class _NativeGalleryState extends State<_NativeGallery> {
                             : headerColor,
                         flexibleSpace: blurHeader
                             ? IgnorePointer(
-                                child: HeroGlassView(
-                                  intensity: 100,
+                                child: HeroBlurView(
+                                  intensity: 50,
                                   tint: dark
                                       ? HeroGlassTint.dark
                                       : HeroGlassTint.light,
-                                  overlayColor: tokens.surface.withValues(
-                                    alpha: .44,
+                                  foregroundColor: tokens.surface.withValues(
+                                    alpha: .25,
                                   ),
                                 ),
                               )
@@ -337,12 +282,10 @@ class _NativeGalleryState extends State<_NativeGallery> {
                                   navigationTitle!,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  textScaler: ios
-                                      ? TextScaler.noScaling
-                                      : MediaQuery.textScalerOf(context),
-                                  style: TextStyle(
+                                  textScaler: MediaQuery.textScalerOf(context),
+                                  style: const TextStyle(
                                     fontFamily: 'Inter',
-                                    fontSize: ios ? 17 : 20,
+                                    fontSize: 17,
                                     fontWeight: FontWeight.w600,
                                     letterSpacing: 0,
                                   ),
@@ -354,7 +297,7 @@ class _NativeGalleryState extends State<_NativeGallery> {
                                 builder: (toolbarContext) => Center(
                                   child: _previewToolbarFlight(
                                     slot: _PreviewToolbarSlot.leading,
-                                    enabled: nativeGlassActions,
+                                    enabled: animateToolbar,
                                     child: home
                                         ? _PreviewToolbarAction(
                                             label: _previewText(
@@ -364,46 +307,13 @@ class _NativeGalleryState extends State<_NativeGallery> {
                                             icon: _navigationSettings,
                                             color: tokens.foreground,
                                             size: actionSize,
-                                            decoration: actionDecoration,
-                                            useUIKit: nativeGlassActions,
-                                            reduceMotion: reduceMotion,
                                             onPressed: () =>
                                                 _showSettings(toolbarContext),
                                           )
-                                        : nativeBackAction
-                                        ? _buildNativeBackAction(
+                                        : _buildBackAction(
                                             toolbarContext,
-                                            color:
-                                                brightDarkButton &&
-                                                    MediaQuery.platformBrightnessOf(
-                                                          context,
-                                                        ) ==
-                                                        Brightness.light
-                                                ? tokens.background
-                                                : tokens.foreground,
+                                            color: tokens.foreground,
                                             size: actionSize,
-                                            reduceMotion: reduceMotion,
-                                          )
-                                        : Padding(
-                                            // Android reserves a gutter after
-                                            // the 56 dp navigation button.
-                                            padding: EdgeInsetsDirectional.only(
-                                              end: android ? 16 : 0,
-                                            ),
-                                            child: IconButton(
-                                              tooltip: 'Back',
-                                              style: actionStyle,
-                                              icon: Icon(
-                                                ios
-                                                    ? Icons.arrow_back_ios_new
-                                                    : Icons.arrow_back,
-                                                size: android ? 24 : 20,
-                                              ),
-                                              onPressed: () {
-                                                Navigator.of(context)
-                                                    .maybePop();
-                                              },
-                                            ),
                                           ),
                                   ),
                                 ),
@@ -413,7 +323,7 @@ class _NativeGalleryState extends State<_NativeGallery> {
                             padding: EdgeInsets.only(top: formSheet ? 6 : 0),
                             child: _previewToolbarFlight(
                               slot: _PreviewToolbarSlot.trailing,
-                              enabled: nativeGlassActions,
+                              enabled: animateToolbar,
                               swipeRoute: toolbarRoute is _PreviewBackSwipeRoute
                                   ? toolbarRoute
                                   : null,
@@ -428,9 +338,6 @@ class _NativeGalleryState extends State<_NativeGallery> {
                                 animateIcon: true,
                                 color: tokens.foreground,
                                 size: actionSize,
-                                decoration: actionDecoration,
-                                useUIKit: nativeGlassActions,
-                                reduceMotion: reduceMotion,
                                 onPressed: () => widget.onMode(
                                   dark ? ThemeMode.light : ThemeMode.dark,
                                 ),
@@ -451,7 +358,7 @@ class _NativeGalleryState extends State<_NativeGallery> {
                           preferredSize: appBar.preferredSize,
                           child: Directionality(
                             textDirection: navigationDirection,
-                            child: iosHome
+                            child: home
                                 ? SlideTransition(
                                     position:
                                         showcaseBack?.navigationOffset ??
@@ -471,7 +378,7 @@ class _NativeGalleryState extends State<_NativeGallery> {
                               : SystemUiOverlayStyle.dark,
                           child: child!,
                         )
-                      : iosHome
+                      : home
                       ? Stack(
                           fit: StackFit.passthrough,
                           children: [
@@ -488,17 +395,20 @@ class _NativeGalleryState extends State<_NativeGallery> {
                         )
                       : child,
                 );
-                return Theme(
-                  data: theme.copyWith(
-                    textTheme: textTheme.copyWith(
-                      bodyMedium: textTheme.bodyMedium?.copyWith(
-                        letterSpacing: 0,
+                return GlassAccessibilityScope(
+                  reduceTransparency: reducedTransparency ? true : null,
+                  child: Theme(
+                    data: theme.copyWith(
+                      textTheme: textTheme.copyWith(
+                        bodyMedium: textTheme.bodyMedium?.copyWith(
+                          letterSpacing: 0,
+                        ),
                       ),
                     ),
+                    child: scrollBehindHeader && !fullScreen
+                        ? _PreviewListScrollScope(child: scaffold)
+                        : scaffold,
                   ),
-                  child: scrollBehindHeader && !fullScreen
-                      ? _PreviewListScrollScope(child: scaffold)
-                      : scaffold,
                 );
               },
             ),
@@ -509,32 +419,39 @@ class _NativeGalleryState extends State<_NativeGallery> {
     child: content,
   );
 
-  Widget _buildNativeBackAction(
+  Widget _buildBackAction(
     BuildContext context, {
     required Color color,
     required Size size,
-    required bool reduceMotion,
   }) {
     final source = ModalRoute.of(context);
     final history = widget.history;
-    return ValueListenableBuilder(
-      valueListenable: history.entries,
-      builder: (context, _, _) => _PreviewToolbarAction(
-        label: 'Back',
-        icon: Icons.arrow_back_ios_new,
-        color: color,
-        size: size,
-        useUIKit: true,
-        nativeBack: true,
-        reduceMotion: reduceMotion,
-        onPressed: () {
-          if (source?.isCurrent == true) source?.navigator?.maybePop();
+    final action = _PreviewToolbarAction(
+      label: 'Back',
+      icon: Icons.arrow_back_ios_new,
+      color: color,
+      size: size,
+      onPressed: () {
+        if (source?.isCurrent == true) source?.navigator?.maybePop();
+      },
+    );
+
+    return Builder(
+      builder: (context) => GestureDetector(
+        onLongPress: () async {
+          if (source?.isCurrent != true) return;
+          final items = [
+            for (final entry in history.pagesBefore(source))
+              PopupMenuItem(
+                value: entry.id,
+                child: Text(_historyTitle(context, entry.route)),
+              ),
+          ];
+          if (items.isEmpty) return;
+          final selected = await _showPreviewToolbarMenu(context, items);
+          if (selected != null) history.select(source, selected);
         },
-        backHistory: [
-          for (final entry in history.pagesBefore(source))
-            (id: entry.id, title: _historyTitle(context, entry.route)),
-        ],
-        onHistorySelected: (id) => history.select(source, id),
+        child: action,
       ),
     );
   }
@@ -570,24 +487,13 @@ class _NativeGalleryState extends State<_NativeGallery> {
       resizeForKeyboard: resizeForKeyboard,
     );
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final androidTransitions = Theme.of(context)
-        .pageTransitionsTheme
-        .builders[TargetPlatform.android];
-    final route = switch (defaultTargetPlatform) {
-      TargetPlatform.iOS => _PreviewStackRoute(
-        builder: (_) => page,
-        title: name,
-        translateTitle: translateTitle,
-        reduceMotion: reduceMotion,
-        liquidGlassNavigation: _liquidGlassNavigation.value,
-      ),
-      TargetPlatform.android
-          when androidTransitions is _PreviewAndroidPageTransitions &&
-              androidTransitions.modern &&
-              !reduceMotion =>
-        _PreviewAndroidStackRoute(builder: (_) => page),
-      _ => MaterialPageRoute<void>(builder: (_) => page),
-    };
+    final route = _PreviewStackRoute(
+      builder: (_) => page,
+      title: name,
+      translateTitle: translateTitle,
+      reduceMotion: reduceMotion,
+      liquidGlassNavigation: _liquidGlassNavigation.value,
+    );
     Navigator.of(context).push<void>(route);
   }
 
@@ -603,56 +509,28 @@ class _NativeGalleryState extends State<_NativeGallery> {
         ),
       ),
     );
-    final theme = Theme.of(context);
-    final transitions = theme.pageTransitionsTheme.builders[theme.platform];
-    final androidTransition = transitions is _PreviewAndroidPageTransitions
-        ? transitions
-        : null;
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : androidTransition?.bottomSlideDuration ??
-              const Duration(milliseconds: 300);
-    final route = theme.platform == TargetPlatform.iOS
-        ? _ShowcaseRoute(
-            builder: (_) => page,
-            title: 'showcases',
-            platform: theme.platform,
-            background: HeroTheme.of(context).background,
-            liquidGlassNavigation: _liquidGlassNavigation.value,
-            transitionDuration: duration,
-            slidesFromBottom: true,
-          )
-        : PageRouteBuilder<void>(
-            pageBuilder: (_, _, _) => page,
-            transitionDuration: duration,
-            reverseTransitionDuration: duration,
-            transitionsBuilder: (_, animation, _, child) => SlideTransition(
-              position: animation
-                  .drive(
-                    CurveTween(
-                      curve: androidTransition == null
-                          ? Curves.easeOutCubic
-                          : const _PreviewAndroidAccelerateDecelerate(),
-                    ),
-                  )
-                  .drive(Tween(begin: const Offset(0, 1), end: Offset.zero)),
-              child: child,
-            ),
-          );
+    final route = _ShowcaseRoute(
+      builder: (_) => page,
+      title: 'showcases',
+      background: HeroTheme.of(context).background,
+      liquidGlassNavigation: _liquidGlassNavigation.value,
+      transitionDuration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 300),
+      slidesFromBottom: true,
+    );
     Navigator.of(context).push<void>(route);
   }
 
   void _openShowcase(BuildContext context, _Showcase showcase) {
-    final platform = Theme.of(context).platform;
     final fades = showcase.fades && !MediaQuery.disableAnimationsOf(context);
     Navigator.of(context).push<void>(
       _ShowcaseRoute(
         title: showcase.title,
-        platform: platform,
         background: HeroTheme.of(context).background,
         liquidGlassNavigation: _liquidGlassNavigation.value,
         transitionDuration: fades
-            ? Duration(milliseconds: platform == TargetPlatform.iOS ? 500 : 150)
+            ? const Duration(milliseconds: 500)
             : Duration.zero,
         builder: (_) => _page(
           content: _ShowcaseContentScope(
@@ -1018,7 +896,14 @@ class _PreviewListScrollController extends ScrollController {
   );
 }
 
-class _PreviewListScrollBehavior extends MaterialScrollBehavior {
+class _PreviewScrollBehavior extends MaterialScrollBehavior {
+  const _PreviewScrollBehavior();
+
+  @override
+  TargetPlatform getPlatform(BuildContext context) => TargetPlatform.iOS;
+}
+
+class _PreviewListScrollBehavior extends _PreviewScrollBehavior {
   const _PreviewListScrollBehavior({this.iosTouchTracker});
 
   final GestureVelocityTrackerBuilder? iosTouchTracker;
@@ -1026,9 +911,8 @@ class _PreviewListScrollBehavior extends MaterialScrollBehavior {
   @override
   GestureVelocityTrackerBuilder velocityTrackerBuilder(BuildContext context) {
     final fallback = super.velocityTrackerBuilder(context);
-    final ios = getPlatform(context) == TargetPlatform.iOS;
     return (event) => switch (event.kind) {
-      PointerDeviceKind.touch when ios =>
+      PointerDeviceKind.touch =>
         iosTouchTracker?.call(event) ?? _PreviewHeldVelocityTracker(event.kind),
       _ => fallback(event),
     };
@@ -1242,17 +1126,8 @@ class _PreviewScroll extends StatelessWidget {
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final padding = media.padding;
-    final ios = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
-    final android = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
     final content = Center(
-      child: switch ((ios, android)) {
-        (true, _) => MediaQuery(data: media, child: child),
-        (_, true) => ScrollConfiguration(
-          behavior: ScrollConfiguration.of(context),
-          child: child,
-        ),
-        _ => child,
-      },
+      child: MediaQuery(data: media, child: child),
     );
     final insets = EdgeInsets.fromLTRB(
       horizontal,
@@ -1260,9 +1135,8 @@ class _PreviewScroll extends StatelessWidget {
       horizontal,
       padding.bottom + bottom,
     );
-    final scroll = ios && padding.top > 0
+    final scroll = padding.top > 0
         ? MediaQuery(
-            // UIKit starts moving these lists after about ten points of travel.
             data: media.copyWith(
               gestureSettings: const DeviceGestureSettings(
                 touchSlop: _previewListTouchSlop,
@@ -1274,7 +1148,6 @@ class _PreviewScroll extends StatelessWidget {
               physics: const _PreviewListScrollPhysics(),
               scrollBehavior: const _PreviewListScrollBehavior(),
               slivers: [
-                // Keep scroll-to-visible below the toolbar and paint behind it.
                 PinnedHeaderSliver(child: SizedBox(height: padding.top)),
                 SliverPadding(
                   padding: insets,
@@ -1283,19 +1156,11 @@ class _PreviewScroll extends StatelessWidget {
               ],
             ),
           )
-        : SingleChildScrollView(
-            padding: insets,
-            primary: android ? true : null,
-            child: content,
-          );
+        : SingleChildScrollView(padding: insets, child: content);
     if (!showScrollIndicator) return scroll;
-    return switch (Theme.of(context).platform) {
-      TargetPlatform.iOS when ios && liquidGlassNavigation =>
-        _PreviewThemeScrollbar(child: scroll),
-      TargetPlatform.iOS => CupertinoScrollbar(child: scroll),
-      TargetPlatform.android => Scrollbar(child: scroll),
-      _ => scroll,
-    };
+    return liquidGlassNavigation
+        ? _PreviewThemeScrollbar(child: scroll)
+        : CupertinoScrollbar(child: scroll);
   }
 }
 
@@ -1553,7 +1418,7 @@ class _PreviewThemesState extends State<_PreviewThemes> {
     final brightness = HeroTheme.brightnessOf(context);
     final changed = _brightness != null && _brightness != brightness;
     _brightness = brightness;
-    if (!changed || kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) {
+    if (!changed || kIsWeb) {
       return;
     }
     final controller = PrimaryScrollController.maybeOf(context);

@@ -16,6 +16,9 @@ class _PreviewStackRoute extends _PreviewBackSwipeRoute {
     required this.reduceMotion,
   });
 
+  @override
+  Color? get barrierColor => null;
+
   final bool translateTitle;
   final bool reduceMotion;
   bool _hasCompletedFirstLayout = false;
@@ -186,7 +189,9 @@ abstract class _PreviewBackSwipeRoute extends CupertinoPageRoute<void> {
     }
     final drag = _backDragId;
     bool? nativePop;
-    if (liquidGlassNavigation && startedAt != null) {
+    if (defaultTargetPlatform == TargetPlatform.iOS &&
+        liquidGlassNavigation &&
+        startedAt != null) {
       try {
         nativePop = await _nativeBackSwipe
             .invokeMethod<bool>('decision', {

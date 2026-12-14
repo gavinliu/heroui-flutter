@@ -2,6 +2,13 @@ import Flutter
 import UIKit
 
 class SceneDelegate: FlutterSceneDelegate {
+  static var supportsModernBackSwipe: Bool {
+    #if compiler(>=6.2)
+    if #available(iOS 26.0, *) { return true }
+    #endif
+    return false
+  }
+
   private var previewBackSwipe: PreviewBackSwipeDecision?
   private var launchObservation: NSKeyValueObservation?
 
@@ -11,7 +18,7 @@ class SceneDelegate: FlutterSceneDelegate {
     if let window, let host = window.rootViewController as? FlutterViewController {
       installLaunchTransition(on: host, in: window)
     }
-    guard ShowcaseGlassCloseFactory.isAvailable, let scene = scene as? UIWindowScene else {
+    guard Self.supportsModernBackSwipe, let scene = scene as? UIWindowScene else {
       return
     }
     DispatchQueue.main.async { [weak self, weak scene] in

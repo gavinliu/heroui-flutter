@@ -560,11 +560,7 @@ class _CookingRecipeState extends State<_CookingRecipe> {
     final tokens = HeroTheme.of(context);
     final media = MediaQuery.of(context);
     final header = media.size.height * .6;
-    final android =
-        !kIsWeb && Theme.of(context).platform == TargetPlatform.android;
-    final scrollBehavior = android
-        ? const _PreviewListScrollBehavior()
-        : ScrollConfiguration.of(context);
+    final scrollBehavior = ScrollConfiguration.of(context);
     final recipe = Stack(
       children: [
         AnimatedBuilder(
@@ -662,12 +658,7 @@ class _CookingRecipeState extends State<_CookingRecipe> {
         ),
       ],
     );
-    return android
-        ? StretchingOverscrollIndicator(
-            axisDirection: AxisDirection.down,
-            child: recipe,
-          )
-        : recipe;
+    return recipe;
   }
 }
 

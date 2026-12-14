@@ -200,7 +200,6 @@ class _SearchableCountrySelectState extends State<_SearchableCountrySelect> {
 
   Future<void> _show() async {
     final dark = HeroTheme.brightnessOf(context) == Brightness.dark;
-    final ios = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
     final country = await Navigator.of(context).push(
       HeroDialog.contentRoute<_Country>(
         context,
@@ -209,7 +208,7 @@ class _SearchableCountrySelectState extends State<_SearchableCountrySelect> {
         openDuration: const Duration(milliseconds: 250),
         closeDuration: const Duration(milliseconds: 200),
         backdropBuilder: (_, animation) =>
-            _CountrySearchBackdrop(animation: animation, ios: ios, dark: dark),
+            _CountrySearchBackdrop(animation: animation, dark: dark),
         builder: (_) => _CountrySearchDialog(selected: _selected),
       ),
     );
@@ -226,14 +225,10 @@ class _SearchableCountrySelectState extends State<_SearchableCountrySelect> {
 }
 
 class _CountrySearchBackdrop extends StatelessWidget {
-  const _CountrySearchBackdrop({
-    required this.animation,
-    required this.ios,
-    required this.dark,
-  });
+  const _CountrySearchBackdrop({required this.animation, required this.dark});
 
   final Animation<double> animation;
-  final bool ios, dark;
+  final bool dark;
 
   @override
   Widget build(BuildContext context) {
@@ -246,17 +241,10 @@ class _CountrySearchBackdrop extends StatelessWidget {
         ? animation.value
         : 1.0;
     const key = ValueKey('country-search-backdrop');
-    if (ios) {
-      return HeroGlassView(
-        key: key,
-        intensity: progress * (dark ? 75 : 50),
-        tint: dark ? HeroGlassTint.dark : HeroGlassTint.light,
-      );
-    }
-    final tint = dark ? const Color(0x83191919) : const Color(0x63f9f9f9);
-    return ColoredBox(
+    return HeroBlurView(
       key: key,
-      color: tint.withValues(alpha: tint.a * progress),
+      intensity: progress * (dark ? 75 : 50),
+      tint: dark ? HeroGlassTint.dark : HeroGlassTint.light,
     );
   }
 }

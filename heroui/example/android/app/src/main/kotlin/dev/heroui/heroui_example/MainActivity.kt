@@ -38,21 +38,6 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
-            "dev.heroui.example/presentation_accessibility",
-        ).setMethodCallHandler { call, result ->
-            if (call.method == "androidStackTransitions") {
-                result.success(
-                    mapOf(
-                        "modern" to (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU),
-                        "bottomSlideMillis" to resources.getInteger(android.R.integer.config_mediumAnimTime),
-                    ),
-                )
-            } else {
-                result.notImplemented()
-            }
-        }
-        MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
             "dev.heroui.example/system_alert",
         ).setMethodCallHandler { call, result ->
             if (call.method != "show") {

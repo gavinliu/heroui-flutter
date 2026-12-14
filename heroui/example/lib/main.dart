@@ -19,7 +19,6 @@ import 'package:flutter/gestures.dart'
         DeviceGestureSettings,
         Drag,
         DragStartBehavior,
-        EagerGestureRecognizer,
         GestureBinding,
         GestureDisposition,
         GestureVelocityTrackerBuilder,
@@ -27,7 +26,6 @@ import 'package:flutter/gestures.dart'
         HorizontalDragGestureRecognizer,
         IOSScrollViewFlingVelocityTracker,
         MultitouchDragStrategy,
-        OneSequenceGestureRecognizer,
         PanGestureRecognizer,
         PointerCancelEvent,
         PointerDeviceKind,
@@ -40,8 +38,7 @@ import 'package:flutter/gestures.dart'
         TapGestureRecognizer,
         VelocityEstimate,
         VelocityTracker,
-        VerticalDragGestureRecognizer,
-        kPrimaryButton;
+        VerticalDragGestureRecognizer;
 import 'package:flutter/scheduler.dart'
     show SchedulerBinding, Ticker, TickerCallback;
 import 'package:flutter/services.dart';
@@ -56,12 +53,22 @@ import 'package:flutter/physics.dart'
         Simulation,
         SpringDescription;
 import 'package:heroui/heroui.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
+    show
+        GlassAccessibilityData,
+        GlassAccessibilityScope,
+        GlassButton,
+        GlassQuality,
+        LiquidGlassWidgets;
 // Use the same Reanimated timing and spring cutoff as the components.
 // ignore: implementation_imports
 import 'package:heroui/src/animation_curve.dart';
 // Use the shared Select indicator in the searchable country dialog.
 // ignore: implementation_imports
 import 'package:heroui/src/check_mark.dart';
+// Use the Flutter blur directly for the preview on both mobile platforms.
+// ignore: implementation_imports
+import 'package:heroui/src/glass_view.dart' show HeroBlurView;
 // Match the description and error transitions in the inline validation demo.
 // ignore: implementation_imports
 import 'package:heroui/src/layout_transition.dart';
@@ -104,7 +111,6 @@ part 'preview/native_gallery.dart';
 part 'preview/ios_stack_route.dart';
 part 'preview/navigation_history.dart';
 part 'preview/toolbar_action.dart';
-part 'preview/android_page_transitions.dart';
 part 'preview/theme_palettes.dart';
 part 'preview/preview_localizations.dart';
 part 'preview/component_variants.dart';
@@ -144,6 +150,7 @@ part 'preview/theme_samples.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await LiquidGlassWidgets.initialize();
   // Keep the public gallery immediately usable by browser assistive tools.
   if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
   final platform = defaultTargetPlatform;
@@ -227,75 +234,36 @@ class _GalleryAppState extends State<GalleryApp> {
   final _previewPalette = ValueNotifier(0);
   final _previewHistory = _PreviewNavigationHistory();
   final _toastTasks = _ToastTasks();
-  final _android = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-  bool _modernAndroidTransitions = true;
-  Duration _androidBottomSlide = const Duration(milliseconds: 400);
   ThemeMode mode = ThemeMode.system;
-
-  @override
-  void initState() {
-    super.initState();
-    if (_android) unawaited(_readAndroidTransitionStyle());
-  }
-
-  Future<void> _readAndroidTransitionStyle() async {
-    final style = await _previewPresentationAccessibility
-        .invokeMapMethod<String, Object>('androidStackTransitions');
-    final modern = style?['modern'] as bool? ?? true;
-    final bottomSlide = Duration(
-      milliseconds: style?['bottomSlideMillis'] as int? ?? 400,
-    );
-    if (mounted &&
-        (modern != _modernAndroidTransitions ||
-            bottomSlide != _androidBottomSlide)) {
-      setState(() {
-        _modernAndroidTransitions = modern;
-        _androidBottomSlide = bottomSlide;
-      });
-    }
-  }
 
   @override
   void dispose() {
     _previewPalette.dispose();
-    _previewHistory.entries.dispose();
     _toastTasks.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    const defaultTransitions = PageTransitionsTheme();
-    final transitions = widget.useNativePreview && _android
-        ? PageTransitionsTheme(
-            builders: {
-              ...defaultTransitions.builders,
-              TargetPlatform.android: _PreviewAndroidPageTransitions(
-                modern: _modernAndroidTransitions,
-                bottomSlideDuration: _androidBottomSlide,
-                palette: _previewPalette,
-              ),
-            },
-          )
-        : defaultTransitions;
     return MaterialApp(
       title: 'HeroUI Flutter',
+      scrollBehavior: widget.useNativePreview
+          ? const _PreviewScrollBehavior()
+          : null,
       debugShowCheckedModeBanner: false,
       themeMode: mode,
-      theme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.light,
-        pageTransitionsTheme: transitions,
-      ),
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        pageTransitionsTheme: transitions,
-      ),
+      theme: ThemeData(useMaterial3: true, brightness: Brightness.light),
+      darkTheme: ThemeData(useMaterial3: true, brightness: Brightness.dark),
       builder: (context, child) {
-        final theme = HeroTheme(
-          mode: mode,
-          child: HeroToastHost(stacked: widget.useNativePreview, child: child!),
+        final theme = LiquidGlassWidgets.wrap(
+          brightnessResolver: Theme.maybeBrightnessOf,
+          child: HeroTheme(
+            mode: mode,
+            child: HeroToastHost(
+              stacked: widget.useNativePreview,
+              child: child!,
+            ),
+          ),
         );
         return widget.nativeReduceMotion
             ? MediaQuery(
@@ -382,10 +350,15 @@ class _GalleryState extends State<Gallery> {
                     child: Row(
                       children: [
                         if (!usesSidebar && selected != null)
-                          IconButton(
-                            tooltip: 'Back to catalog',
-                            onPressed: () => setState(() => selected = null),
-                            icon: const Icon(Icons.arrow_back),
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 8),
+                            child: _PreviewToolbarAction(
+                              label: 'Back to catalog',
+                              icon: Icons.arrow_back,
+                              color: t.foreground,
+                              size: const Size.square(44),
+                              onPressed: () => setState(() => selected = null),
+                            ),
                           ),
                         Container(
                           width: 32,
@@ -414,29 +387,41 @@ class _GalleryState extends State<Gallery> {
                             ),
                           ),
                         ),
-                        PopupMenuButton<ThemeMode>(
-                          tooltip: 'Appearance',
-                          icon: Icon(switch (widget.mode) {
-                            ThemeMode.light => Icons.light_mode_outlined,
-                            ThemeMode.dark => Icons.dark_mode_outlined,
-                            ThemeMode.system => Icons.brightness_auto_outlined,
-                          }),
-                          initialValue: widget.mode,
-                          onSelected: widget.onMode,
-                          itemBuilder: (_) => const [
-                            PopupMenuItem(
-                              value: ThemeMode.system,
-                              child: Text('System'),
-                            ),
-                            PopupMenuItem(
-                              value: ThemeMode.light,
-                              child: Text('Light'),
-                            ),
-                            PopupMenuItem(
-                              value: ThemeMode.dark,
-                              child: Text('Dark'),
-                            ),
-                          ],
+                        Builder(
+                          builder: (context) => _PreviewToolbarAction(
+                            label: 'Appearance',
+                            icon: switch (widget.mode) {
+                              ThemeMode.light => Icons.light_mode_outlined,
+                              ThemeMode.dark => Icons.dark_mode_outlined,
+                              ThemeMode.system =>
+                                Icons.brightness_auto_outlined,
+                            },
+                            color: t.foreground,
+                            size: const Size.square(44),
+                            onPressed: () async {
+                              final mode = await _showPreviewToolbarMenu(
+                                context,
+                                const [
+                                  PopupMenuItem(
+                                    value: ThemeMode.system,
+                                    child: Text('System'),
+                                  ),
+                                  PopupMenuItem(
+                                    value: ThemeMode.light,
+                                    child: Text('Light'),
+                                  ),
+                                  PopupMenuItem(
+                                    value: ThemeMode.dark,
+                                    child: Text('Dark'),
+                                  ),
+                                ],
+                                initialValue: widget.mode,
+                              );
+                              if (context.mounted && mode != null) {
+                                widget.onMode(mode);
+                              }
+                            },
+                          ),
                         ),
                       ],
                     ),

@@ -727,37 +727,20 @@ class _RaycastPresetsState extends State<_RaycastPresets>
   Widget build(BuildContext context) {
     final tokens = HeroTheme.of(context);
     final dark = HeroTheme.brightnessOf(context) == Brightness.dark;
-    final ios = Theme.of(context).platform == TargetPlatform.iOS;
     final media = MediaQuery.of(context);
     final insets = media.viewPadding;
     final height = media.size.height;
-    const gutter = 20.0;
-    final viewport = (Offset.zero & media.size).deflate(gutter);
-    final android =
-        !kIsWeb && Theme.of(context).platform == TargetPlatform.android;
     final density = media.devicePixelRatio;
-    double alignEdge(double point) => (point * density).round() / density;
-    final listBounds = android
-        ? Rect.fromLTRB(
-            alignEdge(viewport.left),
-            alignEdge(viewport.top),
-            alignEdge(viewport.right),
-            alignEdge(viewport.bottom),
-          )
-        : viewport;
-    final listMedia = ios
-        ? media.copyWith(
-            gestureSettings: const DeviceGestureSettings(
-              touchSlop: _previewListTouchSlop,
-            ),
-          )
-        : media;
-    final listBehavior = ios
-        ? _PreviewListScrollBehavior(
-            iosTouchTracker: (event) =>
-                _RaycastReleaseVelocityTracker(event.kind),
-          )
-        : ScrollConfiguration.of(context);
+    final gutter = (20 * density).round() / density;
+    final listBounds = (Offset.zero & media.size).deflate(gutter);
+    final listMedia = media.copyWith(
+      gestureSettings: const DeviceGestureSettings(
+        touchSlop: _previewListTouchSlop,
+      ),
+    );
+    final listBehavior = _PreviewListScrollBehavior(
+      iosTouchTracker: (event) => _RaycastReleaseVelocityTracker(event.kind),
+    );
     final route = widget.route;
     final motion = route.animation!;
     final reduceMotion = route.reduceMotion;
@@ -781,13 +764,9 @@ class _RaycastPresetsState extends State<_RaycastPresets>
         child: LayoutBuilder(
           builder: (_, constraints) => ListView.separated(
             key: const ValueKey('raycast-preset-list'),
-            controller: ios ? _iosListController : null,
-            dragStartBehavior: ios
-                ? DragStartBehavior.down
-                : DragStartBehavior.start,
-            physics: ios
-                ? const _PreviewListScrollPhysics(minFlingVelocity: 250)
-                : const ClampingScrollPhysics(),
+            controller: _iosListController,
+            dragStartBehavior: DragStartBehavior.down,
+            physics: const _PreviewListScrollPhysics(minFlingVelocity: 250),
             padding: EdgeInsets.only(bottom: insets.bottom + 80),
             itemCount: _raycastModels.length + 1,
             separatorBuilder: (_, _) => const SizedBox(height: 8),
@@ -849,16 +828,8 @@ class _RaycastPresetsState extends State<_RaycastPresets>
                     GestureRecognizerFactoryWithHandlers<
                       VerticalDragGestureRecognizer
                     >(VerticalDragGestureRecognizer.new, (recognizer) {
-                      recognizer.gestureSettings = android
-                          ? DeviceGestureSettings(
-                              touchSlop: media.gestureSettings.touchSlop ?? 8,
-                            )
-                          : media.gestureSettings;
-                      // Android's native pan starts at the activation point.
-                      recognizer.onlyAcceptDragOnThreshold = android;
-                      recognizer.dragStartBehavior = android
-                          ? DragStartBehavior.start
-                          : DragStartBehavior.down;
+                      recognizer.gestureSettings = media.gestureSettings;
+                      recognizer.dragStartBehavior = DragStartBehavior.down;
                       recognizer.onStart = (_) => _pull.stop();
                       recognizer.onUpdate = (event) {
                         _pull.value = (_pull.value + event.delta.dy).clamp(
@@ -923,25 +894,11 @@ class _RaycastPresetsState extends State<_RaycastPresets>
             builder: (_, child) {
               final closing = motion.status == AnimationStatus.reverse;
               final remaining = 1 - (_pull.value / height).clamp(0.0, 1.0);
-              if (ios) {
-                // The Native portal removes its backdrop as the presets exit.
-                if (closing || remaining == 0) return const SizedBox.expand();
-                return HeroGlassView(
-                  key: const ValueKey('raycast-preset-backdrop'),
-                  tint: dark ? HeroGlassTint.dark : HeroGlassTint.light,
-                  intensity: (dark ? 75 : 50) * remaining,
-                );
-              }
-              final t = reduceMotion
-                  ? 1.0
-                  : closing
-                  ? motion.value
-                  : route._entryFadeProgress;
-              return ColoredBox(
+              if (closing || remaining == 0) return const SizedBox.expand();
+              return HeroBlurView(
                 key: const ValueKey('raycast-preset-backdrop'),
-                color: tokens.background.withValues(
-                  alpha: heroNativeEaseInOutQuad.transform(t) * remaining,
-                ),
+                tint: dark ? HeroGlassTint.dark : HeroGlassTint.light,
+                intensity: (dark ? 75 : 50) * remaining,
               );
             },
           ),

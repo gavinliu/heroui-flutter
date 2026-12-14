@@ -1,26 +1,24 @@
 import 'dart:math' as math;
-import 'dart:typed_data' show ByteData, Uint8List;
 import 'dart:ui'
     show CheckedState, GestureSettings, ImageByteFormat, SemanticsAction;
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoPageTransition;
 import 'package:flutter/physics.dart' show SpringDescription, SpringSimulation;
 import 'package:flutter/rendering.dart'
     show RenderParagraph, RenderRepaintBoundary;
 import 'package:flutter/services.dart'
-    show
-        MethodCall,
-        MethodChannel,
-        StandardMessageCodec,
-        StandardMethodCodec,
-        SystemChannels;
+    show MethodCall, MethodChannel, StandardMethodCodec, SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heroui/heroui.dart';
 // ignore: implementation_imports
 import 'package:heroui/src/check_mark.dart';
 import 'package:heroui/src/ios_text_layout.dart';
+import 'package:heroui/src/glass_view.dart' show HeroBlurView;
 import 'package:heroui_example/main.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
+    show AdaptiveGlass, GlassAccessibilityData, GlassButton, GlassQuality;
 
 import 'native_catalog_variants.dart';
 
@@ -141,32 +139,6 @@ Future<void> _openBooleanPreview(
 }
 
 void main() {
-  setUp(() {
-    final messenger =
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    final glassChannels = <MethodChannel>[];
-    messenger.setMockMethodCallHandler(SystemChannels.platform_views, (
-      call,
-    ) async {
-      if (call.method != 'create') return null;
-      final viewType = call.arguments['viewType'];
-      if (viewType == 'dev.heroui/glass_view' ||
-          viewType == 'dev.heroui.example/toolbar_glass_action' ||
-          viewType == 'dev.heroui.example/showcase_glass_close') {
-        final channel = MethodChannel('$viewType/${call.arguments['id']}');
-        glassChannels.add(channel);
-        messenger.setMockMethodCallHandler(channel, (_) async => null);
-      }
-      return null;
-    });
-    addTearDown(() {
-      for (final channel in glassChannels) {
-        messenger.setMockMethodCallHandler(channel, null);
-      }
-      messenger.setMockMethodCallHandler(SystemChannels.platform_views, null);
-    });
-  });
-
   testWidgets('password errors enter in order and fade out in place', (
     tester,
   ) async {
@@ -287,29 +259,7 @@ void main() {
   );
 
   testWidgets(
-    'iOS navigation titles keep their native size at larger text sizes',
-    (tester) async {
-      _usePhoneViewport(tester);
-      tester.platformDispatcher.textScaleFactorTestValue = 28 / 17;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await tester.pumpWidget(const GalleryApp(useNativePreview: true));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Components'));
-      await tester.pumpAndSettle();
-
-      final title = tester.renderObject<RenderParagraph>(
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.text('Components'),
-        ),
-      );
-      expect(title.textScaler.scale(title.text.style!.fontSize!), 17);
-    },
-    variant: const TargetPlatformVariant({TargetPlatform.iOS}),
-  );
-
-  testWidgets(
-    'Android navigation titles use the system text size on a single line',
+    'Navigation titles use the system text size on a single line',
     (tester) async {
       _usePhoneViewport(tester);
       tester.view.devicePixelRatio = 2.625;
@@ -330,7 +280,7 @@ void main() {
         await tester.pumpAndSettle();
         final title = tester.renderObject<RenderParagraph>(finder);
         final fontSize = title.text.style!.fontSize!;
-        final expectedPixels = 20 * scale * 2.625;
+        final expectedPixels = 17 * scale * 2.625;
         expect(
           title.textScaler.scale(fontSize) * 2.625,
           closeTo(expectedPixels, .001),
@@ -342,10 +292,13 @@ void main() {
       tester.view.physicalSize = const Size(834, 1870);
       await tester.pumpAndSettle();
       final compact = tester.getRect(finder);
-      expect(compact.left * 2.625, closeTo(189, .001));
-      expect(compact.right * 2.625, closeTo(676.5, .001));
+      expect(compact.left * 2.625, closeTo(210, .001));
+      expect(compact.right * 2.625, closeTo(666, .001));
     },
-    variant: const TargetPlatformVariant({TargetPlatform.android}),
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
   );
 
   testWidgets(
@@ -481,13 +434,72 @@ void main() {
   }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
   testWidgets(
-    'preview toolbar activates on release and on leaving a pressed action',
+    'Glass toolbar buttons stay circular on home and detail pages',
+    (tester) async {
+      _usePhoneViewport(tester);
+      await tester.pumpWidget(const GalleryApp(useNativePreview: true));
+      await tester.pumpAndSettle();
+
+      void checkButtons(String leading) {
+        expect(tester.getSize(find.byType(AppBar)).height, 56);
+        for (final label in [leading, 'Dark appearance']) {
+          final button = find.descendant(
+            of: find.byTooltip(label),
+            matching: find.byType(GlassButton),
+          );
+          expect(tester.getSize(button), const Size.square(48), reason: label);
+        }
+      }
+
+      checkButtons('Open settings');
+      await tester.tap(find.text('Components'));
+      await tester.pumpAndSettle();
+      checkButtons('Back');
+      final header = find.byType(AppBar);
+      final firstRow = find.byKey(const ValueKey('catalog-accordion'));
+      final headerRect = tester.getRect(header);
+      expect(tester.getTopLeft(firstRow).dy, headerRect.bottom + 20);
+      expect(
+        find.descendant(of: header, matching: find.byType(BackdropFilter)),
+        findsWidgets,
+      );
+      await tester.drag(firstRow, const Offset(0, -70));
+      await tester.pump();
+      expect(tester.getTopLeft(firstRow).dy, lessThan(headerRect.bottom));
+      expect(tester.getRect(header), headerRect);
+      await tester.pumpAndSettle();
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
+
+  testWidgets(
+    'glass toolbar buttons activate on release and cancel when dragged away',
     (tester) async {
       _usePhoneViewport(tester);
       await tester.pumpWidget(const GalleryApp(useNativePreview: true));
       await tester.pumpAndSettle();
 
       final settings = find.byTooltip('Open settings');
+      expect(
+        tester.widget<AppBar>(find.byType(AppBar)).clipBehavior,
+        Clip.none,
+      );
+      expect(
+        find.descendant(of: settings, matching: find.byType(GlassButton)),
+        findsOneWidget,
+      );
+      for (final label in ['Open settings', 'Dark appearance']) {
+        final glass = tester.widget<AdaptiveGlass>(
+          find.descendant(
+            of: find.byTooltip(label),
+            matching: find.byType(AdaptiveGlass),
+          ),
+        );
+        expect(glass.quality, GlassQuality.premium, reason: label);
+      }
       final settingsPress = await tester.startGesture(
         tester.getCenter(settings),
       );
@@ -496,8 +508,13 @@ void main() {
       expect(find.text('Language'), findsNothing);
       await settingsPress.moveBy(const Offset(110, 100));
       await tester.pumpAndSettle();
-      expect(find.text('Language'), findsOneWidget);
+      expect(find.text('Language'), findsNothing);
       await settingsPress.up();
+      await tester.pumpAndSettle();
+      expect(find.text('Language'), findsNothing);
+      await tester.tap(settings);
+      await tester.pumpAndSettle();
+      expect(find.text('Language'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
 
@@ -572,60 +589,67 @@ void main() {
     variant: const TargetPlatformVariant({TargetPlatform.android}),
   );
 
-  testWidgets(
-    'iOS stack navigation blurs the theme glyph and keeps its glass view',
-    (tester) async {
-      _usePhoneViewport(tester);
-      const presentation = MethodChannel(
-        'dev.heroui.example/presentation_accessibility',
-      );
-      final messenger = tester.binding.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(
-        presentation,
-        (call) async => call.method == 'liquidGlassNavigation',
-      );
-      addTearDown(() => messenger.setMockMethodCallHandler(presentation, null));
+  testWidgets('iOS stack navigation keeps the theme glyph still and sharp', (
+    tester,
+  ) async {
+    _usePhoneViewport(tester);
+    const presentation = MethodChannel(
+      'dev.heroui.example/presentation_accessibility',
+    );
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      presentation,
+      (call) async => call.method == 'liquidGlassNavigation',
+    );
+    addTearDown(() => messenger.setMockMethodCallHandler(presentation, null));
 
-      await tester.pumpWidget(const GalleryApp(useNativePreview: true));
-      await tester.pumpAndSettle();
-      final themeAction = find.byTooltip('Dark appearance');
-      final glass = find.descendant(
-        of: themeAction,
-        matching: find.byType(UiKitView),
-      );
-      final blur = find.descendant(
-        of: themeAction,
-        matching: find.byType(ImageFiltered),
-      );
-      expect(blur, findsNothing);
-      final homeGlass = tester.state(glass);
+    await tester.pumpWidget(const GalleryApp(useNativePreview: true));
+    await tester.pumpAndSettle();
+    final themeAction = find.byTooltip('Dark appearance');
+    final glass = find.descendant(
+      of: themeAction,
+      matching: find.byType(GlassButton),
+    );
+    final blur = find.descendant(
+      of: themeAction,
+      matching: find.byType(ImageFiltered),
+    );
+    expect(blur, findsNothing);
+    final homeGlass = tester.state(glass);
+    final glyph = find.descendant(of: themeAction, matching: find.byType(Icon));
+    final initialRect = tester.getRect(glyph);
 
-      await tester.tap(find.text('Components'));
-      await tester.pump();
-      // The first visible frame may arrive late while the new page is built.
-      await tester.pump(const Duration(milliseconds: 280));
-      final catalog = ModalRoute.of(tester.element(find.text('Accordion')))!;
-      expect(catalog.animation!.value, 0);
-      await tester.pump(const Duration(milliseconds: 130));
-      expect(blur, findsOneWidget);
-      expect(tester.widget<ImageFiltered>(blur).enabled, isTrue);
-      final catalogGlass = tester.state(glass);
-      await tester.pumpAndSettle();
-      expect(blur, findsNothing);
-      expect(tester.state(glass), same(catalogGlass));
+    Future<void> finishTransition() async {
+      // Include the handoff from the Hero overlay to the page toolbar.
+      do {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(tester.getRect(glyph), initialRect);
+        expect(blur, findsNothing);
+      } while (tester.binding.hasScheduledFrame);
+    }
 
-      await tester.binding.handlePopRoute();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 130));
-      expect(blur, findsOneWidget);
-      expect(tester.widget<ImageFiltered>(blur).enabled, isTrue);
-      expect(tester.state(glass), same(homeGlass));
-      await tester.pumpAndSettle();
-      expect(blur, findsNothing);
-      expect(tester.state(glass), same(homeGlass));
-    },
-    variant: const TargetPlatformVariant({TargetPlatform.iOS}),
-  );
+    await tester.tap(find.text('Components'));
+    await tester.pump();
+    // The first visible frame may arrive late while the new page is built.
+    await tester.pump(const Duration(milliseconds: 280));
+    final catalog = ModalRoute.of(tester.element(find.text('Accordion')))!;
+    expect(catalog.animation!.value, 0);
+    await tester.pump(const Duration(milliseconds: 130));
+    expect(blur, findsNothing);
+    final catalogGlass = tester.state(glass);
+    await finishTransition();
+    expect(blur, findsNothing);
+    expect(tester.state(glass), same(catalogGlass));
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 130));
+    expect(blur, findsNothing);
+    expect(tester.state(glass), same(homeGlass));
+    await finishTransition();
+    expect(blur, findsNothing);
+    expect(tester.state(glass), same(homeGlass));
+  }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
 
   testWidgets(
     'iOS paging follows the drag and responds to Reduce Transparency',
@@ -640,8 +664,24 @@ void main() {
 
       final pages = find.byKey(const ValueKey('variant-pages'));
       final controller = tester.widget<PageView>(pages).controller!;
-      final glass = find.byType(HeroGlassView);
-      expect(tester.widget<HeroGlassView>(glass).intensity, 100);
+      final glass = find.byWidgetPredicate(
+        (w) =>
+            w is HeroBlurView &&
+            w.tint == HeroGlassTint.systemUltraThinMaterialLight,
+      );
+      final headerBlur = find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(BackdropFilter),
+      );
+      expect(headerBlur, findsWidgets);
+      final appearance = find.descendant(
+        of: find.byTooltip('Dark appearance'),
+        matching: find.byType(AdaptiveGlass),
+      );
+      bool reducesGlassTransparency() =>
+          GlassAccessibilityData.of(tester.element(appearance))
+              .reduceTransparency;
+      expect(reducesGlassTransparency(), isFalse);
       final gesture = await tester.startGesture(const Offset(304, 680));
       await gesture.moveBy(const Offset(0, -8));
       expect(controller.offset, 0);
@@ -653,7 +693,7 @@ void main() {
       await tester.pump();
       final halfway = controller.page!.clamp(0, .5) * 2;
       final blur = tester
-          .widgetList<HeroGlassView>(glass)
+          .widgetList<HeroBlurView>(glass)
           .firstWhere(
             (widget) =>
                 widget.tint == HeroGlassTint.systemUltraThinMaterialLight,
@@ -670,6 +710,8 @@ void main() {
       );
       await tester.pump();
       expect(glass, findsNothing);
+      expect(reducesGlassTransparency(), isTrue);
+      expect(tester.widget<AppBar>(find.byType(AppBar)).flexibleSpace, isNull);
       final fade = find.ancestor(
         of: find.text('Small Button'),
         matching: find.byWidgetPredicate(
@@ -687,55 +729,60 @@ void main() {
     variant: const TargetPlatformVariant({TargetPlatform.iOS}),
   );
 
-  testWidgets('iOS variants distinguish a held flick from a slow short drag', (
-    tester,
-  ) async {
-    _usePhoneViewport(tester);
-    await tester.pumpWidget(const GalleryApp(useNativePreview: true));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Components'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('catalog-button')));
-    await tester.pumpAndSettle();
-
-    final pages = tester
-        .widget<PageView>(find.byKey(const ValueKey('variant-pages')))
-        .controller!;
-
-    Future<double> shortDrag(Duration step, Duration hold) async {
-      final gesture = await tester.startGesture(const Offset(361, 670));
-      for (var index = 1; index <= 12; index++) {
-        await tester.pump(step);
-        await gesture.moveBy(const Offset(0, -20), timeStamp: step * index);
-      }
-      expect(pages.page, inExclusiveRange(.2, .3));
-      await tester.pump(hold);
-      final releasedAt = pages.page!;
-      await gesture.up(timeStamp: step * 12 + hold);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      final duringSnap = pages.page!;
+  testWidgets(
+    'variants distinguish a held flick from a slow short drag',
+    (tester) async {
+      _usePhoneViewport(tester);
+      await tester.pumpWidget(const GalleryApp(useNativePreview: true));
       await tester.pumpAndSettle();
-      final target = pages.page!;
-      expect(
-        duringSnap,
-        closeTo(target + (releasedAt - target) * math.pow(.99, 100), .015),
-      );
-      return target;
-    }
+      await tester.tap(find.text('Components'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('catalog-button')));
+      await tester.pumpAndSettle();
 
-    final flick = await shortDrag(
-      const Duration(milliseconds: 16),
-      const Duration(milliseconds: 80),
-    );
-    pages.jumpToPage(0);
-    await tester.pumpAndSettle();
-    final slow = await shortDrag(
-      const Duration(milliseconds: 80),
-      const Duration(milliseconds: 16),
-    );
-    expect([flick, slow], [1.0, 0.0]);
-  }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+      final pages = tester
+          .widget<PageView>(find.byKey(const ValueKey('variant-pages')))
+          .controller!;
+
+      Future<double> shortDrag(Duration step, Duration hold) async {
+        final gesture = await tester.startGesture(const Offset(361, 670));
+        for (var index = 1; index <= 12; index++) {
+          await tester.pump(step);
+          await gesture.moveBy(const Offset(0, -20), timeStamp: step * index);
+        }
+        expect(pages.page, inExclusiveRange(.2, .3));
+        await tester.pump(hold);
+        final releasedAt = pages.page!;
+        await gesture.up(timeStamp: step * 12 + hold);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        final duringSnap = pages.page!;
+        await tester.pumpAndSettle();
+        final target = pages.page!;
+        expect(
+          duringSnap,
+          closeTo(target + (releasedAt - target) * math.pow(.99, 100), .015),
+        );
+        return target;
+      }
+
+      final flick = await shortDrag(
+        const Duration(milliseconds: 16),
+        const Duration(milliseconds: 80),
+      );
+      pages.jumpToPage(0);
+      await tester.pumpAndSettle();
+      final slow = await shortDrag(
+        const Duration(milliseconds: 80),
+        const Duration(milliseconds: 16),
+      );
+      expect([flick, slow], [1.0, 0.0]);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+    }),
+  );
 
   testWidgets('iOS variant boundaries stretch and return at both ends', (
     tester,
@@ -842,12 +889,12 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(
-        tester.widget<HeroGlassView>(backdrop).intensity,
+        tester.widget<HeroBlurView>(backdrop).intensity,
         closeTo(6.25, .1),
       );
       await tester.pumpAndSettle();
-      expect(tester.widget<HeroGlassView>(backdrop).intensity, 50);
-      expect(tester.widget<HeroGlassView>(backdrop).tint, HeroGlassTint.light);
+      expect(tester.widget<HeroBlurView>(backdrop).intensity, 50);
+      expect(tester.widget<HeroBlurView>(backdrop).tint, HeroGlassTint.light);
       expect(selected('Icon only'), findsOneWidget);
 
       await tapStatusBar();
@@ -863,8 +910,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Show variants'));
       await tester.pumpAndSettle();
-      expect(tester.widget<HeroGlassView>(backdrop).intensity, 75);
-      expect(tester.widget<HeroGlassView>(backdrop).tint, HeroGlassTint.dark);
+      expect(tester.widget<HeroBlurView>(backdrop).intensity, 75);
+      expect(tester.widget<HeroBlurView>(backdrop).tint, HeroGlassTint.dark);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Back'));
@@ -887,93 +934,25 @@ void main() {
     variant: const TargetPlatformVariant({TargetPlatform.iOS}),
   );
 
-  testWidgets(
-    'Android gallery offsets both routes and fades the new page on push and pop',
-    (tester) async {
-      _usePhoneViewport(tester);
-      await tester.pumpWidget(const GalleryApp(useNativePreview: true));
-      await tester.pumpAndSettle();
-
-      final homeLogo = find.byWidgetPredicate(
-        (widget) => widget is Image && widget.semanticLabel == 'HeroUI',
-      );
-      final title = find.descendant(
-        of: find.byType(AppBar),
-        matching: find.text('Components'),
-      );
-      double opacityOf(Finder finder) {
-        final fades = find.ancestor(
-          of: finder,
-          matching: find.byType(FadeTransition),
-        );
-        return tester
-            .widgetList<FadeTransition>(fades)
-            .fold(1.0, (opacity, fade) => opacity * fade.opacity.value);
-      }
-
-      final homeCenter = tester.getCenter(homeLogo).dx;
-      await tester.tap(find.text('Components'));
-      await tester.pump();
-      await tester.pump();
-      final firstTitleCenter = tester.getCenter(title).dx;
-      expect(opacityOf(title), 0);
-
-      await tester.pump(const Duration(milliseconds: 45));
-      expect(opacityOf(title), 0);
-      expect(tester.getCenter(homeLogo).dx, lessThan(homeCenter));
-      expect(opacityOf(homeLogo), 1);
-      await tester.pump(const Duration(milliseconds: 45));
-      expect(opacityOf(title), closeTo(40 / 83, .01));
-
-      await tester.pumpAndSettle();
-      final titleCenter = tester.getCenter(title).dx;
-      expect(firstTitleCenter - titleCenter, closeTo(40.2, .1));
-      expect(opacityOf(title), 1);
-
-      await tester.binding.handlePopRoute();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 33));
-      expect(opacityOf(title), 1);
-      expect(opacityOf(homeLogo), 1);
-      expect(tester.getCenter(title).dx, greaterThan(titleCenter));
-      await tester.pump(const Duration(milliseconds: 44));
-      expect(opacityOf(title), closeTo(41 / 83, .01));
-      await tester.pump(const Duration(milliseconds: 47));
-      expect(opacityOf(title), 0);
-      await tester.pumpAndSettle();
-      expect(tester.getCenter(homeLogo).dx, homeCenter);
-    },
-    variant: const TargetPlatformVariant({TargetPlatform.android}),
-  );
-
-  testWidgets('Android gallery selects the scale transition below API 33', (
-    tester,
-  ) async {
+  testWidgets('Android pushes a full-width Cupertino page', (tester) async {
     _usePhoneViewport(tester);
-    const platform = MethodChannel(
-      'dev.heroui.example/presentation_accessibility',
-    );
-    final messenger = tester.binding.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(platform, (call) async {
-      expect(call.method, 'androidStackTransitions');
-      return {'modern': false, 'bottomSlideMillis': 400};
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(platform, null));
     await tester.pumpWidget(const GalleryApp(useNativePreview: true));
     await tester.pumpAndSettle();
-
-    final title = find.descendant(
-      of: find.byType(AppBar),
-      matching: find.text('Components'),
-    );
     await tester.tap(find.text('Components'));
     await tester.pump();
     await tester.pump();
-    final entering = tester.getRect(title);
+    final row = find.text('Accordion');
+    final start = tester.getCenter(row).dx;
+    await tester.pump(const Duration(milliseconds: 150));
+    final midway = tester.getCenter(row).dx;
     await tester.pumpAndSettle();
-    final settled = tester.getRect(title);
-    expect(entering.center.dx, closeTo(settled.center.dx, .1));
-    expect(entering.width, closeTo(settled.width * .85, .1));
+    final end = tester.getCenter(row).dx;
+    expect(start - end, closeTo(402, 1));
+    expect(midway, inExclusiveRange(end, start));
+    expect(
+      find.ancestor(of: row, matching: find.byType(CupertinoPageTransition)),
+      findsWidgets,
+    );
   }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
   testWidgets('Android catalog completes a return that interrupts a push', (
@@ -994,111 +973,81 @@ void main() {
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 40));
-    expect(
-      tester.getCenter(catalogTitle).dx,
-      inExclusiveRange(resting - 40.2, resting),
-    );
-
+    expect(tester.getCenter(catalogTitle).dx, lessThan(resting));
     await tester.binding.handlePopRoute();
-    await tester.pump();
-    expect(tester.getCenter(catalogTitle).dx, closeTo(resting - 40.2, .1));
-
+    await tester.pumpAndSettle();
     final destinationTitle = find.descendant(
       of: find.byType(AppBar),
       matching: find.text('Button'),
     );
-    final fades = tester.widgetList<FadeTransition>(
-      find.ancestor(
-        of: destinationTitle,
-        matching: find.byType(FadeTransition),
-      ),
-    );
-    expect(fades.any((fade) => fade.opacity.value == 0), isTrue);
-
-    await tester.pump(const Duration(milliseconds: 150));
-    final eased = Curves.easeInOutCubicEmphasized.transform(150 / 450);
-    expect(
-      tester.getCenter(catalogTitle).dx,
-      closeTo(resting - 40.2 * (1 - eased), .1),
-    );
-    await tester.pump(const Duration(milliseconds: 300));
     expect(tester.getCenter(catalogTitle).dx, resting);
     expect(destinationTitle, findsNothing);
   }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
-  testWidgets(
-    'Android showcases slides from the bottom at the system medium duration',
-    (tester) async {
-      _usePhoneViewport(tester);
-      const platform = MethodChannel(
-        'dev.heroui.example/presentation_accessibility',
-      );
-      final messenger = tester.binding.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(platform, (_) async {
-        return {'modern': true, 'bottomSlideMillis': 440};
-      });
-      addTearDown(() => messenger.setMockMethodCallHandler(platform, null));
-      await tester.pumpWidget(const GalleryApp(useNativePreview: true));
-      await tester.pumpAndSettle();
+  testWidgets('Android showcases uses the shared bottom slide', (tester) async {
+    _usePhoneViewport(tester);
+    await tester.pumpWidget(const GalleryApp(useNativePreview: true));
+    await tester.pumpAndSettle();
 
-      final entry = find.text('Showcases');
-      await tester.ensureVisible(entry);
-      await tester.pumpAndSettle();
-      await tester.tap(entry);
-      await tester.pump();
-      await tester.pump();
-      final title = find.text('Super App Paywall');
-      final start = tester.getCenter(title).dy;
-      await tester.pump(const Duration(milliseconds: 110));
-      final quarter = tester.getCenter(title).dy;
-      await tester.pumpAndSettle();
-      final settled = tester.getCenter(title).dy;
-      expect(start - settled, closeTo(874, 1));
-      expect((start - quarter) / (start - settled), closeTo(.14645, .001));
+    final entry = find.text('Showcases');
+    await tester.ensureVisible(entry);
+    await tester.pumpAndSettle();
+    await tester.tap(entry);
+    await tester.pump();
+    await tester.pump();
+    final title = find.text('Super App Paywall');
+    final start = tester.getCenter(title).dy;
+    await tester.pump(const Duration(milliseconds: 75));
+    final quarter = tester.getCenter(title).dy;
+    await tester.pumpAndSettle();
+    final settled = tester.getCenter(title).dy;
+    expect(start - settled, closeTo(874, 1));
+    expect(
+      (start - quarter) / (start - settled),
+      closeTo(Curves.easeInOut.transform(.25), .001),
+    );
 
-      final carousel = find.byKey(const ValueKey('showcase-pages'));
-      final backdrop = find.descendant(
-        of: carousel,
-        matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is Image &&
-              widget.image ==
-                  const AssetImage(
-                    'assets/native/showcase-backdrop-super-app-paywall-light.png',
-                  ),
-        ),
-      );
-      expect(tester.widget<Image>(backdrop).opacity?.value, .30);
-      expect(
-        find.descendant(of: carousel, matching: find.byType(ImageFiltered)),
-        findsNothing,
-      );
+    final carousel = find.byKey(const ValueKey('showcase-pages'));
+    final backdrop = find.descendant(
+      of: carousel,
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image ==
+                const AssetImage(
+                  'assets/native/showcase-backdrop-super-app-paywall-light.png',
+                ),
+      ),
+    );
+    expect(tester.widget<Image>(backdrop).opacity?.value, .30);
+    expect(
+      find.descendant(of: carousel, matching: find.byType(ImageFiltered)),
+      findsNothing,
+    );
 
-      final pages = tester.widget<PageView>(carousel).controller!;
-      pages.jumpTo(pages.position.viewportDimension * .75);
-      await tester.pump();
-      final raycastBackdrop = find.descendant(
-        of: carousel,
-        matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is Image &&
-              widget.image ==
-                  const AssetImage(
-                    'assets/native/showcase-backdrop-raycast-showcase-light.png',
-                  ),
-        ),
-      );
-      final raycastOpacity = tester.widget<Image>(raycastBackdrop).opacity!;
-      var backdropRepaints = 0;
-      void onBackdropOpacityChanged() => backdropRepaints++;
-      raycastOpacity.addListener(onBackdropOpacityChanged);
-      pages.jumpToPage(1);
-      raycastOpacity.removeListener(onBackdropOpacityChanged);
-      expect(backdropRepaints, greaterThan(0));
-      expect(raycastOpacity.value, .30);
-    },
-    variant: const TargetPlatformVariant({TargetPlatform.android}),
-  );
+    final pages = tester.widget<PageView>(carousel).controller!;
+    pages.jumpTo(pages.position.viewportDimension * .75);
+    await tester.pump();
+    final raycastBackdrop = find.descendant(
+      of: carousel,
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image ==
+                const AssetImage(
+                  'assets/native/showcase-backdrop-raycast-showcase-light.png',
+                ),
+      ),
+    );
+    final raycastOpacity = tester.widget<Image>(raycastBackdrop).opacity!;
+    var backdropRepaints = 0;
+    void onBackdropOpacityChanged() => backdropRepaints++;
+    raycastOpacity.addListener(onBackdropOpacityChanged);
+    pages.jumpToPage(1);
+    raycastOpacity.removeListener(onBackdropOpacityChanged);
+    expect(backdropRepaints, greaterThan(0));
+    expect(raycastOpacity.value, .30);
+  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
   testWidgets(
     'Showcases anchors the outgoing layer and expands the incoming backdrop',
@@ -1110,6 +1059,7 @@ void main() {
 
       final entry = find.text('Showcases');
       await tester.ensureVisible(entry);
+      await tester.pump();
       await tester.tap(entry);
       await tester.pumpAndSettle();
       final carousel = find.byKey(const ValueKey('showcase-pages'));
@@ -1158,10 +1108,7 @@ void main() {
       expect(incoming.width, closeTo(viewport.width * 3, .01));
       final scaledTitleY =
           viewport.center.dy + (titleY - viewport.center.dy) * .75;
-      expect(
-        tester.getCenter(title).dy,
-        closeTo(scaledTitleY - (ios ? 0 : viewport.height / 2), .01),
-      );
+      expect(tester.getCenter(title).dy, closeTo(scaledTitleY, .01));
       await tester.pumpAndSettle();
     },
     variant: const TargetPlatformVariant({
@@ -1174,18 +1121,18 @@ void main() {
     'Showcases settles on the next page after a held drag',
     (tester) async {
       _usePhoneViewport(tester);
-      final ios = defaultTargetPlatform == TargetPlatform.iOS;
       await tester.pumpWidget(const GalleryApp(useNativePreview: true));
       await tester.pumpAndSettle();
       final entry = find.text('Showcases');
       await tester.ensureVisible(entry);
+      await tester.pump();
       await tester.tap(entry);
       await tester.pumpAndSettle();
       final carousel = find.byKey(const ValueKey('showcase-pages'));
       final pages = tester.widget<PageView>(carousel).controller!;
 
       final gesture = await tester.startGesture(const Offset(20, 640));
-      final distance = ios ? 350.0 : 540.0;
+      const distance = 350.0;
       for (var frame = 1; frame <= 8; frame++) {
         await tester.pump(const Duration(milliseconds: 30));
         await gesture.moveBy(
@@ -1194,11 +1141,7 @@ void main() {
         );
       }
       await tester.pump(const Duration(milliseconds: 760));
-      if (ios) {
-        expect(pages.page, closeTo(340 / 874, .001));
-      } else {
-        expect(pages.page, inExclusiveRange(.5, 1));
-      }
+      expect(pages.page, closeTo(340 / 874, .001));
       await gesture.up(timeStamp: const Duration(seconds: 1));
       await tester.pumpAndSettle();
       expect(pages.page, 1);
@@ -1209,37 +1152,49 @@ void main() {
     }),
   );
 
-  testWidgets('iOS Showcases lets a fast fling pass an intermediate page', (
-    tester,
-  ) async {
-    _usePhoneViewport(tester);
-    await tester.pumpWidget(const GalleryApp(useNativePreview: true));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Showcases'));
-    await tester.pumpAndSettle();
-    final carousel = find.byKey(const ValueKey('showcase-pages'));
-    final pages = tester.widget<PageView>(carousel).controller!;
+  testWidgets(
+    'Showcases lets a fast fling pass an intermediate page',
+    (tester) async {
+      _usePhoneViewport(tester);
+      await tester.pumpWidget(const GalleryApp(useNativePreview: true));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Showcases'));
+      await tester.pumpAndSettle();
+      final carousel = find.byKey(const ValueKey('showcase-pages'));
+      final pages = tester.widget<PageView>(carousel).controller!;
 
-    await tester.flingFrom(const Offset(44, 750), const Offset(0, -646), 3000);
-    await tester.pump();
-    final releasedAt = pages.page!;
-    await tester.pump(const Duration(milliseconds: 100));
-    final duringSnap = pages.page!;
-    expect(duringSnap, closeTo(2 - (2 - releasedAt) * math.pow(.99, 100), .01));
+      await tester.flingFrom(
+        const Offset(44, 750),
+        const Offset(0, -646),
+        3000,
+      );
+      await tester.pump();
+      final releasedAt = pages.page!;
+      await tester.pump(const Duration(milliseconds: 100));
+      final duringSnap = pages.page!;
+      expect(
+        duringSnap,
+        closeTo(2 - (2 - releasedAt) * math.pow(.99, 100), .01),
+      );
 
-    final touch = await tester.startGesture(const Offset(44, 600));
-    await tester.pump(const Duration(milliseconds: 80));
-    expect(pages.page, closeTo(duringSnap, .001));
-    await touch.up();
-    await tester.pumpAndSettle();
-    expect(pages.page, 2);
-    expect(find.text('Cooking Onboarding').hitTestable(), findsOneWidget);
+      final touch = await tester.startGesture(const Offset(44, 600));
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(pages.page, closeTo(duringSnap, .001));
+      await touch.up();
+      await tester.pumpAndSettle();
+      expect(pages.page, 2);
+      expect(find.text('Cooking Onboarding').hitTestable(), findsOneWidget);
 
-    await tester.flingFrom(const Offset(44, 104), const Offset(0, 646), 3000);
-    await tester.pumpAndSettle();
-    expect(pages.page, 0);
-    expect(find.text('Super App Paywall').hitTestable(), findsOneWidget);
-  }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+      await tester.flingFrom(const Offset(44, 104), const Offset(0, 646), 3000);
+      await tester.pumpAndSettle();
+      expect(pages.page, 0);
+      expect(find.text('Super App Paywall').hitTestable(), findsOneWidget);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+    }),
+  );
 
   testWidgets(
     'ScrollShadow scrolls on either axis after touch slop',
@@ -1399,7 +1354,7 @@ void main() {
   );
 
   testWidgets(
-    'iOS gallery keeps drag travel beyond the native touch threshold',
+    'gallery keeps drag travel beyond the native touch threshold',
     (tester) async {
       _usePhoneViewport(tester);
       tester.view.padding = const FakeViewPadding(top: 62, bottom: 34);
@@ -1452,7 +1407,10 @@ void main() {
         }
       }
     },
-    variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+    variant: const TargetPlatformVariant({
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+    }),
   );
 
   testWidgets(
@@ -1510,7 +1468,7 @@ void main() {
   );
 
   testWidgets(
-    'iOS gallery uses reversible rubber banding at both scroll boundaries',
+    'gallery uses reversible rubber banding at both scroll boundaries',
     (tester) async {
       _usePhoneViewport(tester);
       tester.view.padding = const FakeViewPadding(top: 62, bottom: 34);
@@ -1564,7 +1522,10 @@ void main() {
       )!;
       expect(fastPull.x(.033), closeTo(-49.27, .65));
     },
-    variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+    variant: const TargetPlatformVariant({
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+    }),
   );
 
   testWidgets(
@@ -1603,12 +1564,12 @@ void main() {
         ),
       );
       final painter = paint.foregroundPainter! as ScrollbarPainter;
-      expect(painter.padding, const EdgeInsets.only(top: 116, bottom: 62));
+      expect(painter.padding, const EdgeInsets.only(top: 118, bottom: 62));
       final contentLength =
           position.viewportDimension + position.maxScrollExtent;
       expect(
         painter.minLength,
-        closeTo(690 * position.viewportDimension / contentLength, .01),
+        closeTo(688 * position.viewportDimension / contentLength, .01),
       );
 
       position.jumpTo(200);
@@ -1628,106 +1589,39 @@ void main() {
     variant: const TargetPlatformVariant({TargetPlatform.iOS}),
   );
 
-  for (final liquidGlass in [true, false]) {
-    testWidgets(
-      'iOS back history selects live routes in ${liquidGlass ? 'Liquid Glass' : 'compatibility mode'}',
-      (tester) async {
-        _usePhoneViewport(tester);
-        const presentation = MethodChannel(
-          'dev.heroui.example/presentation_accessibility',
-        );
-        const viewType = 'dev.heroui.example/toolbar_glass_action';
-        final messenger = tester.binding.defaultBinaryMessenger;
-        final channels = <MethodChannel>[];
-        final menus = <int, List<Map<Object?, Object?>>>{};
-        messenger.setMockMethodCallHandler(
-          presentation,
-          (call) async =>
-              (liquidGlass && call.method == 'liquidGlassNavigation') ||
-              call.method == 'nativeBackHistory',
-        );
-        messenger.setMockMethodCallHandler(SystemChannels.platform_views, (
-          call,
-        ) async {
-          if (call.method == 'dispose') menus.remove(call.arguments);
-          if (call.method != 'create') return null;
-          final args = call.arguments as Map;
-          final id = args['id'] as int;
-          final channel = MethodChannel('${args['viewType']}/$id');
-          channels.add(channel);
-          messenger.setMockMethodCallHandler(channel, (_) async => null);
-          if (args['viewType'] == viewType) {
-            final params = const StandardMessageCodec().decodeMessage(
-              ByteData.sublistView(args['params'] as Uint8List),
-            ) as Map;
-            if (params['history'] case final List entries) {
-              menus[id] = entries.cast<Map<Object?, Object?>>();
-            }
-          }
-          return null;
-        });
-        addTearDown(() {
-          messenger.setMockMethodCallHandler(presentation, null);
-          for (final channel in channels) {
-            messenger.setMockMethodCallHandler(channel, null);
-          }
-        });
+  testWidgets('iOS back history lets a long press select a previous page', (
+    tester,
+  ) async {
+    _usePhoneViewport(tester);
+    await tester.pumpWidget(const GalleryApp(useNativePreview: true));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Components'));
+    await tester.pumpAndSettle();
 
-        Future<void> select(int viewId, int routeId) async {
-          await messenger.handlePlatformMessage(
-            '$viewType/$viewId',
-            const StandardMethodCodec().encodeMethodCall(
-              MethodCall('selectHistory', routeId),
-            ),
-            (_) {},
-          );
-          await tester.pumpAndSettle();
-        }
+    final accordion = find.text('Accordion').hitTestable();
+    final back = find.byTooltip('Back').hitTestable();
+    await tester.tap(accordion);
+    await tester.pumpAndSettle();
 
-        await tester.pumpWidget(const GalleryApp(useNativePreview: true));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Components'));
-        await tester.pumpAndSettle();
-        expect(menus.values.single.map((item) => item['title']), ['index']);
+    await tester.longPress(back);
+    await tester.pumpAndSettle();
+    final menu = find.byType(PopupMenuItem<int>);
+    expect(menu, findsNWidgets(2));
+    await tester.tap(find.widgetWithText(PopupMenuItem<int>, 'Components'));
+    await tester.pumpAndSettle();
+    expect(find.text('Alert').hitTestable(), findsOneWidget);
 
-        final accordion = find.text('Accordion').hitTestable();
-        await tester.tap(accordion);
-        await tester.pumpAndSettle();
-        final nested = menus.entries.singleWhere(
-          (entry) => entry.value.length == 2,
-        );
-        expect(nested.value.map((item) => item['title']), [
-          'Components',
-          'index',
-        ]);
-        final catalogId = nested.value.first['id'] as int;
-        await select(nested.key, catalogId);
-        expect(find.text('Alert').hitTestable(), findsOneWidget);
-
-        await tester.tap(accordion);
-        await tester.pumpAndSettle();
-        final current = menus.entries.singleWhere(
-          (entry) => entry.value.length == 2,
-        );
-        await select(current.key, current.value.last['id'] as int);
-        expect(
-          find.text('View components in action').hitTestable(),
-          findsOneWidget,
-        );
-
-        await tester.tap(find.text('Components'));
-        await tester.pumpAndSettle();
-        await tester.tap(accordion);
-        await tester.pumpAndSettle();
-        final reopened = menus.entries.singleWhere(
-          (entry) => entry.value.length == 2,
-        );
-        await select(reopened.key, catalogId);
-        expect(find.text('Alert').hitTestable(), findsNothing);
-      },
-      variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+    await tester.tap(accordion);
+    await tester.pumpAndSettle();
+    await tester.longPress(back);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(PopupMenuItem<int>, 'index'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('View components in action').hitTestable(),
+      findsOneWidget,
     );
-  }
+  }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
 
   testWidgets(
     'iOS stack keeps toolbar buttons in place as the page follows a back swipe',
@@ -1761,7 +1655,7 @@ void main() {
       final appearance = find.byTooltip('Dark appearance');
       final glass = find.descendant(
         of: appearance,
-        matching: find.byType(UiKitView),
+        matching: find.byType(GlassButton),
       );
       final blurredGlyph = find.descendant(
         of: appearance,
@@ -1989,9 +1883,9 @@ void main() {
       expect(tester.getTopLeft(firstRow).dy, headerRect.bottom + 20);
       final headerGlass = find.descendant(
         of: header,
-        matching: find.byType(HeroGlassView),
+        matching: find.byType(BackdropFilter),
       );
-      expect(headerGlass, findsOneWidget);
+      expect(headerGlass, findsWidgets);
 
       final gesture = await tester.startGesture(const Offset(240, 330));
       await gesture.moveBy(const Offset(0, -24));
@@ -2299,16 +2193,9 @@ void main() {
       await tester.tap(find.text('Dialog'));
       await tester.pump();
       final backdrop = find.byKey(const ValueKey('country-search-backdrop'));
-      if (defaultTargetPlatform == TargetPlatform.iOS) {
-        final glass = tester.widget<HeroGlassView>(backdrop);
-        expect(glass.tint, HeroGlassTint.light);
-        expect(glass.intensity, 50);
-      } else {
-        expect(
-          tester.widget<ColoredBox>(backdrop).color,
-          const Color(0x63f9f9f9),
-        );
-      }
+      final glass = tester.widget<HeroBlurView>(backdrop);
+      expect(glass.tint, HeroGlassTint.light);
+      expect(glass.intensity, 50);
       await tester.pumpAndSettle();
 
       final search = find.byType(EditableText);
@@ -2550,6 +2437,7 @@ void main() {
     await tester.pumpAndSettle();
     final entry = find.byKey(const ValueKey('catalog-textArea'));
     await tester.ensureVisible(entry);
+    await tester.pump();
     await tester.tap(entry);
     await tester.pumpAndSettle();
 
@@ -2820,6 +2708,7 @@ void main() {
     await tester.pumpAndSettle();
     final row = find.byKey(const ValueKey('catalog-textField'));
     await tester.ensureVisible(row);
+    await tester.pump();
     await tester.tap(row);
     await tester.pumpAndSettle();
 
@@ -2967,6 +2856,7 @@ void main() {
     await tester.pumpAndSettle();
     final row = find.byKey(const ValueKey('catalog-slider'));
     await tester.ensureVisible(row);
+    await tester.pump();
     await tester.tap(row);
     await tester.pumpAndSettle();
     final pages = tester.widget<PageView>(
@@ -3045,6 +2935,7 @@ void main() {
     await tester.pumpAndSettle();
     final entry = find.byKey(const ValueKey('catalog-tabs'));
     await tester.ensureVisible(entry);
+    await tester.pump();
     await tester.tap(entry);
     await tester.pumpAndSettle();
 
@@ -3217,6 +3108,7 @@ void main() {
     await tester.pumpAndSettle();
     final entry = find.byKey(const ValueKey('catalog-listGroup'));
     await tester.ensureVisible(entry);
+    await tester.pump();
     await tester.tap(entry);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Show variants'));
@@ -3246,6 +3138,7 @@ void main() {
       await tester.pumpAndSettle();
       final row = find.byKey(const ValueKey('catalog-dialog'));
       await tester.ensureVisible(row);
+      await tester.pump();
       await tester.tap(row);
       await tester.pumpAndSettle();
       final pages = tester.widget<PageView>(
@@ -3408,6 +3301,7 @@ void main() {
       await tester.pumpAndSettle();
       final row = find.byKey(const ValueKey('catalog-inputGroup'));
       await tester.ensureVisible(row);
+      await tester.pump();
       await tester.tap(row);
       await tester.pumpAndSettle();
 
@@ -3890,6 +3784,7 @@ void main() {
       await tester.ensureVisible(skeleton);
       await tester.pumpAndSettle();
       await tester.tap(skeleton);
+      await tester.pump();
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       await tester.tap(find.byTooltip('Show variants'));
@@ -5403,7 +5298,7 @@ void main() {
 
       final pager = find.byKey(const ValueKey('variant-pages'));
       final pages = tester.widget<PageView>(pager);
-      expect(pages.pageSnapping, isTrue);
+      expect(pages.pageSnapping, isFalse);
       await tester.dragFrom(const Offset(230, 730), const Offset(0, -530));
       await tester.pumpAndSettle();
       expect(pages.controller!.page, 1);
@@ -5434,7 +5329,7 @@ void main() {
   );
 
   testWidgets(
-    'iOS variant picker keeps a held flick and returns from its edge',
+    'variant picker keeps a held flick and returns from its edge',
     (tester) async {
       await _openBooleanPreview(
         tester,
@@ -5495,7 +5390,10 @@ void main() {
       expect(pulled, closeTo(-41.9, .2));
       expect(position.pixels, closeTo(0, .1));
     },
-    variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+    variant: const TargetPlatformVariant({
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+    }),
   );
 
   testWidgets(
@@ -5526,7 +5424,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       final openingOpacity = tester.widget<Opacity>(panel).opacity;
       expect(openingOpacity, inExclusiveRange(.35, .45));
-      expect(tester.widget<Opacity>(backdrop).opacity, closeTo(.125, .001));
+      expect(
+        tester.widget<HeroBlurView>(backdrop).intensity,
+        closeTo(6.25, .001),
+      );
       final openingScale = tester.widget<Transform>(buttonScale).transform[0];
       expect(slideOffset(), closeTo(78.09794, .001));
 
@@ -5741,7 +5642,8 @@ void main() {
         await tester.ensureVisible(row);
         await tester.pump();
         await tester.tap(row);
-        // Some component previews continuously animate.
+        // Start the push after the destination has completed layout.
+        await tester.pump();
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 550));
         expect(
@@ -5907,6 +5809,7 @@ void main() {
     await tester.pumpAndSettle();
     final row = find.byKey(const ValueKey('catalog-input'));
     await tester.ensureVisible(row);
+    await tester.pump();
     await tester.tap(row);
     await tester.pumpAndSettle();
     final pages = tester.widget<PageView>(
@@ -5972,25 +5875,25 @@ void main() {
     expect(restored.focusNode.hasFocus, isFalse);
   }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
 
-  testWidgets('Showcases close includes its outer touch area', (tester) async {
+  testWidgets('Showcases close uses its compact glass button', (tester) async {
     await _openShowcaseGallery(tester);
     final close = find.bySemanticsLabel('Close showcases');
     final bounds = tester.getRect(close);
-    expect(bounds.size, const Size.square(64));
-    expect(bounds.right, 402);
+    expect(bounds.size, const Size.square(40));
+    expect(bounds.right, 386);
 
     await tester.tapAt(bounds.bottomRight + const Offset(-4, 12));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('showcase-pages')), findsOneWidget);
     expect(close, findsOneWidget);
 
-    await tester.tapAt(bounds.topRight + const Offset(-4, 4));
+    await tester.tapAt(bounds.center);
     await tester.pumpAndSettle();
     expect(close, findsNothing);
     expect(find.text('Showcases').hitTestable(), findsOneWidget);
   }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
-  testWidgets('iOS Showcases uses the interactive glass close view', (
+  testWidgets('iOS Showcases uses an interactive Flutter glass close button', (
     tester,
   ) async {
     const presentation = MethodChannel(
@@ -6006,12 +5909,15 @@ void main() {
 
     await _openShowcaseGallery(tester);
     final close = find.bySemanticsLabel('Close showcases');
-    final glass = tester.widget<UiKitView>(
-      find.descendant(of: close, matching: find.byType(UiKitView)),
+    expect(
+      find.ancestor(of: close, matching: find.byType(GlassButton)),
+      findsOneWidget,
     );
-    expect(glass.viewType, 'dev.heroui.example/showcase_glass_close');
     expect(tester.getSize(close), const Size.square(40));
     expect(tester.getTopRight(close).dx, 386);
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(close, findsNothing);
   }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
 
   testWidgets(
@@ -6075,14 +5981,8 @@ void main() {
       expect(inFlight, hasLength(2));
       expect(inFlight.first.debugImageLabel, contains('paywall-light.png'));
       expect(inFlight.last.debugImageLabel, contains('paywall-dark.png'));
-      final android = defaultTargetPlatform == TargetPlatform.android;
-      final forward = android
-          ? (1 - math.cos(math.pi * 75 / 200)) / 2
-          : Curves.easeInOut.transform(75 / 200);
-      expect(
-        inFlight.first.opacity?.value ?? 1,
-        closeTo(android ? 1 - forward : 1, .01),
-      );
+      final forward = Curves.easeInOut.transform(75 / 200);
+      expect(inFlight.first.opacity?.value ?? 1, 1);
       expect(inFlight.last.opacity!.value, closeTo(forward, .01));
 
       dispatcher.platformBrightnessTestValue = Brightness.light;
@@ -6211,7 +6111,7 @@ void main() {
     );
   }
 
-  testWidgets('showcase detail and gallery crossfade on Android', (
+  testWidgets('Android showcase detail fades over the stationary gallery', (
     tester,
   ) async {
     await _openShowcaseGallery(tester);
@@ -6228,15 +6128,15 @@ void main() {
 
     await tester.tap(title);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 75));
-    expect(opacityOf(gallery), closeTo(.5, .01));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(tester.getTopLeft(gallery), Offset.zero);
     expect(opacityOf(detail), closeTo(.5, .01));
     await tester.pumpAndSettle();
 
     await tester.binding.handlePopRoute();
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 75));
-    expect(opacityOf(gallery), closeTo(.5, .01));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(tester.getTopLeft(gallery), Offset.zero);
     expect(opacityOf(detail), closeTo(.5, .01));
     await tester.pumpAndSettle();
     expect(title, findsOneWidget);
@@ -6560,8 +6460,8 @@ void main() {
     expect(find.text('Status'), findsNothing);
 
     final backdrop = find.byKey(const ValueKey('linear-issue-backdrop'));
-    double alpha() => tester.widget<ColoredBox>(backdrop).color.a;
-    const fullAlpha = 0x46 / 255;
+    double alpha() => tester.widget<HeroBlurView>(backdrop).intensity / 50;
+    const fullAlpha = 1.0;
     await press.up();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
@@ -6932,14 +6832,14 @@ void main() {
       final pull = await tester.startGesture(rest);
       await pull.moveBy(const Offset(0, 12));
       await tester.pump();
-      expect(tester.getCenter(title), rest);
+      expect(tester.getCenter(title).dy, greaterThan(rest.dy));
       await pull.moveBy(const Offset(0, 40));
       await tester.pump();
       final heldDistance = tester.getCenter(title).dy - rest.dy;
       final screenHeight = tester.view.physicalSize.height;
       final scaleAnchor = screenHeight / 2;
       final expectedTravel =
-          40 * (1 + .05 * (scaleAnchor - rest.dy) / screenHeight);
+          52 * (1 + .05 * (scaleAnchor - rest.dy) / screenHeight);
       expect(heldDistance, closeTo(expectedTravel, .001));
       await pull.up();
       await tester.pump();
@@ -6983,27 +6883,16 @@ void main() {
         matching: find.byType(Opacity),
       );
       final backdrop = find.byKey(const ValueKey('raycast-preset-backdrop'));
-      final ios = defaultTargetPlatform == TargetPlatform.iOS;
-
       await tester.tap(find.text('ChatGPT').hitTestable());
       await tester.pump();
-      if (ios) expect(backdrop, findsNothing);
+      expect(backdrop, findsNothing);
 
-      for (final (contentAlpha, backdropAlpha) in [
-        (4 / 9, 7 / 9),
-        (1 / 9, 2 / 9),
-      ]) {
+      for (final contentAlpha in [4 / 9, 1 / 9]) {
         await tester.pump(const Duration(milliseconds: 50));
         expect(
           tester.widget<Opacity>(content).opacity,
           closeTo(contentAlpha, .001),
         );
-        if (!ios) {
-          expect(
-            tester.widget<ColoredBox>(backdrop).color.a,
-            closeTo(backdropAlpha, .001),
-          );
-        }
       }
 
       await tester.pump(const Duration(milliseconds: 50));
@@ -7047,11 +6936,7 @@ void main() {
       expect(tester.widget<Opacity>(content).opacity, 1);
       expect(tester.getTopLeft(title), titleOffset);
       expect(tester.getTopLeft(model), modelOffset);
-      if (defaultTargetPlatform == TargetPlatform.iOS) {
-        expect(backdrop, findsNothing);
-      } else {
-        expect(tester.widget<ColoredBox>(backdrop).color.a, 1);
-      }
+      expect(backdrop, findsNothing);
       await tester.pump(const Duration(milliseconds: 100));
       expect(tester.widget<Opacity>(content).opacity, closeTo(1 / 9, .001));
       expect(tester.getTopLeft(title).dy, lessThan(titleOffset.dy));
@@ -7253,7 +7138,7 @@ void main() {
     expect(darkPresetTokens.surface, const Color(0xff0e1c13));
   }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
 
-  testWidgets('Cooking stretches the Android recipe at the scroll edge', (
+  testWidgets('Cooking bounces at the Android recipe scroll edge', (
     tester,
   ) async {
     await _openShowcaseGallery(tester);
@@ -7283,21 +7168,18 @@ void main() {
     await gesture.moveBy(const Offset(0, 22));
     await gesture.moveBy(const Offset(0, 160));
     await tester.pump();
-    expect(controller.offset, 0);
-    expect(
-      tester.widget<StretchEffect>(stretch).stretchStrength,
-      greaterThan(0),
-    );
+    expect(controller.offset, lessThan(0));
+    expect(stretch, findsNothing);
     await gesture.up();
     await tester.pumpAndSettle();
-    expect(tester.widget<StretchEffect>(stretch).stretchStrength, 0);
+    expect(controller.offset, 0);
 
     final scroll = await tester.startGesture(const Offset(310, 430));
     await scroll.moveBy(const Offset(0, -22));
     await scroll.moveBy(const Offset(0, -140));
     await tester.pump();
     expect(controller.offset, inExclusiveRange(125, 170));
-    expect(tester.widget<StretchEffect>(stretch).stretchStrength, 0);
+    expect(stretch, findsNothing);
     await scroll.up();
     await tester.pumpAndSettle();
   }, variant: const TargetPlatformVariant({TargetPlatform.android}));
@@ -7618,11 +7500,8 @@ void main() {
         await tester.tap(find.bySemanticsLabel('⚡  Raycast AI').hitTestable());
         await tester.pump();
         final backdrop = find.byKey(const ValueKey('raycast-preset-backdrop'));
-        expect(tester.widget<HeroGlassView>(backdrop).intensity, 50);
-        expect(
-          tester.widget<HeroGlassView>(backdrop).tint,
-          HeroGlassTint.light,
-        );
+        expect(tester.widget<HeroBlurView>(backdrop).intensity, 50);
+        expect(tester.widget<HeroBlurView>(backdrop).tint, HeroGlassTint.light);
         final models = find.byKey(const ValueKey('raycast-preset-list'));
         final firstModel = find.descendant(
           of: models,
@@ -9220,6 +9099,7 @@ void main() {
     await tester.pumpAndSettle();
     final component = find.byKey(const ValueKey('catalog-bottomSheet'));
     await tester.ensureVisible(component);
+    await tester.pump();
     await tester.tap(component);
     await tester.pumpAndSettle();
 
@@ -9392,6 +9272,7 @@ void main() {
     await tap('Components');
     final entry = find.byKey(const ValueKey('catalog-bottomSheet'));
     await tester.ensureVisible(entry);
+    await tester.pump();
     await tester.tap(entry);
     await tester.pumpAndSettle();
     const variant = 'Sheets as navigation screens';
