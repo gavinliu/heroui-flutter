@@ -2,9 +2,9 @@ name: HeroUI Flutter gallery
 on:
   push:
     branches: [master]
-    paths: ['heroui/**', '.github/workflows/pages.yml', '.flutter-version']
+    paths: ['heroui/**', 'gallery/**', '.github/workflows/pages.yml', '.flutter-version']
   pull_request:
-    paths: ['heroui/**', '.github/workflows/pages.yml', '.flutter-version']
+    paths: ['heroui/**', 'gallery/**', '.github/workflows/pages.yml', '.flutter-version']
   workflow_dispatch:
 
 permissions:
@@ -30,8 +30,15 @@ jobs:
           flutter pub get
           flutter analyze --no-pub lib test
           flutter test --no-pub
-      - name: Build gallery
+      - name: Verify lightweight example
         working-directory: heroui/example
+        run: |
+          flutter pub get
+          flutter analyze --no-pub
+          flutter test --no-pub
+          flutter build web --no-pub --release
+      - name: Build gallery
+        working-directory: gallery
         run: |
           flutter pub get --enforce-lockfile
           flutter analyze --no-pub
@@ -44,7 +51,7 @@ jobs:
           "$smoke_deps/node_modules/.bin/playwright" install chromium --only-shell
           root="$RUNNER_TEMP/gallery-site"
           mkdir -p "$root"
-          ln -s "$GITHUB_WORKSPACE/heroui/example/build/web" "$root/${GITHUB_REPOSITORY#*/}"
+          ln -s "$GITHUB_WORKSPACE/gallery/build/web" "$root/${GITHUB_REPOSITORY#*/}"
           python3 -m http.server 8765 --bind 127.0.0.1 --directory "$root" &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
@@ -52,7 +59,7 @@ jobs:
           export HERO_SCREENSHOTS="$RUNNER_TEMP/gallery-render-evidence"
           export HERO_GALLERY_URL="http://127.0.0.1:8765/${GITHUB_REPOSITORY#*/}/"
           curl --silent --fail --retry 10 --retry-connrefused "$HERO_GALLERY_URL" >/dev/null
-          node heroui/example/tool/chrome-smoke.cjs
+          node gallery/tool/chrome-smoke.cjs
       - name: Keep gallery render evidence
         if: success() || failure()
         uses: actions/upload-artifact@v4
@@ -64,7 +71,7 @@ jobs:
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
-          path: heroui/example/build/web
+          path: gallery/build/web
 
   deploy:
     name: Publish gallery to GitHub Pages

@@ -2,7 +2,7 @@
 
 A Flutter component library inspired by the HeroUI v3 design system. It is designed for incremental adoption inside either a Material or a Cupertino app.
 
-The package uses Flutter widgets, text layout, and scroll behavior without registering native plugins. The Example app includes its own mobile hosts and demo-specific integrations.
+The package uses Flutter widgets, text layout, and scroll behavior without registering native plugins. The full Gallery includes its own mobile hosts and demo-specific integrations.
 
 | Component | Public API |
 |---|---|
@@ -38,7 +38,7 @@ Set `HeroTheme(appearance: HeroThemeAppearance.glass, ...)` to use the glass bac
 
 ## Complete Free catalog
 
-The [Free catalog matrix](example/FREE_CATALOG_ACCEPTANCE.md) links all 39 entries to the public API and runnable Gallery. Composite items such as Radio and SubMenu are documented through RadioGroup and Menu.
+The [Free catalog matrix](https://github.com/gavinliu/heroui-flutter/blob/master/gallery/FREE_CATALOG_ACCEPTANCE.md) links all 39 entries to the public API and runnable Gallery. Composite items such as Radio and SubMenu are documented through RadioGroup and Menu.
 
 For an explicit Select dialog, set `useDialog: true` on either constructor. If you used the interim `HeroSelectPresentation.dialog` enum case, replace that argument with `useDialog: true`; the restored three-case enum supports existing exhaustive switches.
 
@@ -59,20 +59,19 @@ Call `HeroToastHost.of(context).show('Saved')` from a screen or an overlay. The 
 
 Set `stacked: true` to layer notifications behind the newest visible toast. Use `contentBuilder` on `show` to render a custom card with the host's placement and dismissal behavior.
 
-## Run the gallery
+## Try the example
 
-From this directory, verify the package and start the gallery in Chrome.
+Run the profile card example from the package directory.
 
 ```sh
-flutter pub get
-flutter analyze lib test
-flutter test
 cd example
 flutter pub get
 flutter run -d chrome
 ```
 
-Use `flutter devices` to choose an Android, iOS, or macOS target. Android, iOS and Web share the same preview. On Web, add `?gallery=classic` to open the desktop catalog and Profile form. macOS opens this catalog by default. See the verified environments and Flutter integration commands in [First milestone acceptance](example/ACCEPTANCE.md).
+Explore all components in the [live Gallery](https://gavinliu.github.io/heroui-flutter/)
+or run the [full Gallery](https://github.com/gavinliu/heroui-flutter/tree/master/gallery)
+on Android, iOS, macOS or Web.
 
 ## References
 

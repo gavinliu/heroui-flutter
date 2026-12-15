@@ -1,6 +1,7 @@
 name: heroui
 description: "A Flutter implementation of the HeroUI design system."
 version: 0.0.1
+repository: https://github.com/gavinliu/heroui-flutter
 
 environment:
   sdk: ^3.8.0

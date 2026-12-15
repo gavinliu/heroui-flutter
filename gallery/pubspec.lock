@@ -88,7 +88,7 @@ packages:
   heroui:
     dependency: "direct main"
     description:
-      path: ".."
+      path: "../heroui"
       relative: true
     source: path
     version: "0.0.1"

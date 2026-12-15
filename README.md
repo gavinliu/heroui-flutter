@@ -65,14 +65,14 @@ Placing `HeroToastHost` above the navigator lets screens and modal routes share 
 ## Documentation
 
 - [Package guide](heroui/README.md) covers theming, forms, selection, overlays and notifications.
-- [Component catalog](heroui/example/FREE_CATALOG_ACCEPTANCE.md#public-api-and-runnable-gallery-inventory) maps all 39 Free entries from [HeroUI Native 1.1.1](https://github.com/heroui-inc/heroui-native/tree/v1.1.1) to Flutter widgets and example screens.
+- [Component catalog](gallery/FREE_CATALOG_ACCEPTANCE.md#public-api-and-runnable-gallery-inventory) maps all 39 Free entries from [HeroUI Native 1.1.1](https://github.com/heroui-inc/heroui-native/tree/v1.1.1) to Flutter widgets and example screens.
 - [Public API](heroui/lib/heroui.dart) lists the modules available through `package:heroui/heroui.dart`.
 
 ## Preview app
 
 [Open the web gallery](https://gavinliu.github.io/heroui-flutter/) to explore components without installing Flutter. The [classic catalog](https://gavinliu.github.io/heroui-flutter/?gallery=classic) also includes a **Profile form** with validation and submission.
 
-On Web, Android and iOS, the [example app](heroui/example/README.md) has three sections.
+On Web, Android and iOS, the [example app](gallery/README.md) has three sections.
 
 | Section | What to try |
 | --- | --- |
@@ -85,18 +85,20 @@ On Web, Android and iOS, the [example app](heroui/example/README.md) has three s
 Use the [Flutter version pinned by this repository](.flutter-version). From the repository root, run the following commands.
 
 ```sh
-cd heroui/example
+cd gallery
 flutter pub get
 flutter run -d chrome
 ```
 
 For mobile or macOS, run `flutter devices` and replace `chrome` with your device ID. The example uses the local package, so you can edit a widget and hot reload the gallery.
 
+For a smaller starting point, run the [profile card example](heroui/example/README.md) with Flutter Web. It uses only Flutter and the local HeroUI package.
+
 ## Contributing
 
 [Report a bug or suggest a feature](https://github.com/gavinliu/heroui-flutter/issues). For visual issues, include the platform, Flutter version, component name and steps to reproduce. A screenshot or short recording helps with layout and animation reports.
 
-To run the same package and example checks as the [gallery workflow](.github/workflows/pages.yml), start at the repository root.
+To run the same package, example and gallery checks as the [gallery workflow](.github/workflows/pages.yml), start at the repository root.
 
 ```sh
 cd heroui
@@ -107,8 +109,12 @@ cd example
 flutter pub get
 flutter analyze
 flutter test
+cd ../../gallery
+flutter pub get
+flutter analyze
+flutter test
 ```
 
 ## Acknowledgments
 
-The design and mobile previews draw on [HeroUI Native](https://github.com/heroui-inc/heroui-native) and its [example app](https://github.com/heroui-inc/heroui-native/tree/v1.1.1/example). The bundled preview artwork is covered by the [upstream license](heroui/example/assets/native/LICENSE).
+The design and mobile previews draw on [HeroUI Native](https://github.com/heroui-inc/heroui-native) and its [example app](https://github.com/heroui-inc/heroui-native/tree/v1.1.1/example). The bundled preview artwork is covered by the [upstream license](gallery/assets/native/LICENSE).

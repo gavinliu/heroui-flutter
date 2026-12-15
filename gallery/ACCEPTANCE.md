@@ -6,7 +6,7 @@ The [first milestone](https://github.com/gavinliu/heroui-flutter/issues/1) and [
 
 Flutter 3.47.9 and Dart 3.13.7 passed 18 package widget tests and seven gallery widget tests on December 8, 2026. Static analysis also passed. The package tests cover scoped themes, Material and Cupertino composition, component states, button paint, input validation, typed Select callbacks, presentation overrides, and focus. Paint checks verify that resting TextField and Select outlines remain visible within a default Card in Light, Dark, and a scoped theme. The gallery widget tests exercise the form from validation through submission, the standalone email example, and the contrasting Profile field and Card fills. They also verify a persistent catalog under 600-logical-pixel macOS test constraints and list-to-detail navigation on Android and iOS at 960 logical pixels.
 
-Run `flutter test -r expanded` from both `heroui` and `heroui/example`.
+Run `flutter test -r expanded` from both `heroui` and `gallery`.
 
 ## Gallery integration runs
 
@@ -23,7 +23,7 @@ The Android integration test invokes Flutter's platform Back route callback with
 
 ### Rerun the platform checks
 
-From `heroui/example` with Flutter 3.47.9 and dependencies restored, set the device variables from the output of `flutter devices`.
+From `gallery` with Flutter 3.47.9 and dependencies restored, set the device variables from the output of `flutter devices`.
 
 ```sh
 flutter devices
