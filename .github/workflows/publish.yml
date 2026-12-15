@@ -1,0 +1,60 @@
+name: Publish HeroUI
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+
+concurrency: publish-${{ github.ref }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Match tag to package version
+        run: |
+          version="$(awk '$1 == "version:" {print $2}' heroui/pubspec.yaml)"
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match heroui/pubspec.yaml version $version"
+            exit 1
+          fi
+      - name: Install pinned Flutter SDK
+        run: |
+          flutter_version="$(cat .flutter-version)"
+          git clone --depth 1 --branch "$flutter_version" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          git -C "$RUNNER_TEMP/flutter" rev-parse HEAD | grep -Fx c197ca5199e9ee5661e865596c9c07294dfab51c
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Check package and preview publication
+        working-directory: heroui
+        run: |
+          flutter pub get
+          flutter analyze --no-pub lib test
+          flutter test --no-pub
+          flutter pub publish --dry-run
+
+  publish:
+    needs: verify
+    permissions:
+      contents: read
+      id-token: write
+    uses: dart-lang/setup-dart/.github/workflows/publish.yml@v1
+    with:
+      working-directory: heroui
+      use-flutter: true
+
+  release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "$GITHUB_REF_NAME" --generate-notes

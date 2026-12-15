@@ -118,3 +118,22 @@ flutter test
 ## Acknowledgments
 
 The design and mobile previews draw on [HeroUI Native](https://github.com/heroui-inc/heroui-native) and its [example app](https://github.com/heroui-inc/heroui-native/tree/v1.1.1/example). The bundled preview artwork is covered by the [upstream license](gallery/assets/native/LICENSE).
+
+## Publishing
+
+Update the version in `heroui/pubspec.yaml` and add the release notes to
+`heroui/CHANGELOG.md`. Commit the changes and push the release commit to
+`master`. From that commit, push a matching stable tag, for example:
+
+```sh
+git tag v0.0.2
+git push origin v0.0.2
+```
+
+Pushing the tag starts [publication](.github/workflows/publish.yml).
+The workflow checks the version, analyzes and tests the package, and runs a
+dry run. It then publishes to pub.dev using GitHub OIDC and creates a GitHub
+Release with generated notes. Prerelease tags are ignored.
+
+If only GitHub Release creation fails, rerun the failed job in Actions.
+The version is already on pub.dev.
