@@ -3,7 +3,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
-const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutter/';
+const preview = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutter/';
+const classic = new URL(preview);
+classic.searchParams.set('gallery', 'classic');
+const base = classic.href;
 
 (async () => {
   const browser = await chromium.launch({
@@ -75,6 +78,38 @@ const base = process.env.HERO_GALLERY_URL || 'http://127.0.0.1:8765/heroui-flutt
           return focus?.value === expected || focus?.textContent === expected;
         }, value);
       };
+      await page.goto(preview);
+      const card = (name) => page.getByRole('button', { name });
+      const components = card(/Explore all components/);
+      await components.waitFor();
+      await card(/Try different themes/).waitFor();
+      await card(/View components in action/).waitFor();
+      await capture('home');
+      // The route exposes its controls while the slide transition is still running.
+      const navigate = async (target) => {
+        await use(target);
+        await page.waitForTimeout(650);
+      };
+      await navigate(components);
+      await navigate(accessible('Button'));
+      await accessible('Medium Button').waitFor();
+      await accessible('Show variants').waitFor();
+      await navigate(accessible('Back'));
+      await accessible('Accordion').waitFor();
+      await navigate(accessible('Back'));
+      await navigate(card(/Try different themes/));
+      await navigate(accessible('Lavender'));
+      await navigate(accessible('Dark appearance'));
+      await accessible('Light appearance').waitFor();
+      await afterFeedbackFrame();
+      await capture('themes-dark');
+      await navigate(accessible('Back'));
+      await navigate(card(/View components in action/));
+      await accessible('Open Super App Paywall').waitFor();
+      await navigate(accessible('Close showcases'));
+      await components.waitFor();
+      console.log(viewport.width + ' mobile preview passed');
+
       await page.goto(base);
       const back = accessible('Back to catalog');
       const appearance = accessible('Appearance');

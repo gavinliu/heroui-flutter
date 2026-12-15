@@ -189,7 +189,8 @@ abstract class _PreviewBackSwipeRoute extends CupertinoPageRoute<void> {
     }
     final drag = _backDragId;
     bool? nativePop;
-    if (defaultTargetPlatform == TargetPlatform.iOS &&
+    if (!kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.iOS &&
         liquidGlassNavigation &&
         startedAt != null) {
       try {

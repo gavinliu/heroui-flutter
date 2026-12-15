@@ -163,7 +163,9 @@ Future<void> main() async {
           true;
   runApp(
     GalleryApp(
-      useNativePreview: ios || (!kIsWeb && platform == TargetPlatform.android),
+      useNativePreview: kIsWeb
+          ? Uri.base.queryParameters['gallery'] != 'classic'
+          : ios || platform == TargetPlatform.android,
       nativeReduceMotion: reduceMotion,
     ),
   );
@@ -265,6 +267,31 @@ class _GalleryAppState extends State<GalleryApp> {
             ),
           ),
         );
+        // Keep routes, sheets and overlays inside the same phone-sized viewport.
+        if (kIsWeb && widget.useNativePreview) {
+          final media = MediaQuery.of(context);
+          const width = 430.0;
+          return ColoredBox(
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            child: Center(
+              child: SizedBox(
+                width: width,
+                height: double.infinity,
+                child: ClipRect(
+                  child: MediaQuery(
+                    data: media.copyWith(
+                      size: Size(
+                        math.min(width, media.size.width),
+                        media.size.height,
+                      ),
+                    ),
+                    child: theme,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
         return widget.nativeReduceMotion
             ? MediaQuery(
                 data: MediaQuery.of(context).copyWith(disableAnimations: true),

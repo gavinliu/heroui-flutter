@@ -72,7 +72,7 @@ flutter pub get
 flutter run -d chrome
 ```
 
-Use `flutter devices` to choose an Android, iOS, or macOS target. The gallery uses list-to-detail navigation on Android and iOS and a persistent sidebar on macOS. On Web, the sidebar appears at 780 logical pixels and above. The Profile form saves its demonstration state within the gallery. See the verified environments and Flutter integration commands in [First milestone acceptance](example/ACCEPTANCE.md).
+Use `flutter devices` to choose an Android, iOS, or macOS target. Android, iOS and Web share the same preview. On Web, add `?gallery=classic` to open the desktop catalog and Profile form. macOS opens this catalog by default. See the verified environments and Flutter integration commands in [First milestone acceptance](example/ACCEPTANCE.md).
 
 ## References
 

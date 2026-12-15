@@ -134,7 +134,7 @@ class _NativeGalleryState extends State<_NativeGallery> {
   final _language = ValueNotifier('en');
   final _reduceTransparency = ValueNotifier<bool?>(null);
   final _liquidGlassNavigation = ValueNotifier(
-    defaultTargetPlatform == TargetPlatform.android,
+    kIsWeb || defaultTargetPlatform == TargetPlatform.android,
   );
   final _ios = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
   bool _checkedStartupMotion = false;
@@ -901,6 +901,12 @@ class _PreviewScrollBehavior extends MaterialScrollBehavior {
 
   @override
   TargetPlatform getPlatform(BuildContext context) => TargetPlatform.iOS;
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+    ...super.dragDevices,
+    if (kIsWeb) PointerDeviceKind.mouse,
+  };
 }
 
 class _PreviewListScrollBehavior extends _PreviewScrollBehavior {

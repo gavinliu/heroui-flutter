@@ -70,9 +70,9 @@ Placing `HeroToastHost` above the navigator lets screens and modal routes share 
 
 ## Preview app
 
-[Open the web gallery](https://gavinliu.github.io/heroui-flutter/) to explore components without installing Flutter. On web and macOS, try **Profile form** to see validation and submission in a complete screen.
+[Open the web gallery](https://gavinliu.github.io/heroui-flutter/) to explore components without installing Flutter. The [classic catalog](https://gavinliu.github.io/heroui-flutter/?gallery=classic) also includes a **Profile form** with validation and submission.
 
-On Android and iOS, the [example app](heroui/example/README.md) has three sections.
+On Web, Android and iOS, the [example app](heroui/example/README.md) has three sections.
 
 | Section | What to try |
 | --- | --- |
