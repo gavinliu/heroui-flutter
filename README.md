@@ -115,9 +115,9 @@ The design and mobile previews draw on [HeroUI Native](https://github.com/heroui
 
 ## Publishing
 
-Update the version in `heroui/pubspec.yaml` and add the release notes to
+Add release notes to
 `heroui/CHANGELOG.md`. Commit the changes and push the release commit to
-`master`. From that commit, push a matching stable tag, for example:
+`master`. From that commit, push a stable tag, for example:
 
 ```sh
 git tag v0.0.2
@@ -126,8 +126,10 @@ git push origin v0.0.2
 
 Pushing the stable tag starts both [package publication](.github/workflows/publish.yml)
 and the [gallery build and deployment to GitHub Pages](.github/workflows/pages.yml).
-The package workflow checks the version, analyzes and tests the package, and runs a
-dry run. It then publishes to pub.dev using GitHub OIDC and creates a GitHub
+CI sets the version in a temporary package copy from the tag (for example,
+`v0.0.2` becomes `0.0.2`). Leave the source `heroui/pubspec.yaml` unchanged.
+After analysis, tests and a dry run, CI publishes the verified archive to
+pub.dev using GitHub OIDC and creates a GitHub
 Release with generated notes. Prerelease tags are ignored.
 
 If only GitHub Release creation fails, rerun the failed job in Actions.

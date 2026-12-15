@@ -1,3 +1,8 @@
+## 0.0.2
+
+- Automate package releases and Gallery deployment from stable Git tags.
+- Update the repository installation instructions to use pub.dev.
+
 ## 0.0.1
 
 * Set up the Flutter package and its public library entry point.

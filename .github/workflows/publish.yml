@@ -15,13 +15,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Match tag to package version
+      - name: Prepare package from stable tag
         run: |
-          version="$(awk '$1 == "version:" {print $2}' heroui/pubspec.yaml)"
-          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match heroui/pubspec.yaml version $version"
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Expected a stable vMAJOR.MINOR.PATCH tag"
             exit 1
           fi
+          version="${GITHUB_REF_NAME#v}"
+          mkdir "$RUNNER_TEMP/package"
+          git archive HEAD:heroui | tar -x -C "$RUNNER_TEMP/package"
+          cd "$RUNNER_TEMP/package"
+          sed -i.bak "s/^version:.*/version: $version/" pubspec.yaml
+          rm pubspec.yaml.bak
+          grep -Fx "version: $version" pubspec.yaml
       - name: Install pinned Flutter SDK
         run: |
           flutter_version="$(cat .flutter-version)"
@@ -29,22 +35,35 @@ jobs:
           git -C "$RUNNER_TEMP/flutter" rev-parse HEAD | grep -Fx c197ca5199e9ee5661e865596c9c07294dfab51c
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
       - name: Check package and preview publication
-        working-directory: heroui
+        working-directory: ${{ runner.temp }}/package
         run: |
           flutter pub get
           flutter analyze --no-pub lib test
           flutter test --no-pub
           flutter pub publish --dry-run
+          flutter pub publish --to-archive="$RUNNER_TEMP/package.tar.gz"
+          tar -xOf "$RUNNER_TEMP/package.tar.gz" pubspec.yaml | grep -Fx "version: ${GITHUB_REF_NAME#v}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pub-package
+          path: ${{ runner.temp }}/package.tar.gz
+          if-no-files-found: error
+          overwrite: true
 
   publish:
     needs: verify
+    runs-on: ubuntu-latest
     permissions:
-      contents: read
       id-token: write
-    uses: dart-lang/setup-dart/.github/workflows/publish.yml@v1
-    with:
-      working-directory: heroui
-      use-flutter: true
+    steps:
+      - uses: dart-lang/setup-dart@v1
+      - uses: actions/download-artifact@v4
+        with:
+          name: pub-package
+      - name: Publish verified archive to pub.dev
+        run: |
+          tar -xOf package.tar.gz pubspec.yaml | grep -Fx "version: ${GITHUB_REF_NAME#v}"
+          dart pub publish --from-archive=package.tar.gz --force
 
   release:
     needs: publish
