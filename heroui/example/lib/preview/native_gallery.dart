@@ -724,8 +724,32 @@ class _NativeGalleryState extends State<_NativeGallery> {
       builder: (context) {
         _checkStartupMotion(context);
         final tokens = HeroTheme.of(context);
+        const top = 16.0;
+        const bottom = 32.0;
+        const versionHeight = 24.0;
+        const versionGap = 16.0;
+        const cardGap = 24.0;
+        final media = MediaQuery.of(context);
+        // The body padding includes the transparent AppBar and system insets.
+        final available =
+            media.size.height -
+            media.padding.vertical -
+            top -
+            bottom -
+            versionHeight -
+            versionGap -
+            2 * cardGap;
+        Widget homeCard(_PreviewHomeCard card) => ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: kIsWeb && media.size.width >= 600
+                ? math.max(0, available / 3)
+                : 0,
+          ),
+          child: card,
+        );
         return _PreviewScroll(
-          top: 16,
+          top: top,
+          bottom: bottom,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -735,52 +759,58 @@ class _NativeGalleryState extends State<_NativeGallery> {
                 style: TextStyle(
                   color: tokens.muted,
                   fontSize: 16,
-                  height: 1.5,
+                  height: versionHeight / 16,
                 ),
               ),
-              const SizedBox(height: 16),
-              _PreviewHomeCard(
-                index: 0,
-                asset: 'components',
-                title: 'Components',
-                description: 'Explore all components',
-                count: _nativeCatalog.length,
-                onPressed: () => _push(
-                  context,
-                  'Components',
-                  _NativeComponentList(
-                    onSelect: (demo) => _openDemo(context, demo),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              _PreviewHomeCard(
-                index: 1,
-                asset: 'themes',
-                title: 'Themes',
-                description: 'Try different themes',
-                count: _previewPalettes.length,
-                onPressed: () => _push(
-                  context,
-                  'Themes',
-                  ValueListenableBuilder<bool>(
-                    valueListenable: _liquidGlassNavigation,
-                    builder: (_, liquidGlass, _) => _PreviewThemes(
-                      palette: _palette,
-                      liquidGlassNavigation: liquidGlass,
-                      onMode: widget.onMode,
+              const SizedBox(height: versionGap),
+              homeCard(
+                _PreviewHomeCard(
+                  index: 0,
+                  asset: 'components',
+                  title: 'Components',
+                  description: 'Explore all components',
+                  count: _nativeCatalog.length,
+                  onPressed: () => _push(
+                    context,
+                    'Components',
+                    _NativeComponentList(
+                      onSelect: (demo) => _openDemo(context, demo),
                     ),
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
-              _PreviewHomeCard(
-                index: 2,
-                asset: 'showcases',
-                title: 'Showcases',
-                description: 'View components in action',
-                count: _showcases.length,
-                onPressed: () => _openShowcaseGallery(context),
+              const SizedBox(height: cardGap),
+              homeCard(
+                _PreviewHomeCard(
+                  index: 1,
+                  asset: 'themes',
+                  title: 'Themes',
+                  description: 'Try different themes',
+                  count: _previewPalettes.length,
+                  onPressed: () => _push(
+                    context,
+                    'Themes',
+                    ValueListenableBuilder<bool>(
+                      valueListenable: _liquidGlassNavigation,
+                      builder: (_, liquidGlass, _) => _PreviewThemes(
+                        palette: _palette,
+                        liquidGlassNavigation: liquidGlass,
+                        onMode: widget.onMode,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: cardGap),
+              homeCard(
+                _PreviewHomeCard(
+                  index: 2,
+                  asset: 'showcases',
+                  title: 'Showcases',
+                  description: 'View components in action',
+                  count: _showcases.length,
+                  onPressed: () => _openShowcaseGallery(context),
+                ),
               ),
             ],
           ),
@@ -1272,6 +1302,7 @@ class _PreviewHomeCardState extends State<_PreviewHomeCard>
             highlightColor: Colors.transparent,
             onTap: widget.onPressed,
             child: Stack(
+              fit: StackFit.passthrough,
               children: [
                 Positioned.fill(
                   child: ExcludeSemantics(
@@ -1300,6 +1331,7 @@ class _PreviewHomeCardState extends State<_PreviewHomeCard>
                 Padding(
                   padding: const EdgeInsets.all(13),
                   child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       DecoratedBox(

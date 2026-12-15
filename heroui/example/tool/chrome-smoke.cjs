@@ -82,14 +82,27 @@ const base = classic.href;
       const app = page.frameLocator('#gallery');
       const card = (name) => app.getByRole('button', { name });
       const control = (name) => app.getByRole('button', { name, exact: true });
+      const checkViewport = async (width, height, safeTop) => {
+        const size = await app.locator('flutter-view').evaluate((view) =>
+          [view.clientWidth, view.clientHeight]);
+        assert.deepEqual(size, [width, height], 'Flutter fills the device screen');
+        const top = await control('Open settings').evaluate((button) =>
+          button.getBoundingClientRect().top);
+        assert.ok(top >= safeTop && top < safeTop + 10, 'toolbar clears the status area');
+      };
       const components = card(/Explore all components/);
       await components.waitFor();
       await card(/Try different themes/).waitFor();
       await card(/View components in action/).waitFor();
+      await checkViewport(402, 874, 59);
       await capture('home');
       const phoneWidth = (await components.boundingBox()).width;
       await use(accessible('iPad'));
       await afterFeedbackFrame();
+      await checkViewport(820, 1180, 28);
+      const bottom = await card(/View components in action/).evaluate((button) =>
+        button.getBoundingClientRect().bottom);
+      assert.ok(Math.abs(bottom - (1180 - 20 - 32)) < 2, 'tablet cards fill the available height');
       assert.ok((await components.boundingBox()).width > phoneWidth, 'iPad expands the gallery');
       await capture('ipad-home');
       // The route exposes its controls while the slide transition is still running.
