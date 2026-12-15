@@ -5,7 +5,7 @@
 </h1>
 
 <p align="center">
-  <a href="heroui/pubspec.yaml"><img src="https://img.shields.io/badge/heroui-v0.0.1-006fee" alt="heroui version 0.0.1"></a>
+  <a href="https://pub.dev/packages/heroui"><img src="https://img.shields.io/pub/v/heroui.svg" alt="heroui version on pub.dev"></a>
   <a href="https://github.com/gavinliu/heroui-flutter/actions/workflows/pages.yml"><img src="https://github.com/gavinliu/heroui-flutter/actions/workflows/pages.yml/badge.svg" alt="Gallery build and tests"></a>
 </p>
 
@@ -20,19 +20,13 @@ HeroUI Flutter is a community implementation of the HeroUI v3 design language. U
 
 ## Getting started
 
-Add `heroui` to the dependencies in your app's `pubspec.yaml`. The package lives in the `heroui` subdirectory of this repository.
+From your Flutter app's root directory, add [heroui](https://pub.dev/packages/heroui) from pub.dev.
 
-```yaml
-dependencies:
-  flutter:
-    sdk: flutter
-  heroui:
-    git:
-      url: https://github.com/gavinliu/heroui-flutter.git
-      path: heroui
+```sh
+flutter pub add heroui
 ```
 
-Run `flutter pub get`, then try this in `lib/main.dart`. Tap **Show toast** to display a notification.
+Then try this in `lib/main.dart`. Tap **Show toast** to display a notification.
 
 ```dart
 import 'package:flutter/material.dart';
