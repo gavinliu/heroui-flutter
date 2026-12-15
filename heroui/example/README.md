@@ -6,7 +6,7 @@ The TagGroup member avatars use the image files referenced by the [upstream TagG
 
 The Chip and Accordion samples use icons from the [HeroUI Native example](https://github.com/heroui-inc/heroui-native/tree/v1.1.1/example/src/components/icons).
 
-Run `flutter run -d chrome` to open the mobile preview in a browser. The preview fills narrow screens and stays centered at up to 430 logical pixels on wider screens. Drag vertically with a mouse or swipe on a touch screen to switch variants.
+Run `flutter run -d chrome` to open the mobile preview in a browser. Use the iPhone and iPad buttons to switch between portrait device frames without leaving the current demo. The preview scales to fit the browser window. Drag vertically with a mouse or swipe on a touch screen to switch variants.
 
 Add `?gallery=classic` to the URL for the original catalog and its **Profile form** example. This catalog is the default on macOS.
 

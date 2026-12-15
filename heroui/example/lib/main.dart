@@ -267,29 +267,20 @@ class _GalleryAppState extends State<GalleryApp> {
             ),
           ),
         );
-        // Keep routes, sheets and overlays inside the same phone-sized viewport.
-        if (kIsWeb && widget.useNativePreview) {
+        if (kIsWeb && Uri.base.queryParameters['gallery'] == 'embedded') {
+          // The HTML shell owns the device frame. Only reserve its safe areas.
           final media = MediaQuery.of(context);
-          const width = 430.0;
-          return ColoredBox(
-            color: Theme.of(context).colorScheme.surfaceContainerLow,
-            child: Center(
-              child: SizedBox(
-                width: width,
-                height: double.infinity,
-                child: ClipRect(
-                  child: MediaQuery(
-                    data: media.copyWith(
-                      size: Size(
-                        math.min(width, media.size.width),
-                        media.size.height,
-                      ),
-                    ),
-                    child: theme,
-                  ),
-                ),
-              ),
+          final safe = media.size.width < 600
+              ? const EdgeInsets.only(top: 59, bottom: 34)
+              : const EdgeInsets.only(top: 28, bottom: 20);
+          return MediaQuery(
+            data: media.copyWith(
+              viewPadding: safe,
+              padding: media.viewInsets.bottom > 0
+                  ? safe.copyWith(bottom: 0)
+                  : safe,
             ),
+            child: theme,
           );
         }
         return widget.nativeReduceMotion

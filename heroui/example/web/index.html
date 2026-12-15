@@ -20,17 +20,7 @@
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="A Flutter component gallery for HeroUI v3.">
 
-  <!--
-    Uncomment the tag below to lay the app out underneath the parts of the
-    screen that the device obstructs, such as a display cutout, the rounded
-    corners of the screen, or a home indicator.
-
-    Without it, the browser keeps the app clear of them, and `SafeArea` and
-    `MediaQuery.paddingOf` report no padding. With it, the app covers the whole
-    screen, and it is up to the app to keep its own content out of the way,
-    which is what `SafeArea` is for.
-  -->
-  <!-- <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"> -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -45,14 +35,29 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
-  <script src="flutter_bootstrap.js" async></script>
+  <template id="preview">
+    <link rel="stylesheet" href="preview.css">
+    <nav aria-label="Preview device">
+      <button type="button" aria-pressed="true" data-device="phone">iPhone</button>
+      <button type="button" aria-pressed="false" data-device="tablet">iPad</button>
+    </nav>
+    <main>
+      <div id="device" data-device="phone">
+        <div class="screen">
+          <iframe id="gallery" title="HeroUI Flutter" src="?gallery=embedded"></iframe>
+          <div class="indicators" aria-hidden="true">
+            <span>9:41</span>
+            <svg width="66" height="18" viewBox="0 0 66 18" fill="currentColor">
+              <path d="M1 15v-3h3v3zm5 0V9h3v6zm5 0V6h3v9zm5 0V3h3v12z"/>
+              <path d="M23 6q9-8 18 0l-2 2q-7-6-14 0zm3 4q6-6 12 0l-2 2q-4-4-8 0zm3 3q3-3 6 0l-3 3z"/>
+              <rect x="45" y="3" width="19" height="12" rx="3"/>
+              <rect x="65" y="7" width="1" height="4"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </main>
+  </template>
+  <script src="preview.js"></script>
 </body>
 </html>
