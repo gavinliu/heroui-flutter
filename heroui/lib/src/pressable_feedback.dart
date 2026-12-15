@@ -250,9 +250,7 @@ class HeroPressableFeedback extends StatelessWidget {
               ? tint.withValues(alpha: tint.a * highlightAnimation.opacity)
               : Colors.transparent;
         }
-        return states.contains(WidgetState.hovered)
-            ? tokens.foreground.withValues(alpha: .08)
-            : Colors.transparent;
+        return Colors.transparent;
       }),
       side: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.focused)

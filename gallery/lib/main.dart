@@ -522,6 +522,7 @@ class _Catalog extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 4),
               child: ListTile(
                 key: ValueKey('catalog-${demo.name}'),
+                hoverColor: Colors.transparent,
                 dense: true,
                 selected: selected == demo,
                 selectedTileColor: t.accent.withValues(alpha: .12),

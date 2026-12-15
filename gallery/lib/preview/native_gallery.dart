@@ -1298,6 +1298,7 @@ class _PreviewHomeCardState extends State<_PreviewHomeCard>
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             customBorder: shape,
+            hoverColor: Colors.transparent,
             splashFactory: NoSplash.splashFactory,
             highlightColor: Colors.transparent,
             onTap: widget.onPressed,
