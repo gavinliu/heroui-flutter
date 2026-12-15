@@ -1,17 +1,15 @@
 name: HeroUI Flutter gallery
 on:
   push:
-    branches: [master]
-    paths: ['heroui/**', 'gallery/**', '.github/workflows/pages.yml', '.flutter-version']
-  pull_request:
-    paths: ['heroui/**', 'gallery/**', '.github/workflows/pages.yml', '.flutter-version']
-  workflow_dispatch:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
 
 permissions:
   contents: read
 
 jobs:
   verify:
+    if: github.event.deleted == false
     runs-on: ubuntu-latest
     env:
       BOT: 'false'
@@ -68,14 +66,12 @@ jobs:
           path: ${{ runner.temp }}/gallery-render-evidence
           retention-days: 14
           if-no-files-found: ignore
-      - if: github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v3
         with:
           path: gallery/build/web
 
   deploy:
     name: Publish gallery to GitHub Pages
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     needs: verify
     runs-on: ubuntu-latest
     permissions:

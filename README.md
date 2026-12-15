@@ -124,8 +124,9 @@ git tag v0.0.2
 git push origin v0.0.2
 ```
 
-Pushing the tag starts [publication](.github/workflows/publish.yml).
-The workflow checks the version, analyzes and tests the package, and runs a
+Pushing the stable tag starts both [package publication](.github/workflows/publish.yml)
+and the [gallery build and deployment to GitHub Pages](.github/workflows/pages.yml).
+The package workflow checks the version, analyzes and tests the package, and runs a
 dry run. It then publishes to pub.dev using GitHub OIDC and creates a GitHub
 Release with generated notes. Prerelease tags are ignored.
 
