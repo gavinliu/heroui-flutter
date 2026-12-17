@@ -1,4 +1,4 @@
-# 主题与组件选型
+# 主题、字体与组件选型
 
 ## 让 HeroUI 跟随应用主题
 
@@ -35,6 +35,34 @@ TransitionBuilder heroBuilder(ThemeMode mode, {TransitionBuilder? previous}) {
 
 - 用 `background` 绘制页面，`surface` 绘制容器，`foreground` 和 `muted` 区分文字层级，`field` 和 `fieldBorder` 定制输入框。自绘控件可以沿用 `controlRadius` 和 `surfaceRadius`。
 - 需要玻璃效果时设 `HeroTheme(appearance: HeroThemeAppearance.glass, child: ...)`。支持自动背景的组件保留默认 `background`，显式传 `null` 会关闭这层背景。原生 iOS 可模糊，Web 和其他平台使用主题色回退。检查没有模糊时的文字对比度。
+
+## Flutter Web 中文显示为方框
+
+先在同一页面比较普通文本、输入框提示、`HeroButton`、弹窗和 Toast。若只有按钮缺字，检查按钮子树最终使用的字体。若整页缺字，先确认字体文件已随应用打包、浏览器能加载，并且包含实际文案的字形。
+
+复用应用已注册的字体。需要内置字体时，将有权随应用分发的中文字体及所需许可放入项目，合并到 `pubspec.yaml` 已有的 `flutter` 节点。以下族名和文件路径可替换。
+
+```yaml
+flutter:
+  uses-material-design: true
+  fonts:
+    - family: AppSans
+      fonts:
+        - asset: assets/fonts/AppSans.ttf
+```
+
+运行 `flutter pub get` 并重新构建。在明暗两套 `ThemeData` 设置 `fontFamily: 'AppSans'`。只需补齐中文时，可保留原有主字体并用 `fontFamilyFallback` 补充。若按钮仍缺字，给其 `Text` 显式传入字体，保留组件提供的前景色和字号。
+
+```dart
+Widget saveButton(VoidCallback save) => HeroButton(
+  onPressed: save,
+  child: const Text('保存', style: TextStyle(fontFamily: 'AppSans')),
+);
+```
+
+[登录页示例](../assets/login_page.dart)从按钮外层的应用主题读取字体，避免把示例族名写死。使用字体子集时，覆盖动态错误信息、加载文案、标点和密码遮罩符。图标缺失时单独检查图标字体，例如使用 `CupertinoIcons` 时确认项目已声明 `cupertino_icons`。
+
+用发布构建在全新浏览器上下文中对照桌面和触摸视口的实际截图。检查网络面板中的字体请求以及加载前后的字形。语义树能读出文本时，屏幕仍可能显示方框。
 
 ## 按交互选组件
 

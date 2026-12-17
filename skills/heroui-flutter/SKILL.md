@@ -1,6 +1,6 @@
 ---
 name: heroui-flutter
-description: 在 Material 或 Cupertino 应用中接入和使用 HeroUI Flutter（Dart 包 heroui）。用于迁移现有页面、配置 HeroTheme、组合表单和选择器、展示弹层与通知，或排查组件交互问题。不适用于 Flutter 自带的 Hero 转场或 React、React Native 项目。
+description: 在 Material 或 Cupertino 应用中接入和使用 HeroUI Flutter（Dart 包 heroui）。用于迁移页面、配置主题、组合表单和选择器、实现响应式登录页、展示弹层与通知，或排查组件交互和 Web 中文缺字。不适用于 Flutter 自带的 Hero 转场或 React、React Native 项目。
 ---
 
 # HeroUI Flutter
@@ -53,8 +53,9 @@ void main() {
 
 | 任务 | 参考 |
 | --- | --- |
-| 定制品牌色、玻璃背景，选择按钮、列表、标签、导航或反馈组件 | [主题与组件选型](references/components.md) |
-| 实现输入、表单校验、受控单选与多选，排查选择后不更新 | [表单与选择器](references/forms.md) |
+| 定制主题、选择组件，排查 Flutter Web 中文按钮缺字 | [主题、字体与组件选型](references/components.md) |
+| 组合输入框前后缀、切换密码显隐、处理键盘提交、校验或选择状态 | [表单与选择器](references/forms.md) |
+| 实现响应式登录页，处理键盘遮挡，调整窗口大小时保留输入 | [布局与接入说明](references/login.md)和[可复用的 Dart 示例](assets/login_page.dart) |
 | 处理确认结果、底部面板滚动、菜单焦点、受控开关或 Toast | [弹层与通知](references/overlays.md) |
 
 ## 验证改动

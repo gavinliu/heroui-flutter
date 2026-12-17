@@ -1,5 +1,15 @@
 # 表单与选择器
 
+## 组合输入框与密码显隐
+
+带标签的常规输入用 `HeroTextField`。需要把图标或按钮放在输入框边界内时，使用 `HeroLabel` 和 `HeroInputGroup`，显式提供编辑器的 `semanticLabel`。[登录页源码](../assets/login_page.dart)中的两个字段可以一起移植。
+
+- **区分装饰和操作**。把装饰图标放在 `leading`，设 `leadingDecorative: true`，避免多出焦点和朗读项。`trailing` 中的显隐按钮保留交互，设置 `trailingDecorative: true` 会屏蔽点击。传入 `trailingConstraints` 会替换默认插槽内边距，按按钮的实际尺寸留出空间。
+- **切换密码显隐时**，在 `State` 内保持同一份 controller 和 FocusNode，只切换 `obscureText`。用 `HeroButton(isIconOnly: true, ...)` 同步更新图标和动作名称「显示密码」或「隐藏密码」。关闭自动纠错，提交时保留密码原文，包括首尾空格。
+- **处理键盘提交时**，邮箱用 `TextInputAction.next`，在 `onSubmitted` 请求密码框焦点。密码用 `TextInputAction.done`，将 `onSubmitted: (_) => _submit()` 与登录按钮接到同一方法。方法入口检查请求状态并调用 `FormState.validate()`，避免回车和点击重复提交。
+
+验证时分别用 Tab 和键盘「下一步」进入密码框。输入后切换显隐，确认内容保留，按回车或「完成」提交。在请求未完成时再次操作，检查回调次数。
+
 ## 把文本和选择纳入同一次提交
 
 `HeroTextField` 已接入 Flutter 的 `Form`，用 `validator` 校验并用 `onSaved` 收集值。`requiredField` 只提供必填标记和语义。`HeroSelect<T>` 没有 `validator` 参数，可由业务状态提供 `errorText`，也可用 `FormField<T>` 统一校验。
@@ -116,7 +126,7 @@ Widget interestPicker(Set<String> values, ValueChanged<Set<String>> update) {
 | 需求 | 选择和约束 |
 | --- | --- |
 | 单行或多行 | `HeroTextField` 的 `controller` 和 `initialValue` 二选一或都省略。多行用 `HeroTextArea`。外部创建的 controller 和 FocusNode 由创建方释放。 |
-| 组合字段 | 用 `HeroLabel`、`HeroInput`、`HeroDescription`、`HeroFieldError` 自行布局，给编辑器传 `semanticLabel`。需要前后缀用 `HeroInputGroup` 的 `leading` 和 `trailing`。 |
+| 自定义字段布局 | 用 `HeroLabel`、`HeroInput`、`HeroDescription`、`HeroFieldError` 自行布局，避免重复展示编辑器已有的错误信息。 |
 | 搜索 | `HeroSearchField` 的 `controller`、`value`、`initialValue` 最多传一个。受控时用 `onChanged` 回写，包括清空操作。 |
 | 验证码 | `HeroInputOtp` 使用 `length`、`onChanged` 和 `onComplete`。主动填入时若需触发过滤与回调，使用 `HeroInputOtpState.setValue`。 |
 | 复选、开关和单选组 | `HeroCheckbox` 和 `HeroSwitch` 传 `value`、`onChanged`。带说明的整行用 `HeroControlField`，显示错误时同时传 `invalid: true` 和 `errorText`。把同类型的 `HeroRadio<T>` 放入 `HeroRadioGroup<T>` 的 `child` 中。 |
