@@ -1,0 +1,3 @@
+interface:
+  display_name: "HeroUI Flutter"
+  short_description: "接入 HeroUI Flutter，配置主题、表单与弹层并验证交互"

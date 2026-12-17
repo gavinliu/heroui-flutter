@@ -12,6 +12,7 @@
 <p align="center">
   <a href="https://gavinliu.github.io/heroui-flutter/"><strong>Try the web gallery</strong></a> ·
   <a href="#getting-started">Get started</a> ·
+  <a href="#agent-skill">Agent skill</a> ·
   <a href="heroui/README.md">Documentation</a> ·
   <a href="heroui/CHANGELOG.md">Changelog</a>
 </p>
@@ -55,6 +56,24 @@ void main() {
 ```
 
 Placing `HeroToastHost` above the navigator lets screens and modal routes share notifications. You can also nest `HeroTheme` around one section to give it a different palette.
+
+## Agent skill
+
+The [`heroui-flutter` skill](skills/heroui-flutter/SKILL.md) helps coding agents add HeroUI Flutter to an existing Material or Cupertino app, choose components, and test interactions.
+
+Run the [Skills CLI](https://github.com/vercel-labs/skills/blob/main/docs/commands.md#skills-add) from your Flutter app's root directory. The `--skill` flag selects only `heroui-flutter` from this repository.
+
+```sh
+npx skills add gavinliu/heroui-flutter --skill heroui-flutter
+```
+
+Choose your agent when prompted, or add `--agent codex` to target Codex. The default scope is the current project. Add `--global` to use the skill across projects. For a local checkout, replace `gavinliu/heroui-flutter` with the path to the repository.
+
+The Flutter package is a separate dependency. Add it with `flutter pub add heroui` as shown in [Getting started](#getting-started).
+
+In Codex, mention `$heroui-flutter` in your prompt.
+
+> Use `$heroui-flutter` to add a required role picker to my profile form. Keep the existing save callback and write a widget test that verifies the form cannot be submitted without a role.
 
 ## Documentation
 
